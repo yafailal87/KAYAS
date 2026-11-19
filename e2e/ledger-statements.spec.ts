@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // ledger L28: account statements. Owner and accountant read them and export a CSV; office has neither link nor page.
 test.describe.configure({ mode: 'serial' });
@@ -66,7 +66,7 @@ test('the owner opens the statement of a client after a payment, filters it and 
 
 test('office has no link, no page and no export', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.stmOffice.email);
-  await expect(page.getByTestId('statements-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'statements-link')).toHaveCount(0);
   expect((await page.goto('/fr/statements'))?.status()).toBe(404);
   expect(
     (await page.request.get('/fr/statements/client/00000000-0000-0000-0000-000000000000/export')).status(),

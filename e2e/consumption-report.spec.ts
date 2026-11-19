@@ -6,7 +6,7 @@ import { adjustStockAfterCount, createLoad, periodKey } from '../src/modules/ope
 import { testEnv } from '../tests/db-env';
 import { realSessionUser } from '../tests/helpers/actors';
 import { deliveryScene, type DeliveryScene } from '../tests/helpers/ledger-fixtures';
-import { E2E_MD, goNav, loginAndEnrol } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, navCategoryFor } from './fixtures';
 import { checkScreen, watch } from './screen-check';
 
 // operations O11 (AC-OPS-18, 19): production per type and theoretical consumption per component against the counts, read by
@@ -85,7 +85,7 @@ test('the app_admin reads it too; office has no page and no link; Arabic renders
 
   const office = await browser.newPage();
   await loginAndEnrol(office, 'fr', E2E_MD.repOffice.email);
-  await expect(office.getByTestId('consumption-report-link')).toHaveCount(0);
+  await expect(navCategoryFor(office, 'consumption-report-link')).toHaveCount(0);
   expect((await office.goto(`/fr/reports/consumption?${QUERY}`))?.status()).toBe(404);
   await office.close();
 

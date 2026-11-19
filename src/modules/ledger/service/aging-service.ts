@@ -47,6 +47,7 @@ export async function getAging(
       tx,
       kind,
       parties.rows.map((p) => p.id),
+      { includeStatementLines: false },
     );
     const out: AgingParty[] = [];
     let total = emptyAging();

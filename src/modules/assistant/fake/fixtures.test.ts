@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Pseudonymizer } from '../domain/pseudonymizer';
 import { draftToolsFor } from '../service/drafts/registry';
-import { toolsFor } from '../service/tool-registry';
+import { toolSpecsFor, toolsFor } from '../service/tool-registry';
 import { FIXTURE_ENTITIES, FIXTURE_TODAY, FIXTURES, type Fixture } from './fixtures';
 import { routeQuestion } from './route';
 
@@ -76,5 +76,34 @@ describe('the French and Darija evaluation set (AC-ASSIST-18)', () => {
           /Atlas|Martil|Ciments du Nord|8451237|45 000/,
         );
     }
+  });
+});
+
+describe('the read-only questions for demo roles', () => {
+  const questions = [
+    "Qu'est-ce qui est sorti aujourd'hui ?",
+    'Combien de jours de couverture en ciment ?',
+    'Quels BL ne sont pas encore facturés ?',
+  ];
+  const cases = [
+    ['owner', ['deliveries_today', 'stock_and_cover', 'uninvoiced_bls']],
+    ['office_sales', ['deliveries_today', null, 'uninvoiced_bls']],
+    ['plant_manager', ['deliveries_today', 'stock_and_cover', null]],
+    ['office_purchases', [null, null, null]],
+  ] as const;
+
+  it.each(cases)('routes the three questions under the %s permissions', (role, expected) => {
+    const tools = toolSpecsFor(role, { readOnly: true }).map(({ name }) => name);
+    const routed = questions.map((question) => {
+      const masked = new Pseudonymizer(FIXTURE_ENTITIES).maskQuestion(question);
+      return routeQuestion(masked, tools, { today: FIXTURE_TODAY })?.name ?? null;
+    });
+    expect(routed).toEqual(expected);
+  });
+
+  it('offers only read tools during the pilot and preserves the ordinary owner tool set', () => {
+    const pilot = toolSpecsFor('owner', { readOnly: true }).map(({ name }) => name);
+    expect(pilot).toEqual(toolsFor('owner').map(({ name }) => name));
+    expect(toolSpecsFor('owner').map(({ name }) => name)).toContain('invoice_from_bls');
   });
 });

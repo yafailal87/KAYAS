@@ -241,6 +241,14 @@ export async function listSupplierInvoices(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<SupplierInvoiceView[]> {
+  return readSupplierInvoices(appPool, actor, null);
+}
+
+async function readSupplierInvoices(
+  appPool: pg.Pool,
+  actor: SessionUser,
+  invoiceId: string | null,
+): Promise<SupplierInvoiceView[]> {
   await require(appPool, actor, 'supplier_invoices.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
@@ -268,7 +276,9 @@ export async function listSupplierInvoices(
          from supplier_invoice s
          join purchase p on p.id = s.purchase_id
          join supplier f on f.id = s.supplier_id
+        where $1::uuid is null or s.id = $1::uuid
         order by s.invoice_date desc, s.code desc`,
+      [invoiceId],
     ),
   );
   return rows.map((r) => ({
@@ -313,7 +323,7 @@ export async function getSupplierInvoice(
 ): Promise<SupplierInvoiceDetail | null> {
   await require(appPool, actor, 'supplier_invoices.read');
   try {
-    const invoice = (await listSupplierInvoices(appPool, actor)).find((i) => i.id === id);
+    const [invoice] = await readSupplierInvoices(appPool, actor, id);
     if (!invoice) return null;
     return await inRequest(appPool, actor, async (tx): Promise<SupplierInvoiceDetail> => {
       const lines = await tx.query<{

@@ -91,13 +91,15 @@ async function confirm(page: Page, key: string) {
   }
 }
 
-test('plant: the button is in the top bar, the questions suit the role, the answer shows its tools and what was sent', async ({
+test('plant: the button floats, the questions suit the role, the answer shows its tools and what was sent', async ({
   page,
 }) => {
   const problems = watch(page);
   await loginAndEnrol(page, 'fr', E2E_MD.astPlant.email);
   await page.setViewportSize({ width: 1280, height: 800 });
-  await page.getByTestId('assistant-open').click();
+  const launcher = page.getByTestId('assistant-open');
+  await expect(page.locator('.workspace-dock')).toHaveCSS('position', 'fixed');
+  await launcher.click();
   await expect(page.getByTestId('assistant-panel')).toBeVisible();
   await expect(page.locator('[data-testid^=assistant-suggestion-]')).toHaveCount(4);
   const block = await ask(page, 'Quel est le prochain chargement ?');

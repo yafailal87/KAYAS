@@ -33,6 +33,7 @@ export {
   type InvoiceDocument,
   insertInvoiceRows,
   type InvoiceView,
+  listInvoicePage,
   listInvoices,
   listInvoicedRevenueByProduct,
 } from './service/invoice-service';
@@ -144,7 +145,14 @@ export {
   type QuoteView,
 } from './service/quote-service';
 export { legalDeadlines } from './service/deadlines-service';
-export { getOrderDetail, listOrders, type OrderDetail, type OrderRow } from './service/order-read';
+export {
+  getOrderDetail,
+  listOrderPage,
+  listOrders,
+  ORDER_LIST_STATES,
+  type OrderDetail,
+  type OrderRow,
+} from './service/order-read';
 export { cancelOrder, type CancelOrderError, type CancelledOrder } from './service/order-reversal';
 export {
   type CorrectionRequest,

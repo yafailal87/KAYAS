@@ -19,7 +19,15 @@ import { createAuth } from '../src/modules/platform-security/auth/create-auth';
 import { createUser } from '../src/modules/platform-security/auth/user-service';
 import { testEnv } from '../tests/db-env';
 import { realSessionUser } from '../tests/helpers/actors';
-import { E2E_BASE_URL, E2E_MD, E2E_PASSWORD, goNav, loginAndEnrol, loginOwner } from './fixtures';
+import {
+  E2E_BASE_URL,
+  E2E_MD,
+  E2E_PASSWORD,
+  goNav,
+  loginAndEnrol,
+  loginOwner,
+  navCategoryFor,
+} from './fixtures';
 import { checkScreen, watch } from './screen-check';
 
 // T11, end to end on the fictitious twin: the owner stages it, decides a few labels ON THE SCREEN, reads the reconciliation panel, the import is
@@ -226,7 +234,7 @@ test('the plant manager sees his plant only, nothing to decide, no expenses', as
   await expect(p.getByTestId('history-by-month')).toContainText(plantA.code);
   await expect(p.getByTestId('history-by-month')).not.toContainText(plantB.code);
   await expect(p.getByTestId('history-expenses')).toHaveCount(0);
-  await expect(p.getByTestId('history-import-staging-link')).toHaveCount(0);
+  await expect(navCategoryFor(p, 'history-import-staging-link')).toHaveCount(0);
   expect((await p.goto('/fr/history/staging'))?.status()).toBe(404);
   expect((await p.goto(`/fr/statements/client/${clientId}`))?.status()).toBe(404);
   await p.close();
@@ -235,7 +243,7 @@ test('the plant manager sees his plant only, nothing to decide, no expenses', as
 test('the sales office sees none of it', async ({ browser }) => {
   const p = await (await browser.newContext()).newPage();
   await loginAndEnrol(p, 'fr', E2E_MD.histOffice.email);
-  await expect(p.getByTestId('history-import-link')).toHaveCount(0);
+  await expect(navCategoryFor(p, 'history-import-link')).toHaveCount(0);
   expect((await p.goto('/fr/history'))?.status()).toBe(404);
   expect((await p.goto('/fr/history/staging'))?.status()).toBe(404);
   await p.close();

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // ledger L8: caisse and bank accounts. Owner writes; the accountant reads; office and app_admin have neither the link nor the page.
 test.describe.configure({ mode: 'serial' });
@@ -44,7 +44,7 @@ test('the owner adds a caisse and a bank account and sets their opening balances
 test('office has no link and no page', async ({ page }) => {
   for (const user of [E2E_MD.acctOffice]) {
     await loginAndEnrol(page, 'fr', user.email);
-    await expect(page.getByTestId('accounts-link')).toHaveCount(0);
+    await expect(navCategoryFor(page, 'accounts-link')).toHaveCount(0);
     const response = await page.goto('/fr/accounts');
     expect(response?.status()).toBe(404);
     await page.goto('/fr');

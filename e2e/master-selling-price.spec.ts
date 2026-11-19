@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_MD, loginAndEnrol, loginOwner, goNav } from './fixtures';
+import { E2E_MD, loginAndEnrol, loginOwner, goNav, navCategoryFor } from './fixtures';
 
 test.describe.configure({ mode: 'serial' });
 
@@ -30,7 +30,7 @@ test('office and plant have no access (DECISIONS 81)', async ({ browser }) => {
   for (const user of [E2E_MD.sellOffice, E2E_MD.sellPlant]) {
     const other = await browser.newPage();
     await loginAndEnrol(other, 'fr', user.email);
-    await expect(other.getByTestId('selling-prices-link')).toHaveCount(0);
+    await expect(navCategoryFor(other, 'selling-prices-link')).toHaveCount(0);
     const response = await other.goto('/fr/master-data/selling-prices');
     expect(response?.status(), user.email).toBe(404);
     await other.close();

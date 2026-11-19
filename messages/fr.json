@@ -41,9 +41,11 @@
     "descriptor": "Béton prêt à l’emploi",
     "tagline": "Pilote — données fictives uniquement",
     "userMenu": "Menu utilisateur",
+    "quickAccess": "Accès rapides",
     "dismiss": "Fermer",
     "nav": {
       "main": "Navigation principale",
+      "categories": "Catégories",
       "open": "Menu",
       "close": "Fermer le menu",
       "dashboard": "Tableau de bord",
@@ -56,6 +58,23 @@
       "finance": "Trésorerie",
       "financeWorkspace": "Gestion financière",
       "financeExcel": "Excel comptable",
+      "salesFolders": {
+        "quotesAndOrders": "Devis et commandes",
+        "billingAndCollections": "Facturation et encaissement",
+        "documentsAndApprovals": "Documents et validations"
+      },
+      "purchasesFolders": {
+        "suppliersAndPurchases": "Fournisseurs et achats",
+        "supplierBilling": "Facturation fournisseurs",
+        "expensesAndPayments": "Charges et paiements"
+      },
+      "productionFolders": {
+        "planningAndDeliveries": "Planning et livraisons",
+        "stockAndSupply": "Stock et approvisionnement",
+        "fleetAndFuel": "Parc et carburant",
+        "incidentsAndFeedback": "Incidents et retours terrain",
+        "reportingAndClose": "Suivi et clôture"
+      },
       "financeFolders": {
         "financialPosition": "Situation financière",
         "payments": "Paiements et recouvrement",
@@ -2881,6 +2900,7 @@
     "title": "Assistant",
     "close": "Fermer",
     "notice": "Les réponses viennent des outils de l'application, avec vos droits. L'assistant ne calcule rien, et rien n'est enregistré sans votre confirmation.",
+    "readOnlyNotice": "Lecture seule. Les réponses suivent les droits de ce compte.",
     "placeholder": "Posez votre question…",
     "questionLabel": "Votre question",
     "send": "Envoyer",
@@ -3260,6 +3280,7 @@
   },
   "notifications": {
     "link": "Notifications",
+    "dockLabel": "Alertes",
     "title": "Notifications",
     "intro": "Vos alertes, de la plus récente à la plus ancienne. Elles ne contiennent jamais de montant.",
     "readAll": "Tout marquer comme lu",

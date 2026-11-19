@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // ledger L33: the opening state. The owner enters the date once and what a client owes; the accountant reads; office has no page.
 test.describe.configure({ mode: 'serial' });
@@ -25,7 +25,7 @@ test('the owner enters the opening date once and a client balance', async ({ pag
 
 test('office has no link and no page', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.openOffice.email);
-  await expect(page.getByTestId('opening-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'opening-link')).toHaveCount(0);
   expect((await page.goto('/fr/opening'))?.status()).toBe(404);
 });
 

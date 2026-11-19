@@ -7,7 +7,7 @@ import { testEnv } from '../tests/db-env';
 import { realSessionUser } from '../tests/helpers/actors';
 import { deliveryScene, newDelivery } from '../tests/helpers/ledger-fixtures';
 import { checkScreen, watch } from './screen-check';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // integration I1.3: delivered, not invoiced. The owner and accountant see the amounts; office sees BL, date, product and m³
 // and not one amount; every screen in fr and ar (AC-INT-05, AC-INT-24).
@@ -125,7 +125,7 @@ test('the owner opens that invoice: grouped by product, the BL listed, the total
 
 test('plant has no queue page and no link', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.queuePlant.email);
-  await expect(page.getByTestId('invoice-queue-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'invoice-queue-link')).toHaveCount(0);
   expect((await page.goto('/fr/invoices/queue'))?.status()).toBe(404);
 });
 

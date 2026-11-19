@@ -12,14 +12,29 @@ type Entry =
   | { kind: 'assistant'; turn: TurnResponse }
   | { kind: 'error'; text: string };
 
+const pilotSuggestions: Record<string, readonly string[]> = {
+  owner: ['owner.s1', 'owner.s2', 'office.s1'],
+  office: ['owner.s1', 'office.s1'],
+  office_sales: ['owner.s1', 'office.s1'],
+  plant: ['owner.s1', 'plant.s2'],
+  plant_manager: ['owner.s1', 'plant.s2'],
+};
+
 /**
- * The assistant, from every screen (SPEC-assistant §1): a button in the top bar and a panel beside the page, in the user's language,
+ * The assistant panel can be opened from every screen in the user's language,
  * with the questions that suit their role. Each answer shows the tools it used and, on demand, exactly what was sent to the AI;
  * a draft is a card the person confirms. The conversation lives in this page's memory only: closing the tab forgets it.
  */
-export function AssistantPanel({ role }: { role: string }) {
+export function AssistantPanel({
+  role,
+  readOnly = false,
+  open,
+}: {
+  role: string;
+  readOnly?: boolean;
+  open: boolean;
+}) {
   const t = useTranslations('assistant');
-  const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<Entry[]>([]);
   const [cards, setCards] = useState<Record<string, Card>>({});
   const [pending, setPending] = useState(false);
@@ -31,9 +46,7 @@ export function AssistantPanel({ role }: { role: string }) {
   useEffect(() => {
     if (!open) return;
     input.current?.focus();
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
-    document.addEventListener('keydown', onKey);
-    if (!loaded.current) {
+    if (!readOnly && !loaded.current) {
       loaded.current = true;
       void fetch('/api/assistant/proposals')
         .then((r) => (r.ok ? r.json() : null))
@@ -43,12 +56,11 @@ export function AssistantPanel({ role }: { role: string }) {
         })
         .catch(() => undefined);
     }
-    return () => document.removeEventListener('keydown', onKey);
-  }, [open]);
+  }, [open, readOnly]);
 
   useEffect(() => {
     log.current?.scrollTo({ top: log.current.scrollHeight });
-  }, [entries, pending]);
+  }, [entries, pending, open]);
 
   const shownIds = new Set(
     entries.flatMap((e) => (e.kind === 'assistant' ? e.turn.proposals.map((p) => p.id) : [])),
@@ -96,120 +108,99 @@ export function AssistantPanel({ role }: { role: string }) {
     void ask(q);
   }
 
-  const suggestions = Array.from({ length: SUGGESTION_COUNT[role] ?? 0 }, (_, i) =>
-    t(`suggestions.${role}.s${i + 1}` as never),
-  );
+  const suggestions = (
+    readOnly
+      ? (pilotSuggestions[role] ?? [])
+      : Array.from({ length: SUGGESTION_COUNT[role] ?? 0 }, (_, i) => `${role}.s${i + 1}`)
+  ).map((key) => t(`suggestions.${key}` as never));
   const update = (card: Card) => setCards((prev) => ({ ...prev, [card.id]: card }));
 
+  if (!open) return null;
+
   return (
-    <>
-      <button
-        type="button"
-        className="assistant-trigger shrink px-1 py-1 text-sm font-medium md:px-2"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls="assistant-panel"
-        data-testid="assistant-open"
-      >
-        {t('open')}
-      </button>
-      {open && (
-        <div
-          id="assistant-panel"
-          role="dialog"
-          aria-modal="false"
-          aria-label={t('title')}
-          data-testid="assistant-panel"
-          className="assistant-drawer fixed inset-y-0 end-0 z-50 flex w-full flex-col border-s border-rule bg-surface text-ink shadow-xl sm:w-[26rem]"
-        >
-          <header className="flex items-center justify-between gap-2 border-b border-rule px-4 py-3">
-            <h2 className="text-lg font-semibold">{t('title')}</h2>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => setOpen(false)}
-              data-testid="assistant-close"
-            >
-              {t('close')}
-            </button>
-          </header>
-          <p className="border-b border-rule px-4 py-2 text-xs text-muted">{t('notice')}</p>
-          {budget >= 80 && role === 'owner' && (
-            <p className="border-b border-rule px-4 py-2 text-xs" data-testid="assistant-budget">
-              {t('budget80', { percent: budget })}
-            </p>
-          )}
-          <div
-            ref={log}
-            className="flex-1 space-y-4 overflow-y-auto px-4 py-3"
-            aria-live="polite"
-            data-testid="assistant-log"
-          >
-            {entries.length === 0 && suggestions.length > 0 && (
-              <div>
-                <p className="mb-2 text-sm font-medium">{t('suggestionsTitle')}</p>
-                <ul className="space-y-1.5">
-                  {suggestions.map((s, i) => (
-                    <li key={i}>
-                      <button
-                        type="button"
-                        className="btn btn-secondary btn-sm w-full whitespace-normal text-start"
-                        onClick={() => void ask(s)}
-                        data-testid={`assistant-suggestion-${i + 1}`}
-                      >
-                        {s}
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            {waiting.map((c) => (
-              <DraftCard key={c.id} card={c} onChange={update} />
-            ))}
-            {entries.map((e, i) =>
-              e.kind === 'user' ? (
-                <div
-                  key={i}
-                  className="assistant-question ms-8 bg-forest px-3 py-2 text-sm text-white"
-                  data-testid="assistant-question"
-                >
-                  <p dir="auto">{e.text}</p>
-                </div>
-              ) : e.kind === 'error' ? (
-                <p key={i} role="alert" className="text-sm">
-                  {e.text}
-                </p>
-              ) : (
-                <TurnView key={i} turn={e.turn} cards={cards} onCard={update} />
-              ),
-            )}
-            {pending && (
-              <p className="text-sm text-muted" data-testid="assistant-thinking">
-                {t('thinking')}
-              </p>
-            )}
-          </div>
-          <form onSubmit={submit} className="flex gap-2 border-t border-rule p-3">
-            <input
-              ref={input}
-              name="question"
-              maxLength={600}
-              autoComplete="off"
-              dir="auto"
-              required
-              aria-label={t('questionLabel')}
-              placeholder={t('placeholder')}
-              className="input flex-1"
-              data-testid="assistant-input"
-            />
-            <button type="submit" className="btn btn-primary" disabled={pending} data-testid="assistant-send">
-              {t('send')}
-            </button>
-          </form>
-        </div>
+    <div
+      id="assistant-panel"
+      data-testid="assistant-panel"
+      className="assistant-window-content flex h-full min-h-0 flex-col bg-surface text-ink"
+    >
+      <p className="border-b border-rule px-4 py-2 text-xs text-muted">
+        {t(readOnly ? 'readOnlyNotice' : 'notice')}
+      </p>
+      {budget >= 80 && role === 'owner' && (
+        <p className="border-b border-rule px-4 py-2 text-xs" data-testid="assistant-budget">
+          {t('budget80', { percent: budget })}
+        </p>
       )}
-    </>
+      <div
+        ref={log}
+        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3"
+        aria-live="polite"
+        data-testid="assistant-log"
+      >
+        {entries.length === 0 && suggestions.length > 0 && (
+          <div>
+            <p className="mb-2 text-sm font-medium">{t('suggestionsTitle')}</p>
+            <ul className="space-y-1.5">
+              {suggestions.map((s, i) => (
+                <li key={i}>
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm w-full whitespace-normal text-start"
+                    onClick={() => void ask(s)}
+                    data-testid={`assistant-suggestion-${i + 1}`}
+                  >
+                    {s}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {waiting.map((c) => (
+          <DraftCard key={c.id} card={c} onChange={update} />
+        ))}
+        {entries.map((e, i) =>
+          e.kind === 'user' ? (
+            <div
+              key={i}
+              className="assistant-question ms-8 bg-forest px-3 py-2 text-sm text-white"
+              data-testid="assistant-question"
+            >
+              <p dir="auto">{e.text}</p>
+            </div>
+          ) : e.kind === 'error' ? (
+            <p key={i} role="alert" className="text-sm">
+              {e.text}
+            </p>
+          ) : (
+            <TurnView key={i} turn={e.turn} cards={cards} onCard={update} />
+          ),
+        )}
+        {pending && (
+          <p className="text-sm text-muted" data-testid="assistant-thinking">
+            {t('thinking')}
+          </p>
+        )}
+      </div>
+      <form onSubmit={submit} className="flex gap-2 border-t border-rule p-3">
+        <input
+          ref={input}
+          name="question"
+          maxLength={600}
+          autoComplete="off"
+          dir="auto"
+          required
+          aria-label={t('questionLabel')}
+          placeholder={t('placeholder')}
+          className="input flex-1"
+          data-floating-focus
+          data-testid="assistant-input"
+        />
+        <button type="submit" className="btn btn-primary" disabled={pending} data-testid="assistant-send">
+          {t('send')}
+        </button>
+      </form>
+    </div>
   );
 }
 
@@ -238,7 +229,9 @@ function TurnView({
       ) : turn.fallback && turn.results.length > 0 ? (
         <div data-testid="assistant-fallback" className="space-y-2">
           <p className="font-medium">{t('fallbackTitle')}</p>
-          <p className="text-xs text-muted">{t('fallbackNote')}</p>
+          {(turn.outcome === 'rejected_numbers' || turn.outcome === 'rejected_schema') && (
+            <p className="text-xs text-muted">{t('fallbackNote')}</p>
+          )}
           {turn.results.map((r, i) => (
             <div key={i}>
               <p className="text-xs font-medium">{t(`tool.${r.tool}` as never)}</p>

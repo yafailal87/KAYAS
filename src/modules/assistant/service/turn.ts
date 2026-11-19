@@ -31,6 +31,7 @@ export interface TurnDeps {
   systemPool: pg.Pool;
   provider: LlmProvider;
   model: string;
+  readOnly?: boolean;
   cipher: PayloadCipher;
   hmacKey: string;
   /** The business date (the request clock). */
@@ -187,8 +188,8 @@ export async function runTurn(deps: TurnDeps, actor: SessionUser, input: TurnInp
     { role: 'assistant' as const, content: ps.maskQuestion(h.answer).slice(0, MAX_HISTORY_CHARS) },
   ]);
   const messages: LlmMessage[] = [...history, { role: 'user', content: masked }];
-  const system = buildSystemPrompt(actor.role, baseLocale(actor.locale));
-  const tools = toolSpecsFor(actor.role);
+  const system = buildSystemPrompt(actor.role, baseLocale(actor.locale), deps.readOnly);
+  const tools = toolSpecsFor(actor.role, { readOnly: deps.readOnly });
   const ctx: ToolContext = {
     appPool: deps.appPool,
     actor,
@@ -314,6 +315,7 @@ export async function runTurn(deps: TurnDeps, actor: SessionUser, input: TurnInp
 
     if (response.toolCalls.length > 0) {
       messages.push({ role: 'assistant', content: response.text ?? '', toolCalls: response.toolCalls });
+      let resultLimitReached = false;
       for (const call of response.toolCalls) {
         if (toolCalls >= MAX_TOOL_CALLS_PER_TURN) {
           messages.push({
@@ -325,20 +327,19 @@ export async function runTurn(deps: TurnDeps, actor: SessionUser, input: TurnInp
           continue;
         }
         toolCalls += 1;
-        const draft = findDraftTool(call.name);
+        const draft = deps.readOnly ? undefined : findDraftTool(call.name);
         const run: { outcome: ToolOutcome; result: unknown; rowCount: number; args?: unknown } = draft
           ? await draftRun(call.name, call.args)
           : await runTool(ctx, call.name, call.args);
         const prep = prepareForModel(run.result, ps);
-        let block = toDataBlock(call.name, prep).text;
-        resultChars += block.length;
-        if (resultChars > MAX_RESULT_CHARS_PER_TURN)
-          block = `<data tool="limit">{"error":"Results too long, ask for less."}</data>`;
-        else if (run.outcome === 'ok') {
+        const block = toDataBlock(call.name, prep);
+        resultChars += block.text.length;
+        resultLimitReached ||= block.truncated || resultChars > MAX_RESULT_CHARS_PER_TURN;
+        if (run.outcome === 'ok') {
           prepared.push(prep);
           runs.push({ tool: call.name, data: run.result });
         }
-        messages.push({ role: 'tool', toolCallId: call.id, name: call.name, content: block });
+        messages.push({ role: 'tool', toolCallId: call.id, name: call.name, content: block.text });
         chips.push({ tool: call.name, outcome: run.outcome, rows: run.rowCount });
         toolRecords.push({
           tool: call.name.replace(/[^a-z_]/g, '').slice(0, 40) || 'unknown',
@@ -346,6 +347,11 @@ export async function runTurn(deps: TurnDeps, actor: SessionUser, input: TurnInp
           outcome: run.outcome,
           rowCount: run.rowCount,
         });
+      }
+      // Oversized results are shown directly to the user instead of summarized from a truncated data block.
+      if (resultLimitReached) {
+        outcome = 'fallback';
+        return finish();
       }
       continue;
     }

@@ -258,6 +258,14 @@ export interface PurchaseView {
 
 /** The purchases with their totals, newest first. Owner and support only (money). */
 export async function listPurchases(appPool: pg.Pool, actor: SessionUser): Promise<PurchaseView[]> {
+  return readPurchases(appPool, actor, null);
+}
+
+async function readPurchases(
+  appPool: pg.Pool,
+  actor: SessionUser,
+  purchaseId: string | null,
+): Promise<PurchaseView[]> {
   await require(appPool, actor, 'purchases.read_money');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
@@ -284,8 +292,9 @@ export async function listPurchases(appPool: pg.Pool, actor: SessionUser): Promi
               coalesce((select sum(a.amount_centimes) from allocation a join purchase_plan_item i on i.id = a.purchase_plan_item_id
                          where i.purchase_id = p.id), 0)::text as paid
          from purchase p join supplier s on s.id = p.supplier_id
-        where p.reverses_id is null
+        where p.reverses_id is null and ($1::uuid is null or p.id = $1::uuid)
         order by p.order_date desc, p.code desc`,
+      [purchaseId],
     ),
   );
   return rows.map((r) => ({
@@ -330,7 +339,7 @@ export async function getPurchaseDetail(
 ): Promise<PurchaseDetail | null> {
   await require(appPool, actor, 'purchases.read_money');
   try {
-    const head = (await listPurchases(appPool, actor)).find((p) => p.id === purchaseId);
+    const [head] = await readPurchases(appPool, actor, purchaseId);
     if (!head) return null;
     return await inRequest(appPool, actor, async (tx): Promise<PurchaseDetail> => {
       const extra = await tx.query<{ vat: number; code: string }>(

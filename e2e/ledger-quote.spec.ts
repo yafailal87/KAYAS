@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, orderStep } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, orderStep, navCategoryFor } from './fixtures';
 
 // ledger L31 (AC-LED-23): a quote is priced at the price in force, has no ledger effect, and becomes an order only when a human
 // saves the prefilled order form. Office enters quotes blind.
@@ -57,6 +57,6 @@ test('office enters a quote blind: a code and no amount; it has no list', async 
   await page.getByTestId('quote-save').click();
   await expect(page.getByTestId('quote-saved')).toContainText('DV-');
   await expect(page.locator('body')).not.toContainText(/MAD|DH|\d,\d{2}/);
-  await expect(page.getByTestId('quotes-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'quotes-link')).toHaveCount(0);
   expect((await page.goto('/fr/quotes'))?.status()).toBe(404);
 });

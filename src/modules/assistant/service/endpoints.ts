@@ -23,6 +23,7 @@ import { runTurn, type TurnResult } from './turn';
  */
 export interface EndpointContext {
   enabled: boolean;
+  readOnly?: boolean;
   user: SessionUser;
   appPool: pg.Pool;
   authPool: pg.Pool;
@@ -79,6 +80,7 @@ export async function ask(ctx: EndpointContext, rawBody: unknown): Promise<Endpo
       hmacKey: ctx.hmacKey,
       today: ctx.today,
       engine: ctx.engine,
+      readOnly: ctx.readOnly,
       leakIndex: ctx.leakIndex,
     },
     ctx.user,
@@ -90,7 +92,7 @@ export async function ask(ctx: EndpointContext, rawBody: unknown): Promise<Endpo
 const deps = (ctx: EndpointContext) => ({ appPool: ctx.appPool, cipher: ctx.cipher, today: ctx.today });
 
 export async function proposals(ctx: EndpointContext): Promise<EndpointResponse> {
-  if (!ctx.enabled) return NOT_FOUND;
+  if (!ctx.enabled || ctx.readOnly) return NOT_FOUND;
   const cards: ProposalCard[] = await listProposals(deps(ctx), ctx.user);
   return { status: 200, body: { proposals: cards } };
 }
@@ -114,7 +116,7 @@ const respond = (r: ConfirmResult): EndpointResponse =>
  * is `STEP_UP_REQUIRED` and nothing is claimed, so the screen asks for the code and sends the same request again.
  */
 export async function confirm(ctx: EndpointContext, id: string): Promise<EndpointResponse> {
-  if (!ctx.enabled) return NOT_FOUND;
+  if (!ctx.enabled || ctx.readOnly) return NOT_FOUND;
   const action = await proposalAction(deps(ctx), ctx.user, id);
   if (!action) return NOT_FOUND;
   if (!needsStepUp(action as Parameters<typeof needsStepUp>[0]))
@@ -125,6 +127,6 @@ export async function confirm(ctx: EndpointContext, id: string): Promise<Endpoin
 }
 
 export async function reject(ctx: EndpointContext, id: string): Promise<EndpointResponse> {
-  if (!ctx.enabled) return NOT_FOUND;
+  if (!ctx.enabled || ctx.readOnly) return NOT_FOUND;
   return respond(await rejectProposal(deps(ctx), ctx.user, id));
 }

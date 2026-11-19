@@ -25,11 +25,12 @@ export interface PartyData {
 
 const COUNTED: readonly LineStatus[] = ['received', 'deposited', 'issued', 'cleared'];
 
-/** Everything a statement is made of, for the given parties, in four queries (owner and support read these tables). */
+/** Load the due items and opening credit for these parties, plus the display lines when building a statement. */
 export async function loadParties(
   tx: Tx,
   kind: PartyKind,
   ids: readonly string[],
+  { includeStatementLines = true }: { includeStatementLines?: boolean } = {},
 ): Promise<Map<string, PartyData>> {
   const data = new Map<string, PartyData>(ids.map((id) => [id, { lines: [], due: [], opening: [] }]));
   const col = kind === 'client' ? 'client_id' : 'supplier_id';
@@ -66,6 +67,7 @@ export async function loadParties(
   for (const r of opening.rows) {
     const amount = Number(r.amount);
     lineOf.set(r.party, amount);
+    if (!includeStatementLines) continue;
     const items = itemsOf.get(r.party) ?? [];
     const detailed = items.reduce((t, i) => t + i.balanceCentimes, 0);
     items.forEach((i, n) =>
@@ -93,88 +95,90 @@ export async function loadParties(
       });
   }
   if (kind === 'client') {
-    const orders = await tx.query<{
-      id: string;
-      client_id: string;
-      code: string;
-      total: string;
-      date: string;
-      booked_on: string;
-      reversal: boolean;
-      cancelled: boolean;
-    }>(
-      `select o.id, o.client_id, o.code, o.total_ttc_centimes::text as total, to_char(o.order_date, 'YYYY-MM-DD') as date,
-              to_char((o.created_at at time zone $2)::date, 'YYYY-MM-DD') as booked_on,
-              (o.reverses_id is not null) as reversal,
-              exists (select 1 from sales_order r where r.reverses_id = o.id) as cancelled
-         from sales_order o where o.client_id = any($1)`,
-      [ids, BUSINESS_TIME_ZONE],
-    );
-    for (const o of orders.rows) {
-      data.get(o.client_id)?.lines.push({
-        id: `order-${o.id}`,
-        section: 'commercial',
-        date: o.reversal ? o.booked_on : o.date,
-        type: o.reversal ? 'order_cancelled' : 'order',
-        code: o.code,
-        status: o.cancelled ? 'cancelled' : 'booked',
-        amountCentimes: centimes(Number(o.total)),
-        counted: true,
-      });
-    }
-    const invoices = await tx.query<{
-      id: string;
-      client_id: string;
-      number: string;
-      total: string;
-      date: string;
-      credit: boolean;
-      cancelled: boolean;
-    }>(
-      `select i.id, i.client_id, i.number, i.total_ttc_centimes::text as total, to_char(i.invoice_date, 'YYYY-MM-DD') as date,
-              (i.credit_note_of is not null) as credit,
-              exists (select 1 from invoice c where c.credit_note_of = i.id) as cancelled
-         from invoice i where i.client_id = any($1)`,
-      [ids],
-    );
-    const payments = await loadInvoicePayments(tx);
-    // An invoice documents what the order already booked: shown in the commercial section, never added to the balance.
-    for (const i of invoices.rows) {
-      data.get(i.client_id)?.lines.push({
-        id: `invoice-${i.id}`,
-        section: 'commercial',
-        date: i.date,
-        type: i.credit ? 'credit_note' : 'invoice',
-        code: i.number,
-        status: i.cancelled ? 'cancelled' : 'booked',
-        amountCentimes: centimes(Number(i.total)),
-        counted: false,
-        ...(payments.get(i.id) ? { payment: payments.get(i.id)?.state } : {}),
-      });
-    }
-    // The avoirs for concrete refused after it was billed: commercial lines that count (they lower what the client owes).
-    const avoirs = await tx.query<{
-      id: string;
-      client_id: string;
-      number: string;
-      ttc: string;
-      date: string;
-    }>(
-      `select a.id, a.client_id, a.number, a.total_ttc_centimes::text as ttc, to_char(a.avoir_date, 'YYYY-MM-DD') as date
-         from avoir a where a.client_id = any($1)`,
-      [ids],
-    );
-    for (const a of avoirs.rows) {
-      data.get(a.client_id)?.lines.push({
-        id: `avoir-${a.id}`,
-        section: 'commercial',
-        date: a.date,
-        type: 'avoir',
-        code: a.number,
-        status: 'booked',
-        amountCentimes: centimes(-Number(a.ttc)),
-        counted: true,
-      });
+    if (includeStatementLines) {
+      const orders = await tx.query<{
+        id: string;
+        client_id: string;
+        code: string;
+        total: string;
+        date: string;
+        booked_on: string;
+        reversal: boolean;
+        cancelled: boolean;
+      }>(
+        `select o.id, o.client_id, o.code, o.total_ttc_centimes::text as total, to_char(o.order_date, 'YYYY-MM-DD') as date,
+                to_char((o.created_at at time zone $2)::date, 'YYYY-MM-DD') as booked_on,
+                (o.reverses_id is not null) as reversal,
+                exists (select 1 from sales_order r where r.reverses_id = o.id) as cancelled
+           from sales_order o where o.client_id = any($1)`,
+        [ids, BUSINESS_TIME_ZONE],
+      );
+      for (const o of orders.rows) {
+        data.get(o.client_id)?.lines.push({
+          id: `order-${o.id}`,
+          section: 'commercial',
+          date: o.reversal ? o.booked_on : o.date,
+          type: o.reversal ? 'order_cancelled' : 'order',
+          code: o.code,
+          status: o.cancelled ? 'cancelled' : 'booked',
+          amountCentimes: centimes(Number(o.total)),
+          counted: true,
+        });
+      }
+      const invoices = await tx.query<{
+        id: string;
+        client_id: string;
+        number: string;
+        total: string;
+        date: string;
+        credit: boolean;
+        cancelled: boolean;
+      }>(
+        `select i.id, i.client_id, i.number, i.total_ttc_centimes::text as total, to_char(i.invoice_date, 'YYYY-MM-DD') as date,
+                (i.credit_note_of is not null) as credit,
+                exists (select 1 from invoice c where c.credit_note_of = i.id) as cancelled
+           from invoice i where i.client_id = any($1)`,
+        [ids],
+      );
+      const payments = await loadInvoicePayments(tx);
+      // An invoice documents what the order already booked: shown in the commercial section, never added to the balance.
+      for (const i of invoices.rows) {
+        data.get(i.client_id)?.lines.push({
+          id: `invoice-${i.id}`,
+          section: 'commercial',
+          date: i.date,
+          type: i.credit ? 'credit_note' : 'invoice',
+          code: i.number,
+          status: i.cancelled ? 'cancelled' : 'booked',
+          amountCentimes: centimes(Number(i.total)),
+          counted: false,
+          ...(payments.get(i.id) ? { payment: payments.get(i.id)?.state } : {}),
+        });
+      }
+      // The avoirs for concrete refused after it was billed: commercial lines that count (they lower what the client owes).
+      const avoirs = await tx.query<{
+        id: string;
+        client_id: string;
+        number: string;
+        ttc: string;
+        date: string;
+      }>(
+        `select a.id, a.client_id, a.number, a.total_ttc_centimes::text as ttc, to_char(a.avoir_date, 'YYYY-MM-DD') as date
+           from avoir a where a.client_id = any($1)`,
+        [ids],
+      );
+      for (const a of avoirs.rows) {
+        data.get(a.client_id)?.lines.push({
+          id: `avoir-${a.id}`,
+          section: 'commercial',
+          date: a.date,
+          type: 'avoir',
+          code: a.number,
+          status: 'booked',
+          amountCentimes: centimes(-Number(a.ttc)),
+          counted: true,
+        });
+      }
     }
     const items = await tx.query<{
       client_id: string;
@@ -200,63 +204,65 @@ export async function loadParties(
     }
   }
   if (kind === 'supplier') {
-    const purchases = await tx.query<{
-      id: string;
-      supplier_id: string;
-      code: string;
-      total: string;
-      date: string;
-      booked_on: string;
-      reversal: boolean;
-      cancelled: boolean;
-      by_invoice: boolean;
-    }>(
-      `select p.id, p.supplier_id, p.code, p.total_ttc_centimes::text as total, to_char(p.order_date, 'YYYY-MM-DD') as date,
-              to_char((p.created_at at time zone $2)::date, 'YYYY-MM-DD') as booked_on,
-              (p.payable_source = 'invoice') as by_invoice,
-              (p.reverses_id is not null) as reversal,
-              exists (select 1 from purchase r where r.reverses_id = p.id) as cancelled
-         from purchase p where p.supplier_id = any($1)`,
-      [ids, BUSINESS_TIME_ZONE],
-    );
-    for (const p of purchases.rows) {
-      data.get(p.supplier_id)?.lines.push({
-        id: `purchase-${p.id}`,
-        section: 'commercial',
-        date: p.reversal ? p.booked_on : p.date,
-        type: p.reversal ? 'purchase_cancelled' : 'purchase',
-        code: p.code,
-        status: p.cancelled ? 'cancelled' : 'booked',
-        amountCentimes: centimes(Number(p.total)),
-        // An order whose payable comes from its invoices is a commitment, not a debt: the approved invoices below are.
-        counted: !p.by_invoice,
-      });
-    }
-    // The supplier invoices approved for payment: what we owe, as soon as the owner approved them.
-    const approved = await tx.query<{
-      id: string;
-      supplier_id: string;
-      code: string;
-      total: string;
-      date: string;
-    }>(
-      `select s.id, s.supplier_id, s.code, s.total_ttc_centimes::text as total, to_char(s.invoice_date, 'YYYY-MM-DD') as date
-         from supplier_invoice s
-        where s.supplier_id = any($1)
-          and (select e.event from supplier_invoice_event e where e.supplier_invoice_id = s.id order by e.seq desc limit 1) = 'approved'`,
-      [ids],
-    );
-    for (const s of approved.rows) {
-      data.get(s.supplier_id)?.lines.push({
-        id: `supplier-invoice-${s.id}`,
-        section: 'commercial',
-        date: s.date,
-        type: 'supplier_invoice',
-        code: s.code,
-        status: 'booked',
-        amountCentimes: centimes(Number(s.total)),
-        counted: true,
-      });
+    if (includeStatementLines) {
+      const purchases = await tx.query<{
+        id: string;
+        supplier_id: string;
+        code: string;
+        total: string;
+        date: string;
+        booked_on: string;
+        reversal: boolean;
+        cancelled: boolean;
+        by_invoice: boolean;
+      }>(
+        `select p.id, p.supplier_id, p.code, p.total_ttc_centimes::text as total, to_char(p.order_date, 'YYYY-MM-DD') as date,
+                to_char((p.created_at at time zone $2)::date, 'YYYY-MM-DD') as booked_on,
+                (p.payable_source = 'invoice') as by_invoice,
+                (p.reverses_id is not null) as reversal,
+                exists (select 1 from purchase r where r.reverses_id = p.id) as cancelled
+           from purchase p where p.supplier_id = any($1)`,
+        [ids, BUSINESS_TIME_ZONE],
+      );
+      for (const p of purchases.rows) {
+        data.get(p.supplier_id)?.lines.push({
+          id: `purchase-${p.id}`,
+          section: 'commercial',
+          date: p.reversal ? p.booked_on : p.date,
+          type: p.reversal ? 'purchase_cancelled' : 'purchase',
+          code: p.code,
+          status: p.cancelled ? 'cancelled' : 'booked',
+          amountCentimes: centimes(Number(p.total)),
+          // An order whose payable comes from its invoices is a commitment, not a debt: the approved invoices below are.
+          counted: !p.by_invoice,
+        });
+      }
+      // The supplier invoices approved for payment: what we owe, as soon as the owner approved them.
+      const approved = await tx.query<{
+        id: string;
+        supplier_id: string;
+        code: string;
+        total: string;
+        date: string;
+      }>(
+        `select s.id, s.supplier_id, s.code, s.total_ttc_centimes::text as total, to_char(s.invoice_date, 'YYYY-MM-DD') as date
+           from supplier_invoice s
+          where s.supplier_id = any($1)
+            and (select e.event from supplier_invoice_event e where e.supplier_invoice_id = s.id order by e.seq desc limit 1) = 'approved'`,
+        [ids],
+      );
+      for (const s of approved.rows) {
+        data.get(s.supplier_id)?.lines.push({
+          id: `supplier-invoice-${s.id}`,
+          section: 'commercial',
+          date: s.date,
+          type: 'supplier_invoice',
+          code: s.code,
+          status: 'booked',
+          amountCentimes: centimes(Number(s.total)),
+          counted: true,
+        });
+      }
     }
     const pitems = await tx.query<{
       supplier_id: string;
@@ -304,16 +310,17 @@ export async function loadParties(
   for (const p of instruments.rows) {
     if (COUNTED.includes(p.state))
       credit.set(p.party, (credit.get(p.party) ?? 0) + Math.max(0, Number(p.amount) - Number(p.allocated)));
-    data.get(p.party)?.lines.push({
-      id: `payment-${p.id}`,
-      section: 'financial',
-      date: p.date,
-      type: 'payment',
-      code: p.number,
-      status: p.state,
-      amountCentimes: centimes(-Number(p.amount)),
-      counted: COUNTED.includes(p.state),
-    });
+    if (includeStatementLines)
+      data.get(p.party)?.lines.push({
+        id: `payment-${p.id}`,
+        section: 'financial',
+        date: p.date,
+        type: 'payment',
+        code: p.number,
+        status: p.state,
+        amountCentimes: centimes(-Number(p.amount)),
+        counted: COUNTED.includes(p.state),
+      });
   }
   // the opening position that is still open: the credit goes to the oldest opening items first (the rule is in the domain), then to the "no detail" part
   for (const [party, line] of lineOf) {
@@ -409,16 +416,17 @@ export interface AccountRow {
 export async function listAccounts(
   appPool: pg.Pool,
   actor: SessionUser,
-  deps: { today: string },
+  deps: { today: string; kind?: PartyKind },
 ): Promise<AccountRow[]> {
   // D245: each role lists the side it may read (the database refuses the other side's rows anyway)
   const sides = (['client', 'supplier'] as const).filter((k) =>
     can(actor.role, k === 'client' ? 'statements.client' : 'statements.supplier'),
   );
   if (sides.length === 0) await require(appPool, actor, 'statements.read');
+  const requested = deps.kind ? sides.filter((kind) => kind === deps.kind) : sides;
   return inRequest(appPool, actor, async (tx) => {
     const rows: AccountRow[] = [];
-    for (const kind of sides) {
+    for (const kind of requested) {
       const parties = await tx.query<{ id: string; code: string; name: string }>(
         `select id, code, name from ${kind} where status = 'active' order by lower(name)`,
       );

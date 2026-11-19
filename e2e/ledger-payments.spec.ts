@@ -5,7 +5,15 @@ import { withRlsContext } from '../src/lib/db/rls-context';
 import { insertOrderWithItems, orderMaster } from '../tests/helpers/ledger-fixtures';
 import { E2E_DATABASE } from '../scripts/db-bootstrap';
 import { testEnv } from '../tests/db-env';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, moneySafeSuffix } from './fixtures';
+import {
+  E2E_MD,
+  goNav,
+  loginAndEnrol,
+  loginOwner,
+  logout,
+  moneySafeSuffix,
+  navCategoryFor,
+} from './fixtures';
 
 // ledger L14: receive and list payments. Office enters blind (no amount echoed, no list); owner and accountant list them.
 test.describe.configure({ mode: 'serial' });
@@ -43,7 +51,7 @@ test('office enters a cash payment and a post-dated cheque for an order, blind',
   await loginAndEnrol(page, 'fr', E2E_MD.payOffice.email);
   await goNav(page, 'payments-new-link');
   await expect(page).toHaveURL('/fr/payments/new');
-  await expect(page.getByTestId('instruments-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'instruments-link')).toHaveCount(0);
 
   await page.getByTestId('payment-search').fill('Atlas');
   await page.getByTestId('payment-party').selectOption({ index: 1 });
@@ -106,7 +114,7 @@ test('the owner lists the payments with their state and badges', async ({ page }
   await logout(page);
 
   await loginAndEnrol(page, 'fr', E2E_MD.payPlant.email);
-  await expect(page.getByTestId('payments-new-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'payments-new-link')).toHaveCount(0);
   expect((await page.goto('/fr/payments/new'))?.status()).toBe(404);
   expect((await page.goto('/fr/instruments'))?.status()).toBe(404);
 });

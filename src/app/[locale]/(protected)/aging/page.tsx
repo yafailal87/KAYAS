@@ -28,8 +28,8 @@ export default async function AgingPage({
   const user = await requireAnyPagePermission(locale, ['aging.client', 'aging.supplier']);
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:aging');
-  const today = (await getRequestClock()).today();
-  const plants = await listPlants(pool, user);
+  const [clock, plants] = await Promise.all([getRequestClock(), listPlants(pool, user)]);
+  const today = clock.today();
   const plantRaw = first(q.plant);
   const plantId = plants.some((p) => p.id === plantRaw) ? plantRaw : null;
   const reports: AgingReport[] = await Promise.all(

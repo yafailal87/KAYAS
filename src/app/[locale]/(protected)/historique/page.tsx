@@ -40,22 +40,23 @@ export default async function HistoryPage({
   );
   const seesAll = can(viewer.role, 'audit.read_all');
 
-  const result = await listAuditEvents(getPool('app'), viewer, {
-    from: f.from ? dayStart(f.from) : undefined,
-    to: f.to ? new Date(dayStart(f.to).getTime() + 86_400_000) : undefined,
-    actorId: f.person,
-    table: f.table,
-    action: f.action,
-    page: f.page,
-  });
-
-  // Display names only (the auth role reads them); events are already scoped by RLS.
-  const { rows: people } = await getPool('auth').query<{ id: string; name: string }>(
-    seesAll ? 'select id, name from "user" order by name' : 'select id, name from "user" where id = $1',
-    seesAll ? [] : [viewer.id],
-  );
+  const [result, { rows: people }, t] = await Promise.all([
+    listAuditEvents(getPool('app'), viewer, {
+      from: f.from ? dayStart(f.from) : undefined,
+      to: f.to ? new Date(dayStart(f.to).getTime() + 86_400_000) : undefined,
+      actorId: f.person,
+      table: f.table,
+      action: f.action,
+      page: f.page,
+    }),
+    // Display names only (the auth role reads them); events are already scoped by RLS.
+    getPool('auth').query<{ id: string; name: string }>(
+      seesAll ? 'select id, name from "user" order by name' : 'select id, name from "user" where id = $1',
+      seesAll ? [] : [viewer.id],
+    ),
+    getTranslations('history'),
+  ]);
   const names = Object.fromEntries(people.map((p) => [p.id, p.name]));
-  const t = await getTranslations('history');
   const pages = Math.max(1, Math.ceil(result.total / result.pageSize));
   const link = (page: number) => {
     const q = new URLSearchParams(

@@ -2,7 +2,7 @@ import { notFound } from 'next/navigation';
 import { getPool } from '@/lib/db/pools';
 import { getEnv } from '@/lib/server-env';
 import { canFinance, financeEnabled, periodRange } from '@/modules/finance';
-import { currentAuthState } from '@/modules/platform-security/next';
+import { currentRenderAuthState } from '@/modules/platform-security/next';
 import { financeLabels } from '@/modules/finance/ui/labels';
 import { Button, Field, Input, PageHeader } from '@/ui';
 import { getRequestClock } from '@/app/request-clock';
@@ -13,7 +13,7 @@ export default async function AccountingPage({ params }: { params: Promise<{ loc
   const { locale: raw } = await params,
     locale = raw === 'ar' ? 'ar' : 'fr',
     l = financeLabels[locale],
-    state = await currentAuthState(),
+    state = await currentRenderAuthState(),
     pool = getPool('app');
   if (
     state.kind !== 'authenticated' ||

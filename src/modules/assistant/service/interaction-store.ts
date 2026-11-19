@@ -59,11 +59,10 @@ export async function recordTurn(
     await tx.query(
       `insert into ai_interaction (id, user_id, role, locale, provider, model, question_hash, question_enc, output_enc,
                                    outcome, tool_call_count, tokens_in, tokens_out, cost_micro_usd, latency_ms)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
+       values ($1, $2, ctx.role(), $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
       [
         turn.id,
         actor.id,
-        actor.role,
         turn.locale,
         turn.provider,
         turn.model,

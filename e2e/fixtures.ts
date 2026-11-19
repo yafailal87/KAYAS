@@ -191,28 +191,23 @@ export async function passwordStep(page: Page, locale: string, email: string) {
   await page.click('button[type=submit]');
 }
 
-/** Opens the sidebar sections leading to a page, then follows its link. */
+/** Finds the category that advertises a destination, even while its menu is closed. */
+export function navCategoryFor(page: Page, linkTestId: string) {
+  return page.locator(`.crm-top-navigation [data-nav-links~="${linkTestId}"]`);
+}
+
+/** Follows a destination from its category in the top navigation. */
 export async function goNav(page: Page, linkTestId: string) {
-  const menu = page.getByTestId('menu-button');
-  if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) === 'false') {
-    await menu.click();
+  const navigation = page.locator('.crm-top-navigation');
+  const category = navCategoryFor(page, linkTestId);
+  const expanded = await category.getAttribute('aria-expanded');
+  if (expanded === null) {
+    await category.click();
+    return;
   }
 
-  const link = page.locator('.sidebar-navigation').getByTestId(linkTestId);
-  const { section, folder } = await link.evaluate((element) => ({
-    section: element.closest('[data-nav-section]')?.getAttribute('data-nav-section'),
-    folder: element.closest('[data-nav-folder]')?.getAttribute('data-nav-folder'),
-  }));
-  if (section && section !== 'dashboard') {
-    const button = page.getByTestId(`sidebar-section-${section}`);
-    if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
-  }
-  if (folder) {
-    const button = page.getByTestId(`sidebar-folder-${section}-${folder}`);
-    if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
-  }
-
-  await link.click();
+  if (expanded === 'false') await category.click();
+  await navigation.locator('.crm-top-navigation-popover').getByTestId(`top-nav-link-${linkTestId}`).click();
 }
 
 /** Opens the user menu in the top bar and signs out. */

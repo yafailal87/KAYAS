@@ -38,6 +38,7 @@ export async function assistantRoute(
   return json(
     await run({
       enabled: true,
+      readOnly: env.ASSISTANT_READ_ONLY,
       user: allowed.user,
       appPool: getPool('app'),
       authPool: getPool('auth'),

@@ -1,0 +1,147 @@
+.floating-window {
+  --floating-end: calc(var(--dock-width, 56px) + 20px);
+  --floating-limit: calc(100dvh - 24px);
+  position: fixed;
+  z-index: 12;
+  inset-block: 0;
+  inset-inline: auto var(--floating-end);
+  box-sizing: border-box;
+  inline-size: min(25rem, calc(100vw - var(--floating-end) - 12px));
+  block-size: fit-content;
+  max-inline-size: calc(100vw - 24px);
+  max-block-size: min(28rem, var(--floating-limit));
+  margin: auto 0;
+  padding: 0;
+  border: 1px solid var(--line, #dce4de);
+  border-radius: 16px;
+  overflow: hidden;
+  background: var(--surface, #fff);
+  color: var(--text, #16221b);
+  box-shadow: 0 20px 64px #152b2433;
+}
+
+.floating-window[data-layout='chat'] {
+  block-size: min(26rem, var(--floating-limit));
+}
+
+.floating-window[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.floating-window:not([open]) {
+  display: none;
+}
+
+.floating-window[data-positioned='true'] {
+  inset: auto;
+  left: var(--floating-x);
+  top: var(--floating-y);
+  inline-size: var(--floating-width);
+  block-size: var(--floating-height);
+  max-block-size: calc(100dvh - 24px);
+  margin: 0;
+}
+
+.floating-window-header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+  padding-inline: 6px;
+  border-block-end: 1px solid var(--line, #dce4de);
+  background: var(--surface, #fff);
+}
+
+.floating-window :is(.floating-window-title, .floating-window-close, .floating-window-resize) {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.floating-window .floating-window-title {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 40px;
+  padding: 8px 10px;
+  overflow: hidden;
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  cursor: move;
+  touch-action: none;
+  user-select: none;
+}
+
+.floating-window-close,
+.floating-window-resize {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  border-radius: 8px;
+}
+
+.floating-window-close {
+  inline-size: 40px;
+  block-size: 40px;
+  cursor: pointer;
+}
+
+.floating-window :is(.floating-window-close, .floating-window-resize):hover {
+  background: var(--crm-accent-tint, #e8f2eb);
+}
+
+.floating-window :is(.floating-window-title, .floating-window-close, .floating-window-resize):focus-visible {
+  outline: 2px solid var(--crm-accent, #01592b);
+  outline-offset: -2px;
+}
+
+.floating-window-content {
+  flex: 1 1 auto;
+  min-block-size: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.floating-window-footer {
+  display: flex;
+  flex: 0 0 auto;
+  justify-content: flex-end;
+  padding-inline-end: 4px;
+}
+
+.floating-window-resize {
+  inline-size: 32px;
+  block-size: 28px;
+  cursor: nwse-resize;
+  touch-action: none;
+}
+
+.floating-window-resize:dir(rtl) {
+  cursor: nesw-resize;
+}
+
+.floating-window-resize:dir(rtl) svg {
+  transform: scaleX(-1);
+}
+
+@media (max-width: 850px) {
+  .floating-window:not([data-positioned='true']) {
+    --floating-end: 12px;
+    --floating-bottom: calc(max(12px, env(safe-area-inset-bottom)) + 62px);
+    --floating-limit: calc(100dvh - var(--floating-bottom) - 12px);
+    inset-block: auto var(--floating-bottom);
+    margin: 0;
+  }
+}
+
+@media (pointer: coarse) {
+  .floating-window-close,
+  .floating-window-resize {
+    inline-size: 44px;
+    block-size: 44px;
+  }
+}

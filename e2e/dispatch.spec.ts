@@ -6,7 +6,7 @@ import { withRlsContext } from '../src/lib/db/rls-context';
 import { testEnv } from '../tests/db-env';
 import { insertOrder, orderMaster } from '../tests/helpers/ledger-fixtures';
 import { checkScreen, watch } from './screen-check';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // operations O9 (AC-OPS-12…15): the owner opens the day's plan, sees the proposal and its times, adds a driver, sees a
 // conflict when one driver is on two rotations, cannot save a plan with a truck in the breakdown log, saves, and the plant
@@ -195,7 +195,7 @@ test("office has no planning page and no link, but reads the day's rotations wit
   page,
 }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.dispOffice.email);
-  await expect(page.getByTestId('dispatch-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'dispatch-link')).toHaveCount(0);
   expect((await page.goto(`/fr/dispatch?date=${DAY}`))?.status()).toBe(404);
 
   await page.goto('/fr');
@@ -229,5 +229,5 @@ test("office has no planning page and no link, but reads the day's rotations wit
 test('the plant and the owner have no office view', async ({ page }) => {
   await loginOwner(page, 'fr');
   expect((await page.goto(`/fr/dispatch/office?date=${DAY}`))?.status()).toBe(404);
-  await expect(page.getByTestId('dispatch-office-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'dispatch-office-link')).toHaveCount(0);
 });

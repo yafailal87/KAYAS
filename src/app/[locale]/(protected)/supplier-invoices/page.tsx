@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listSupplierInvoices } from '@/modules/ledger';
@@ -8,6 +9,8 @@ import {
   ModuleSummary,
   Money,
   PageHeader,
+  paginate,
+  Pagination,
   recordHref,
   RecordTrigger,
   StatusPill,
@@ -39,6 +42,8 @@ export default async function SupplierInvoicesPage({
   const selected = invoices.find((record) => record.id === query.record);
   const approved = invoices.filter((invoice) => invoice.state === 'approved').length;
   const rejected = invoices.filter((invoice) => invoice.state === 'rejected').length;
+  const page = paginate(invoices, query);
+  const list = await getTranslations('list');
   return (
     <div>
       <PageHeader title={t('title')} description={t('intro')} />
@@ -67,7 +72,7 @@ export default async function SupplierInvoicesPage({
             </tr>
           </thead>
           <tbody>
-            {invoices.map((i) => (
+            {page.rows.map((i) => (
               <tr key={i.id} className="record-row" data-testid={`si-${i.code}`}>
                 <Td>
                   <RecordTrigger href={recordHref(path, query, i.id)} testId={`si-open-${i.code}`}>
@@ -79,9 +84,9 @@ export default async function SupplierInvoicesPage({
                 </Td>
                 <Td>{i.supplierName}</Td>
                 <Td>
-                  <a href={`/${locale}/purchases/${i.purchaseId}`} className="underline">
+                  <Link href={`/${locale}/purchases/${i.purchaseId}`} className="underline">
                     <bdi dir="ltr">{i.purchaseCode}</bdi>
-                  </a>
+                  </Link>
                 </Td>
                 <Td>
                   <bdi dir="ltr">{i.invoiceDate}</bdi>
@@ -105,7 +110,22 @@ export default async function SupplierInvoicesPage({
           </tbody>
         </Table>
       )}
-      {selected && <SupplierInvoiceRecord locale={locale} id={selected.id} closeHref={recordHref(path, query)} />}
+      {page.pages > 1 && (
+        <Pagination
+          page={page}
+          path={path}
+          q={query}
+          labels={{
+            prev: list('prev'),
+            next: list('next'),
+            nav: list('pageNav'),
+            range: list('range', { from: page.from, to: page.to, total: page.total }),
+          }}
+        />
+      )}
+      {selected && (
+        <SupplierInvoiceRecord locale={locale} id={selected.id} closeHref={recordHref(path, query)} />
+      )}
     </div>
   );
 }

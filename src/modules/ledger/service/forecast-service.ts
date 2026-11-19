@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { buildForecast, type Forecast, type ForecastItem } from '../domain/cash-forecast';
+import { buildForecast, type Forecast, type ForecastItem, type ForecastSide } from '../domain/cash-forecast';
 import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
 import { listOpeningObligations } from './opening-detail-service';
 
@@ -21,56 +21,50 @@ export async function getCashForecast(
   const client = can(actor.role, 'forecast.client');
   const supplier = can(actor.role, 'forecast.supplier');
   if (!client && !supplier) await require(appPool, actor, 'forecast.client');
-  const items: ForecastItem[] = [];
-  const rows = await inRequest(appPool, actor, async (tx) => {
-    const out: ForecastItem[] = [];
-    for (const [side, allowed] of [
-      ['in', client],
-      ['out', supplier],
-    ] as const) {
-      if (!allowed) continue;
-      const r = await tx.query<{
+  const instalments = can(actor.role, 'opening.write');
+  const directions = [...(client ? ['in'] : []), ...(supplier ? ['out'] : [])];
+  const [{ rows }, obligations] = await Promise.all([
+    inRequest(appPool, actor, (tx) =>
+      tx.query<{
+        direction: ForecastSide;
         number: string | null;
         method: string;
         amount: string;
         due: string;
         party: string | null;
       }>(
-        `select i.number, i.method, i.amount_centimes::text as amount,
+        `select i.direction, i.number, i.method, i.amount_centimes::text as amount,
                 to_char(coalesce(i.due_date, i.written_date, i.received_date), 'YYYY-MM-DD') as due, coalesce(c.name, s.name) as party
            from payment_instrument i
            cross join lateral (select e.event from instrument_event e where e.instrument_id = i.id order by e.seq desc limit 1) last
            left join client c on c.id = i.client_id
            left join supplier s on s.id = i.supplier_id
-          where i.direction = $1 and i.method in ('cheque', 'lcn') and last.event in ('received', 'deposited', 'issued')
-            and coalesce(i.due_date, i.written_date, i.received_date) is not null`,
-        [side],
-      );
-      for (const x of r.rows)
-        out.push({
-          kind: side === 'in' ? 'client_cheque' : 'issued_cheque',
-          side,
-          label: `${x.method === 'lcn' ? 'LCN' : 'CHQ'} ${x.number ?? ''}`.trim(),
-          party: x.party,
-          dueDate: x.due,
-          amountCentimes: Number(x.amount),
-        });
-    }
-    return out;
-  });
-  items.push(...rows);
-  const instalments = can(actor.role, 'opening.write');
-  if (instalments)
-    for (const o of await listOpeningObligations(appPool, actor))
-      for (const i of o.instalments)
-        items.push({
-          kind: 'instalment',
-          side: 'out',
-          label: o.reference,
-          party: o.lender,
-          dueDate: i.dueDate,
-          amountCentimes: i.amountCentimes,
-        });
+          where i.direction = any($1::text[]) and i.method in ('cheque', 'lcn') and last.event in ('received', 'deposited', 'issued')
+            and coalesce(i.due_date, i.written_date, i.received_date) is not null
+          order by array_position($1::text[], i.direction)`,
+        [directions],
+      ),
+    ),
+    instalments ? listOpeningObligations(appPool, actor) : [],
+  ]);
+  const items: ForecastItem[] = rows.map((instrument) => ({
+    kind: instrument.direction === 'in' ? 'client_cheque' : 'issued_cheque',
+    side: instrument.direction,
+    label: `${instrument.method === 'lcn' ? 'LCN' : 'CHQ'} ${instrument.number ?? ''}`.trim(),
+    party: instrument.party,
+    dueDate: instrument.due,
+    amountCentimes: Number(instrument.amount),
+  }));
+  for (const obligation of obligations)
+    for (const instalment of obligation.instalments)
+      items.push({
+        kind: 'instalment',
+        side: 'out',
+        label: obligation.reference,
+        party: obligation.lender,
+        dueDate: instalment.dueDate,
+        amountCentimes: instalment.amountCentimes,
+      });
   // an instalment due before today has no "paid" mark in the schedule: it is not an overdue cheque, it is left out rather than shown as unpaid
   const kept = items.filter((i) => i.kind !== 'instalment' || i.dueDate >= deps.today);
   return {

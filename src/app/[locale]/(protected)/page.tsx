@@ -9,7 +9,7 @@ import { listDeliveryExceptions } from '@/modules/operations';
 import { DeliveryExceptions } from '@/modules/operations/ui/delivery-exceptions';
 import { OpsToday, OwnerToday } from '@/modules/owner-dashboard';
 import { can, recordMoneyView } from '@/modules/platform-security';
-import { currentAuthState } from '@/modules/platform-security/auth/request-state';
+import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { loadDashboard, loadTodayOps } from '@/modules/rules-engine';
 import { buttonClass, PageHeader } from '@/ui';
 import { confirmExcessAction } from './alerts/actions';
@@ -31,7 +31,7 @@ export default async function HomePage({
   const { h } = query;
   setRequestLocale(locale);
   const t = await getTranslations();
-  const state = await currentAuthState();
+  const state = await currentRenderAuthState();
   const name = state.kind === 'authenticated' ? state.user.name : '';
   const reenrol = state.kind === 'authenticated' && state.user.reenrolRequired;
   const user = state.kind === 'authenticated' ? state.user : null;

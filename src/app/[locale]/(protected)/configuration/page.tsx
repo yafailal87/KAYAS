@@ -5,7 +5,7 @@ import { Icon } from '@/app/shell/crm/icons';
 import { linkIcon } from '@/app/shell/crm/navigation-icons';
 import { buildConfigurationSections, type ConfigurationSectionId } from '@/app/shell/nav-model';
 import { workspaceFeatures } from '@/app/shell/workspace-features';
-import { currentAuthState } from '@/modules/platform-security/auth/request-state';
+import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { PageHeader } from '@/ui';
 
 const sectionIcons: Record<ConfigurationSectionId, string> = {
@@ -20,7 +20,7 @@ const sectionIcons: Record<ConfigurationSectionId, string> = {
 export default async function ConfigurationPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const state = await currentAuthState();
+  const state = await currentRenderAuthState();
   if (state.kind !== 'authenticated') notFound();
   const t = await getTranslations();
   const sections = buildConfigurationSections(

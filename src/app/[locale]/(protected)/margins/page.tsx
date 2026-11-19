@@ -68,6 +68,10 @@ export default async function MarginsPage({
     );
   const d = res.value;
   const blPage = paginate(d.bls, q, 50);
+  const incompletePage = paginate(d.incomplete, { page: q.incompletePage }, 50);
+  const incompleteTitle = t('incompleteTitle', { count: d.total?.incompleteCount ?? 0 });
+  const path = `/${locale}/margins`;
+  const paginationLabels = { prev: tl('prev'), next: tl('next'), nav: tl('pageNav') };
   const label = (r: MarginSummaryRow) => (r.key === 'NONE' ? t('methodNone') : r.label);
   const neg = (v: number) => (v < 0 ? 'text-red-700' : undefined);
   const marginCells = (m: number, b: number | null) => (
@@ -149,7 +153,7 @@ export default async function MarginsPage({
         label={tl('filters')}
         applyLabel={t('apply')}
         resetLabel={tl('reset')}
-        resetHref={`/${locale}/margins`}
+        resetHref={path}
         applyTestId="margins-apply"
         data-testid="margins-filters"
       >
@@ -285,14 +289,29 @@ export default async function MarginsPage({
         </Table>
       )}
 
-      <h2 className="mt-6 text-lg font-semibold">
-        {t('incompleteTitle', { count: d.total?.incompleteCount ?? 0 })}
-      </h2>
+      <h2 className="mt-6 text-lg font-semibold">{incompleteTitle}</h2>
       <p className="text-sm text-muted">{t('incompleteNote')}</p>
       {d.incomplete.length === 0 ? (
         <EmptyState title={t('noneIncomplete')} />
       ) : (
-        blTable(d.incomplete, 'margins-incomplete', true)
+        <>
+          {blTable(incompletePage.rows, 'margins-incomplete', true)}
+          <Pagination
+            page={incompletePage}
+            pageParam="incompletePage"
+            path={path}
+            q={q}
+            labels={{
+              ...paginationLabels,
+              nav: incompleteTitle,
+              range: tl('range', {
+                from: incompletePage.from,
+                to: incompletePage.to,
+                total: incompletePage.total,
+              }),
+            }}
+          />
+        </>
       )}
 
       <h2 className="mt-6 text-lg font-semibold">{t('blsTitle')}</h2>
@@ -303,12 +322,10 @@ export default async function MarginsPage({
           {blTable(blPage.rows, 'margins-bls', false)}
           <Pagination
             page={blPage}
-            path={`/${locale}/margins`}
+            path={path}
             q={q}
             labels={{
-              prev: tl('prev'),
-              next: tl('next'),
-              nav: tl('pageNav'),
+              ...paginationLabels,
               range: tl('range', { from: blPage.from, to: blPage.to, total: blPage.total }),
             }}
           />

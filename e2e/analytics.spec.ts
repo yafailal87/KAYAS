@@ -6,7 +6,7 @@ import { createLoad } from '../src/modules/operations';
 import { testEnv } from '../tests/db-env';
 import { realSessionUser } from '../tests/helpers/actors';
 import { deliveryScene } from '../tests/helpers/ledger-fixtures';
-import { E2E_MD, loginAndEnrol, loginOwner } from './fixtures';
+import { E2E_MD, loginAndEnrol, loginOwner, navCategoryFor } from './fixtures';
 import { checkScreen, watch } from './screen-check';
 
 // operations O15 (AC-OPS-24): m³ delivered per period and type, client or zone; the amounts for the owner only, none for
@@ -58,7 +58,7 @@ test('the owner sees the m³ and the amount (8 m³ × 780,00 = 6 240,00 MAD HT)'
 test('the plant has no page and no link to the analytics', async ({ browser }) => {
   const plant = await browser.newPage();
   await loginAndEnrol(plant, 'fr', E2E_MD.anPlant.email);
-  await expect(plant.getByTestId('analytics-link')).toHaveCount(0);
+  await expect(navCategoryFor(plant, 'analytics-link')).toHaveCount(0);
   expect((await plant.goto(`/fr/analytics?${QUERY}`))?.status()).toBe(404);
   await plant.close();
 });

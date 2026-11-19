@@ -1,5 +1,5 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
-import { currentAuthState } from '@/modules/platform-security/auth/request-state';
+import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { EnrolFlow } from '@/modules/platform-security/ui/enrol-flow';
 import { RecoveryCodesPanel } from '@/modules/platform-security/ui/recovery-codes-panel';
 import { PageHeader } from '@/ui';
@@ -9,7 +9,7 @@ export default async function SecurityPage({ params }: { params: Promise<{ local
   const { locale } = await params;
   setRequestLocale(locale);
   const t = await getTranslations('auth');
-  const state = await currentAuthState();
+  const state = await currentRenderAuthState();
   const reenrol = state.kind === 'authenticated' && state.user.reenrolRequired;
   return (
     <div className="mx-auto max-w-md">

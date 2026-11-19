@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
@@ -12,7 +13,8 @@ import { LossButton } from '@/modules/operations/ui/loss-button';
 import { MarkDeliveredButton } from '@/modules/operations/ui/mark-delivered-button';
 import { can } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { EmptyState, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
+import { EmptyState, PageHeader, paginate, Pagination, StatusPill, Table, Td, Th } from '@/ui';
+import type { SearchParams } from '@/ui/list-model';
 import {
   attachScanAction,
   blReturnWithScanAction,
@@ -23,7 +25,13 @@ import {
 } from './actions';
 
 /** The day's loads: orders due with what is left to deliver, one tap to load, and the recent delivery notes. No price. */
-export default async function LoadsPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function LoadsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
   const { locale } = await params;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'deliveries.read');
@@ -40,6 +48,9 @@ export default async function LoadsPage({ params }: { params: Promise<{ locale: 
     canLoad ? listTrucks(pool, user) : Promise.resolve([]),
   ]);
   const t = await getTranslations('operations');
+  const list = await getTranslations('list');
+  const query = await searchParams;
+  const deliveriesPage = paginate(deliveries, query);
   const activeTrucks = trucks
     .filter((k) => k.status === 'active')
     .map((k) => ({ id: k.id, code: k.code, capacityL: k.capacityL }));
@@ -126,16 +137,16 @@ export default async function LoadsPage({ params }: { params: Promise<{ locale: 
               </tr>
             </thead>
             <tbody>
-              {deliveries.map((d) => (
+              {deliveriesPage.rows.map((d) => (
                 <tr key={d.id} data-testid={`delivery-${d.blNo}`}>
                   <Td>
-                    <a
+                    <Link
                       href={`/${locale}/deliveries/${d.id}`}
                       data-testid={`note-link-${d.blNo}`}
                       className="underline"
                     >
                       <bdi dir="ltr">{d.blNo}</bdi>
-                    </a>
+                    </Link>
                   </Td>
                   <Td>
                     <bdi dir="ltr">{d.orderCode ?? '—'}</bdi>
@@ -226,6 +237,23 @@ export default async function LoadsPage({ params }: { params: Promise<{ locale: 
               ))}
             </tbody>
           </Table>
+        )}
+        {deliveriesPage.pages > 1 && (
+          <Pagination
+            page={deliveriesPage}
+            path={`/${locale}/loads`}
+            q={query}
+            labels={{
+              prev: list('prev'),
+              next: list('next'),
+              nav: list('pageNav'),
+              range: list('range', {
+                from: deliveriesPage.from,
+                to: deliveriesPage.to,
+                total: deliveriesPage.total,
+              }),
+            }}
+          />
         )}
       </section>
     </div>

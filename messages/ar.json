@@ -41,9 +41,11 @@
     "descriptor": "الخرسانة الجاهزة",
     "tagline": "نسخة تجريبية — بيانات وهمية فقط",
     "userMenu": "قائمة المستخدم",
+    "quickAccess": "وصول سريع",
     "dismiss": "إغلاق",
     "nav": {
       "main": "التنقل الرئيسي",
+      "categories": "الفئات",
       "open": "القائمة",
       "close": "إغلاق القائمة",
       "dashboard": "لوحة القيادة",
@@ -56,6 +58,23 @@
       "finance": "الخزينة",
       "financeWorkspace": "التسيير المالي",
       "financeExcel": "Excel للمحاسب",
+      "salesFolders": {
+        "quotesAndOrders": "عروض الأسعار والطلبيات",
+        "billingAndCollections": "الفوترة والتحصيل",
+        "documentsAndApprovals": "الوثائق والموافقات"
+      },
+      "purchasesFolders": {
+        "suppliersAndPurchases": "الموردون والمشتريات",
+        "supplierBilling": "فوترة الموردين",
+        "expensesAndPayments": "المصاريف والأداءات"
+      },
+      "productionFolders": {
+        "planningAndDeliveries": "التخطيط والتسليم",
+        "stockAndSupply": "المخزون والتوريد",
+        "fleetAndFuel": "الأسطول والوقود",
+        "incidentsAndFeedback": "الحوادث وملاحظات الميدان",
+        "reportingAndClose": "المتابعة والإقفال"
+      },
       "financeFolders": {
         "financialPosition": "الوضع المالي",
         "payments": "الأداء والتحصيل",
@@ -2881,6 +2900,7 @@
     "title": "المساعد",
     "close": "إغلاق",
     "notice": "الأجوبة تأتي من أدوات التطبيق وبصلاحياتكم. المساعد لا يحسب شيئا، ولا يُسجَّل أي شيء دون تأكيدكم.",
+    "readOnlyNotice": "للقراءة فقط. تخضع الإجابات لصلاحيات هذا الحساب.",
     "placeholder": "اطرحوا سؤالكم…",
     "questionLabel": "سؤالكم",
     "send": "إرسال",
@@ -3260,6 +3280,7 @@
   },
   "notifications": {
     "link": "الإشعارات",
+    "dockLabel": "تنبيهات",
     "title": "الإشعارات",
     "intro": "تنبيهاتك من الأحدث إلى الأقدم. لا تحتوي أبداً على مبالغ.",
     "readAll": "تعليم الكل كمقروء",

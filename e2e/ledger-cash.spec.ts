@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // ledger L16: encaissé vs total. Owner and accountant read; office has neither the link nor the page (AC-SEC-05).
 test.describe.configure({ mode: 'serial' });
@@ -37,7 +37,7 @@ test('the owner sees real cash and the total, with a new account at its opening 
 
 test('office has no link and no page', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.cashOffice.email);
-  await expect(page.getByTestId('cash-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'cash-link')).toHaveCount(0);
   const response = await page.goto('/fr/cash');
   expect(response?.status()).toBe(404);
 });

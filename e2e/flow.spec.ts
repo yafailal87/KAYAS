@@ -4,7 +4,16 @@ import { E2E_DATABASE } from '../scripts/db-bootstrap';
 import { testEnv } from '../tests/db-env';
 import { realSessionUser } from '../tests/helpers/actors';
 import { createLoad, markDelivered } from '../src/modules/operations';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, moneySafeSuffix, orderStep } from './fixtures';
+import {
+  E2E_MD,
+  goNav,
+  loginAndEnrol,
+  loginOwner,
+  logout,
+  moneySafeSuffix,
+  orderStep,
+  navCategoryFor,
+} from './fixtures';
 
 // operations O6 + ledger L35: one action, its effect end to end. order -> load -> stock down -> invoice -> cheque -> cash,
 // and after every step the panel says what it changed. The owner sees the money facts, office sees none.
@@ -178,7 +187,7 @@ test('office walks order, invoice and cheque: it sees the documents and the stoc
   await expect(paymentEffects).not.toContainText(/MAD|DH|\d,\d{2}/);
   await expect(page.locator('body')).not.toContainText(/MAD|DH/);
   // No invoices list, no stock, no cash for office.
-  await expect(page.getByTestId('invoices-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'invoices-link')).toHaveCount(0);
   expect((await page.goto('/fr/invoices'))?.status()).toBe(404);
   expect((await page.goto('/fr/stock'))?.status()).toBe(404);
 });

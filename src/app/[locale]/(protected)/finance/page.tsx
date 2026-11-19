@@ -13,7 +13,7 @@ import {
   validRange,
 } from '@/modules/finance';
 import { listPlants } from '@/modules/master-data';
-import { currentAuthState } from '@/modules/platform-security/next';
+import { currentRenderAuthState } from '@/modules/platform-security/next';
 import { FinanceWorkspace } from '@/modules/finance/ui/workspace';
 import { financeLabels } from '@/modules/finance/ui/labels';
 import { Button, buttonClass, Field, Input, PageHeader } from '@/ui';
@@ -32,7 +32,7 @@ export default async function FinancePage({
     locale = raw === 'ar' ? 'ar' : 'fr',
     l = financeLabels[locale],
     pool = getPool('app'),
-    state = await currentAuthState();
+    state = await currentRenderAuthState();
   if (
     state.kind !== 'authenticated' ||
     !canFinance(state.user.role, 'finance.read') ||

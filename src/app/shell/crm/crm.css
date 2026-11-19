@@ -1,3 +1,9 @@
+@keyframes route-loading-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
 @scope (.crm-shell) {
   :scope {
     color-scheme: light;
@@ -41,19 +47,19 @@
     margin: 0;
     font-size: 14px;
   }
-  :where(.sidebar, .topbar, .crm-dashboard) :is(button, input, select) {
+  :where(.topbar, .crm-dashboard) :is(button, input, select) {
     font: inherit;
     color: inherit;
   }
-  :where(.sidebar, .topbar, .crm-dashboard) :is(button, summary, select) {
+  :where(.topbar, .crm-dashboard) :is(button, summary, select) {
     cursor: pointer;
   }
-  :where(.sidebar, .topbar, .crm-dashboard) button {
+  :where(.topbar, .crm-dashboard) button {
     background: none;
     border: 0;
     padding: 0;
   }
-  :where(.sidebar, .topbar, .crm-dashboard) button:disabled {
+  :where(.topbar, .crm-dashboard) button:disabled {
     cursor: default;
     opacity: 0.45;
   }
@@ -64,7 +70,7 @@
     outline: 2px solid var(--crm-accent);
     outline-offset: 2px;
   }
-  :where(.sidebar, .topbar, .crm-dashboard) :is(h1, h2, p) {
+  :where(.topbar, .crm-dashboard) :is(h1, h2, p) {
     margin: 0;
   }
   svg {
@@ -72,7 +78,7 @@
   }
   .workspace {
     display: grid;
-    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr);
     min-height: calc(100dvh - var(--crm-frame-inset));
     background: var(--canvas);
     overflow: clip;
@@ -97,8 +103,6 @@
     align-items: center;
     gap: 12px;
     padding-inline: 20px;
-    border-bottom: 1px solid var(--line);
-    background: linear-gradient(105deg, var(--surface) 48%, var(--band));
   }
 
   .search {
@@ -155,10 +159,6 @@
   .control:hover {
     background: var(--crm-accent-tint);
   }
-  .nav-toggle,
-  .scrim {
-    display: none;
-  }
   .menu {
     position: relative;
   }
@@ -202,10 +202,6 @@
   .workspace-main {
     min-width: 0;
   }
-  .topbar {
-    position: relative;
-    z-index: 4;
-  }
 
   @media (max-width: 850px) {
     :scope {
@@ -217,17 +213,6 @@
       border-radius: 0;
       min-height: calc(100dvh - var(--crm-frame-inset));
       overflow: initial;
-    }
-    .scrim {
-      display: block;
-      position: fixed;
-      z-index: 9;
-      inset: 0;
-      background: #1115;
-    }
-    .nav-toggle {
-      display: grid;
-      flex: 0 0 36px;
     }
     .topbar {
       gap: 8px;
@@ -776,13 +761,36 @@
     align-items: center;
     gap: 8px;
   }
-  .crm-user [data-testid='notification-bell'] {
-    color: var(--crm-accent);
-    min-width: 36px;
-    min-height: 36px;
+  .route-loading {
+    position: absolute;
+    inset-block-start: calc(100% + 8px);
+    inset-inline-end: 16px;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    min-height: 32px;
+    padding: 0 10px;
     border: 1px solid var(--line);
-    border-radius: 9px;
+    border-radius: 8px;
     background: var(--surface);
+    color: var(--muted);
+    font-size: 13px;
+    pointer-events: none;
+  }
+  :scope:has(.crm-top-navigation [data-nav-pending]) .route-loading {
+    display: flex;
+  }
+  .route-loading-spinner {
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--line);
+    border-block-start-color: var(--crm-accent);
+    border-radius: 50%;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .route-loading-spinner {
+      animation: route-loading-spin 0.65s linear infinite;
+    }
   }
   .crm-user [data-testid='user-menu'] {
     padding: 0;
@@ -980,9 +988,6 @@ body:has([data-testid='training-banner']):has([data-testid='fake-data-banner']) 
       -webkit-line-clamp: 2;
       font-size: 12px;
       white-space: normal;
-    }
-    .topbar:has(.global-search:focus-within) .topbar-title {
-      display: none;
     }
   }
 }

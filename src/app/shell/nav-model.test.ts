@@ -40,18 +40,57 @@ describe('sidebar navigation by role', () => {
     }
     expect(plant).toEqual(expect.arrayContaining(['/master-data/recettes', '/master-data/trucks']));
     const groups = buildNav('plant', 'fr', t).map((g) => g.id);
-    // The sales group holds one page for the plant: the order chain (quantities and stages, no amount).
-    expect(
-      buildNav('plant', 'fr', t)
-        .find((g) => g.id === 'sales')
-        ?.links.map((l) => l.href),
-    ).toEqual(['/fr/documents', '/fr/disclosures', '/fr/orders/chain']);
+    const sales = buildNav('plant', 'fr', t).find((g) => g.id === 'sales');
+    expect(sales?.links.map((l) => l.href)).toEqual(['/fr/orders/chain', '/fr/documents', '/fr/disclosures']);
+    expect(sales?.folders?.map(({ id }) => id)).toEqual(['quotesAndOrders', 'documentsAndApprovals']);
     expect(groups).not.toContain('purchases');
   });
 
   it('uses the short French client route', () => {
     expect(buildNav('owner', 'fr', t).flatMap((group) => group.links)).toContainEqual(
       expect.objectContaining({ testId: 'clients-link', href: '/clients' }),
+    );
+  });
+
+  it('groups sales, purchases and production links in order and leaves shortcuts at the top level', () => {
+    const groups = buildNav('owner', 'fr', t, allFeatures);
+    const groupedLinks = (id: 'sales' | 'purchases' | 'production') =>
+      groups.find((group) => group.id === id)?.folders?.map(({ id, linkIds }) => [id, linkIds]);
+
+    expect(groupedLinks('sales')).toEqual([
+      ['quotesAndOrders', ['quotes-link', 'quotes-new-link', 'orders-new-link', 'order-chain-link']],
+      ['billingAndCollections', ['invoice-queue-link', 'invoices-new-link', 'payments-new-link']],
+      ['documentsAndApprovals', ['documents-link', 'document-requests-link', 'approvals-link']],
+    ]);
+    expect(groupedLinks('purchases')).toEqual([
+      ['suppliersAndPurchases', ['suppliers-link', 'purchases-link', 'purchases-new-link']],
+      ['supplierBilling', ['supplier-invoices-link', 'supplier-invoices-new-link']],
+      ['expensesAndPayments', ['charges-link', 'payment-requests-link']],
+    ]);
+    expect(groupedLinks('production')).toEqual([
+      ['planningAndDeliveries', ['dispatch-link', 'loads-link', 'trips-link']],
+      [
+        'stockAndSupply',
+        ['stock-link', 'stock-projection-link', 'reorders-link', 'receipts-link', 'transfers-link'],
+      ],
+      ['fleetAndFuel', ['trucks-link', 'pumps-link', 'pump-check-link', 'fuel-link']],
+      ['incidentsAndFeedback', ['anomalies-link', 'cancellations-link', 'emergencies-link', 'surveys-link']],
+      ['reportingAndClose', ['consumption-report-link', 'day-close-link']],
+    ]);
+
+    const sales = groups.find(({ id }) => id === 'sales');
+    const folderLinkIds = new Set(sales?.folders?.flatMap(({ linkIds }) => linkIds));
+    expect(
+      sales?.links.filter(({ testId }) => !folderLinkIds.has(testId)).map(({ testId }) => testId),
+    ).toEqual(['clients-link', 'orders-link', 'analytics-link']);
+
+    const office = buildNav('office_sales', 'fr', t, allFeatures);
+    const officeFolders = office.flatMap(({ folders }) => folders ?? []);
+    expect(officeFolders.find(({ id }) => id === 'documentsAndApprovals')?.linkIds).toContain(
+      'disclosures-link',
+    );
+    expect(officeFolders.find(({ id }) => id === 'planningAndDeliveries')?.linkIds).toContain(
+      'dispatch-office-link',
     );
   });
 

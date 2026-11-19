@@ -4,7 +4,7 @@ export const periods: readonly Period[] = ['week', 'month', 'year'];
 
 export const labels = {
   fr: {
-    welcome: 'Bienvenue, KAYAS SARL',
+    welcome: 'Bienvenue, Zouheir',
     revenue: 'Chiffre d’affaires HT',
     count: 'Total commandes',
     clients: 'Nouveaux clients facturés',
@@ -45,7 +45,7 @@ export const labels = {
     periods: { week: 'Hebdomadaire', month: 'Mensuel', year: 'Annuel' },
   },
   ar: {
-    welcome: 'مرحباً، KAYAS SARL',
+    welcome: 'مرحباً، زهير',
     revenue: 'رقم المعاملات دون الضريبة',
     count: 'إجمالي الطلبيات',
     clients: 'عملاء جدد تمت فوترتهم',

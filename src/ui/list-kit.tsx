@@ -146,11 +146,13 @@ export function SortTh({
 /** Previous / next with "from–to of total". Absent when everything fits on one page. */
 export function Pagination({
   page,
+  pageParam = 'page',
   path,
   q,
   labels,
 }: {
   page: Page<unknown>;
+  pageParam?: string;
   path: string;
   q: SearchParams;
   labels: { prev: string; next: string; range: string; nav: string };
@@ -169,7 +171,7 @@ export function Pagination({
         <div className="flex items-center gap-2">
           {page.page > 1 ? (
             <Link
-              href={hrefWith(path, q, { page: page.page - 1 })}
+              href={hrefWith(path, q, { [pageParam]: page.page - 1 }, pageParam)}
               rel="prev"
               className={buttonClass('secondary', true)}
             >
@@ -187,7 +189,7 @@ export function Pagination({
           </span>
           {page.page < page.pages ? (
             <Link
-              href={hrefWith(path, q, { page: page.page + 1 })}
+              href={hrefWith(path, q, { [pageParam]: page.page + 1 }, pageParam)}
               rel="next"
               className={buttonClass('secondary', true)}
             >

@@ -8,8 +8,6 @@ import {
   getTimingBoard,
   listDrivers,
   listTruckDefaultDrivers,
-  type DelayStats,
-  type TimingBoard,
 } from '@/modules/operations';
 import { TimingBoardPanel } from '@/modules/operations/ui/timing-board';
 import { DispatchBoard } from '@/modules/operations/ui/dispatch-board';
@@ -45,25 +43,26 @@ export default async function DispatchPage({
   const { locale } = await params;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'dispatch.read');
-  const query = await searchParams;
-  const today = (await getRequestClock()).today();
+  const [query, clock] = await Promise.all([searchParams, getRequestClock()]);
+  const today = clock.today();
   const date = query.date && isRealDate(query.date) ? query.date : today;
   const pool = getPool('app');
-  const day = await getDispatchDay(pool, user, date, { today });
-  const t = await getTranslations('operations');
+  const [day, t] = await Promise.all([
+    getDispatchDay(pool, user, date, { today }),
+    getTranslations('operations'),
+  ]);
   if (!day.ok) return <PageHeader title={t('dispatch.title')} description={t('dispatch.errors.INVALID')} />;
   const canWrite = can(user.role, 'dispatch.write');
   const canDrivers = can(user.role, 'drivers.write');
-  const drivers = await listDrivers(pool, user);
-  const truckDefaults = await listTruckDefaultDrivers(pool, user);
   // T5: the timing of the day, for the roles that may read it (the database refuses every other role, and a plant manager sees his plant).
   const timingRoles: readonly string[] = ['owner', 'app_admin', 'plant_manager'];
-  let timing: TimingBoard | null = null;
-  let stats: DelayStats | null = null;
-  if (timingRoles.includes(user.role)) {
-    timing = await getTimingBoard(pool, user, date, (await getRequestClock()).now().getTime());
-    stats = await getDelayStats(pool, user, addDays(date, -13), date);
-  }
+  const canReadTiming = timingRoles.includes(user.role);
+  const [drivers, truckDefaults, timing, stats] = await Promise.all([
+    listDrivers(pool, user),
+    listTruckDefaultDrivers(pool, user),
+    canReadTiming ? getTimingBoard(pool, user, date, clock.now().getTime()) : null,
+    canReadTiming ? getDelayStats(pool, user, addDays(date, -13), date) : null,
+  ]);
   const routeLabels: Record<string, string> = {};
   for (const truck of timing?.trucks ?? [])
     for (const b of truck.trips)
@@ -149,7 +148,7 @@ export default async function DispatchPage({
             trucks: day.value.trucks.filter((k) => k.available).map((k) => ({ id: k.id, code: k.code })),
             drivers: day.value.drivers.map((d) => ({ id: d.id, code: d.code, name: d.name })),
           }}
-          canAct={canWrite && timingRoles.includes(user.role)}
+          canAct={canWrite && canReadTiming}
           stats={stats}
           reassign={reassignTripAction}
           postpone={postponeTripAction}

@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import type { LlmToolSpec } from '@/lib/ai/llm-provider';
-import type { Role } from '@/modules/platform-security';
+import { can, policyRoleOf, type Role } from '@/modules/platform-security';
 import { draftToolsFor } from './drafts/registry';
-import type { AssistantTool } from '../domain/tool-types';
+import type { AssistantTool, ReadToolName } from '../domain/tool-types';
 import { consumptionVariance } from './tools/consumption-variance';
 import { deliveriesToday } from './tools/deliveries-today';
 import { findDocument } from './tools/find-document';
@@ -30,12 +30,27 @@ export const TOOLS: readonly AssistantTool[] = [
 
 export const findTool = (name: string): AssistantTool | undefined => TOOLS.find((t) => t.name === name);
 
+const demoRoleTools = new Set<ReadToolName>(['deliveries_today', 'stock_and_cover', 'uninvoiced_bls']);
+
+/** These reads accept a V1 role through its mapped matrix row after checking its own screen permissions. */
+export function canUseReadTool(tool: AssistantTool, role: Role): boolean {
+  if (tool.roles.includes(role)) return true;
+  if (!demoRoleTools.has(tool.name)) return false;
+  const policyRole = policyRoleOf(role);
+  return (
+    policyRole !== null &&
+    tool.roles.includes(policyRole) &&
+    tool.permissions.some((permission) => can(role, permission))
+  );
+}
+
 /** The tools a role may be offered: not in the list sent to the model means not callable (defence in depth at call time). */
-export const toolsFor = (role: Role): AssistantTool[] => TOOLS.filter((t) => t.roles.includes(role));
+export const toolsFor = (role: Role): AssistantTool[] => TOOLS.filter((tool) => canUseReadTool(tool, role));
 
 /** What the model is offered: the read tools and the draft tools of the role, each with a closed schema. */
-export function toolSpecsFor(role: Role): LlmToolSpec[] {
-  return [...toolsFor(role), ...draftToolsFor(role)].map((t) => ({
+export function toolSpecsFor(role: Role, { readOnly = false }: { readOnly?: boolean } = {}): LlmToolSpec[] {
+  const drafts = readOnly ? [] : draftToolsFor(role);
+  return [...toolsFor(role), ...drafts].map((t) => ({
     name: t.name,
     description: t.description,
     parameters: z.toJSONSchema(t.params) as Record<string, unknown>,

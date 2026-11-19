@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { clientLoginDestination } from '@/i18n/client-paths';
-import { currentAuthState } from '@/modules/platform-security/auth/request-state';
+import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { PublicFrame } from '../../shell/public-frame';
 import { LoginFlow } from '@/modules/platform-security/ui/login-flow';
 
@@ -19,7 +19,7 @@ export default async function LoginPage({
   setRequestLocale(locale);
   const localDemo = !!localRoleOrigin();
   const destination = localDemo ? clientLoginDestination((await searchParams).clients, locale) : undefined;
-  const state = await currentAuthState();
+  const state = await currentRenderAuthState();
   if (state.kind === 'authenticated') redirect(destination ?? `/${locale}`);
   if (state.kind === 'needs_enrolment') redirect(`/${locale}/enrol`);
   const t = await getTranslations('auth.login');

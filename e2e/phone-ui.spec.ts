@@ -12,18 +12,6 @@ test.describe.configure({ mode: 'serial' });
 const phone = (browser: import('@playwright/test').Browser, baseURL: string) =>
   browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL });
 
-/** The sections of the drawer, by test id, and the single-link ones (direct links). */
-async function sectionIds(page: Page): Promise<string[]> {
-  return page
-    .locator('[data-testid^="drawer-section-"]')
-    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.replace('drawer-section-', '')));
-}
-
-async function openDrawer(page: Page) {
-  await page.getByTestId('menu-button').click();
-  await expect(page.locator('#app-drawer')).toBeVisible();
-}
-
 test.describe('owner', () => {
   let ctx: BrowserContext;
   let page: Page;
@@ -37,7 +25,7 @@ test.describe('owner', () => {
 
   for (const locale of LOCALES) {
     for (const width of WIDTHS) {
-      test(`drawer accordion, ${locale}, ${width} px`, async () => {
+      test(`top category disclosures, ${locale}, ${width} px`, async () => {
         await page.setViewportSize({ width, height: 844 });
         await page.goto(`/${locale}`);
         await page.waitForLoadState('networkidle');
@@ -45,87 +33,73 @@ test.describe('owner', () => {
         expect(await page.locator('html').getAttribute('dir')).toBe(rtl ? 'rtl' : 'ltr');
         await page.screenshot({ path: `${OUT}/phone-home-${locale}-${width}.png` });
 
-        await openDrawer(page);
-        const ids = await sectionIds(page);
-        expect(ids.length).toBeGreaterThan(2);
-        // closed: every section is collapsed (the dashboard is a direct link), only the headers show, and the panel fits without scrolling
-        for (const id of ids) {
-          const head = page.getByTestId(`drawer-section-${id}`);
-          await expect(head).toHaveAttribute('aria-expanded', 'false');
-          const controls = (await head.getAttribute('aria-controls'))!;
-          await expect(page.locator(`#${controls}`)).toBeHidden();
-          expect((await head.boundingBox())!.height).toBeGreaterThanOrEqual(48);
-        }
-        await expect(page.getByTestId('drawer-home-link')).toBeVisible();
-        const fits = await page
-          .locator('#app-drawer > div:last-child')
-          .evaluate((el) => el.scrollHeight <= el.clientHeight);
-        expect(fits, 'the closed drawer fits without scrolling').toBe(true);
-        await page.screenshot({ path: `${OUT}/phone-drawer-closed-${locale}-${width}.png` });
+        const nav = page.locator('.crm-top-navigation');
+        const menu = nav.locator('.crm-top-navigation-popover');
+        const sales = nav.getByTestId('top-category-sales');
+        const purchases = nav.getByTestId('top-category-purchases');
+        await expect(page.locator('#app-drawer, .sidebar')).toHaveCount(0);
+        await expect(nav.getByTestId('top-category-dashboard')).toHaveAttribute('href', `/${locale}`);
+        await expect(sales).toHaveAttribute('aria-expanded', 'false');
+        await expect(purchases).toHaveAttribute('aria-expanded', 'false');
+        await expect(menu).toHaveCount(0);
 
-        // one at a time
-        await page.getByTestId(`drawer-section-${ids[0]}`).click();
-        await expect(page.getByTestId(`drawer-section-${ids[0]}`)).toHaveAttribute('aria-expanded', 'true');
-        await page.getByTestId(`drawer-section-${ids[1]}`).click();
-        await expect(page.getByTestId(`drawer-section-${ids[1]}`)).toHaveAttribute('aria-expanded', 'true');
-        await expect(page.getByTestId(`drawer-section-${ids[0]}`)).toHaveAttribute('aria-expanded', 'false');
-        await page.screenshot({ path: `${OUT}/phone-drawer-open-${locale}-${width}.png` });
-        // tapping the open one again collapses it
-        await page.getByTestId(`drawer-section-${ids[1]}`).click();
-        await expect(page.getByTestId(`drawer-section-${ids[1]}`)).toHaveAttribute('aria-expanded', 'false');
+        await sales.click();
+        await expect(sales).toHaveAttribute('aria-expanded', 'true');
+        await expect(menu.getByTestId('top-nav-link-clients-link')).toBeVisible();
+        await purchases.click();
+        await expect(sales).toHaveAttribute('aria-expanded', 'false');
+        await expect(purchases).toHaveAttribute('aria-expanded', 'true');
+        await expect(menu.getByTestId('top-nav-link-suppliers-link')).toBeVisible();
+        await page.screenshot({ path: `${OUT}/phone-top-menu-${locale}-${width}.png` });
+        await purchases.click();
+        await expect(menu).toHaveCount(0);
 
-        // the chevron is mirrored in RTL (closed = points to the inline end); Tailwind sets the CSS `scale` property
-        const scale = await page
-          .getByTestId(`drawer-section-${ids[0]}`)
-          .locator('svg')
-          .evaluate((el) => getComputedStyle(el).scale);
-        expect(scale === 'none' ? 1 : Number(scale.split(' ')[0])).toBe(rtl ? -1 : 1);
-
-        // every target of the drawer is at least 44 x 44
-        await page.getByTestId(`drawer-section-${ids[0]}`).click();
-        const small = await page
-          .locator('#app-drawer button:visible, #app-drawer a:visible, #app-drawer input:visible')
-          .evaluateAll((els) =>
-            els
-              .map((el) => ({ id: el.getAttribute('data-testid'), r: el.getBoundingClientRect() }))
-              .filter(({ r }) => r.width < 44 || r.height < 44)
-              .map(({ id, r }) => `${id}:${Math.round(r.width)}x${Math.round(r.height)}`),
-          );
+        await sales.focus();
+        await sales.press('Enter');
+        await expect(menu).toBeVisible();
+        const small = await page.locator('.crm-top-navigation :is(button, a):visible').evaluateAll((els) =>
+          els
+            .map((el) => ({ id: el.getAttribute('data-testid'), r: el.getBoundingClientRect() }))
+            .filter(({ r }) => r.width < 44 || r.height < 44)
+            .map(({ id, r }) => `${id}:${Math.round(r.width)}x${Math.round(r.height)}`),
+        );
         expect(small).toEqual([]);
 
-        // Escape closes the drawer and the focus goes back to the Menu button
         await page.keyboard.press('Escape');
-        await expect(page.locator('#app-drawer')).toBeHidden();
-        await expect(page.getByTestId('menu-button')).toBeFocused();
+        await expect(menu).toHaveCount(0);
+        await expect(sales).toBeFocused();
       });
     }
   }
 
-  test('the section of the current page is open, with the active link marked', async () => {
+  test('current destination is marked and navigation search filters across categories', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/fr/master-data/clients');
-    await openDrawer(page);
-    await expect(page.getByTestId('drawer-section-sales')).toHaveAttribute('aria-expanded', 'true');
-    const link = page.getByTestId('drawer-clients-link');
-    await expect(link).toBeVisible();
+    const sales = page.getByTestId('top-category-sales');
+    await expect(sales).toHaveAttribute('data-current', 'true');
+    await sales.click();
+    const link = page.getByTestId('top-nav-link-clients-link');
     await expect(link).toHaveAttribute('aria-current', 'page');
-    expect(await link.evaluate((el) => getComputedStyle(el).borderInlineStartColor)).toBe('rgb(154, 218, 2)');
-    // the search box keeps its place at the top and filters across all sections as a flat list with the section names
-    const box = page.getByTestId('drawer-search-box');
-    await box.fill('client');
-    const matches = page.getByTestId('drawer-matches');
+
+    const search = page.getByTestId('top-navigation-search-button');
+    await search.click();
+    const box = page.getByTestId('top-navigation-search');
+    const matches = page.getByTestId('top-navigation-results');
+    await expect(box).toBeFocused();
     await expect(matches).toBeVisible();
-    expect(await matches.locator('a').count()).toBeGreaterThan(0);
+    const allLinks = matches.getByRole('link');
+    const total = await allLinks.count();
+    expect(total).toBeGreaterThan(2);
+    await box.fill('client');
+    await expect(matches.getByRole('link', { name: 'Clients', exact: true })).toBeVisible();
+    await expect.poll(() => allLinks.count()).toBeLessThan(total);
     await box.fill('zzzzzzzz');
-    await expect(page.getByTestId('drawer-no-match')).toBeVisible();
+    await expect(page.getByTestId('top-navigation-no-match')).toBeVisible();
     await box.fill('');
-    await expect(page.getByTestId('drawer-section-sales')).toBeVisible();
-    // Enter on a header opens it (keyboard)
-    await page.getByTestId('drawer-section-purchases').focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByTestId('drawer-section-purchases')).toHaveAttribute('aria-expanded', 'true');
-    await page.keyboard.press('Space');
-    await expect(page.getByTestId('drawer-section-purchases')).toHaveAttribute('aria-expanded', 'false');
+    await expect(allLinks).toHaveCount(total);
+    await page.keyboard.press('Escape');
+    await expect(box).toBeHidden();
+    await expect(search).toBeFocused();
   });
 
   test('no main page scrolls sideways at 390 px (fr and ar)', async () => {
@@ -208,7 +182,9 @@ test.describe('owner', () => {
     await page.waitForLoadState('networkidle');
     const small = await page.evaluate(() => {
       const out: string[] = [];
-      for (const el of document.querySelectorAll<HTMLElement>('header a, header button, nav[aria-label] a')) {
+      for (const el of document.querySelectorAll<HTMLElement>(
+        '.crm-top-navigation :is(a, button), .workspace-dock :is(a, button)',
+      )) {
         const r = el.getBoundingClientRect();
         if (r.width === 0 || r.height === 0 || getComputedStyle(el).visibility === 'hidden') continue;
         if (r.width < 44 || r.height < 44)
@@ -221,18 +197,18 @@ test.describe('owner', () => {
     expect(small).toEqual([]);
   });
 
-  test('the sub-navigation strip scrolls with a visible hint, and no tab is squeezed under its text (fr and ar)', async () => {
+  test('the top category strip reaches every category without squeezing labels (fr and ar)', async () => {
     await page.setViewportSize({ width: 390, height: 844 });
     for (const locale of LOCALES) {
       await page.goto(`/${locale}/orders`);
-      const strip = page.locator('nav.scroll-hint').first();
+      const strip = page.locator('.crm-top-categories');
       await expect(strip).toBeVisible();
-      expect(await strip.evaluate((el) => getComputedStyle(el).backgroundImage)).toContain('linear-gradient');
-      const squeezed = await strip
-        .locator('a')
-        .evaluateAll((els) => els.filter((a) => a.scrollWidth > a.clientWidth + 1).map((a) => a.textContent));
+      const categories = strip.locator('[data-nav-links]');
+      const squeezed = await categories.evaluateAll((els) =>
+        els.filter((el) => el.scrollWidth > el.clientWidth + 1).map((el) => el.textContent),
+      );
       expect(squeezed, 'tabs whose text overflows their box').toEqual([]);
-      const overlaps = await strip.locator('a').evaluateAll((els) => {
+      const overlaps = await categories.evaluateAll((els) => {
         const boxes = els.map((a) => a.getBoundingClientRect());
         return boxes.filter(
           (b, i) =>
@@ -240,6 +216,9 @@ test.describe('owner', () => {
         ).length;
       });
       expect(overlaps).toBe(0);
+      await categories.last().scrollIntoViewIfNeeded();
+      await expect(categories.last()).toBeInViewport();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await page.screenshot({ path: `${OUT}/phone-subnav-${locale}-390.png` });
     }
   });
@@ -265,7 +244,7 @@ test.describe('owner', () => {
 test.describe('office_sales (training server)', () => {
   for (const locale of LOCALES) {
     for (const width of WIDTHS) {
-      test(`sees only its allowed sections, ${locale}, ${width} px`, async ({ browser }) => {
+      test(`sees only its allowed categories and links, ${locale}, ${width} px`, async ({ browser }) => {
         const ctx = await phone(browser, E2E_TRAINING_URL);
         const page = await ctx.newPage();
         await page.setViewportSize({ width, height: 844 });
@@ -274,24 +253,28 @@ test.describe('office_sales (training server)', () => {
         await page.fill('input[name=password]', E2E_PASSWORD);
         await page.click('button[type=submit]');
         await expect(page).toHaveURL(`${E2E_TRAINING_URL}/${locale}`);
-        await openDrawer(page);
-        const expected = buildNav('office_sales', locale, (k) => k)
-          .filter((g) => g.links.length > 1)
-          .map((g) => g.id)
-          .sort();
-        expect((await sectionIds(page)).sort()).toEqual(expected);
-        // nothing the role cannot open is listed once everything is expanded
-        const allowed = buildNav('office_sales', locale, (k) => k).flatMap((g) => g.links.map((l) => l.href));
-        for (const id of expected) await page.getByTestId(`drawer-section-${id}`).click();
-        const shown = await page
-          .locator('#app-drawer a')
-          .evaluateAll((els) => els.map((e) => e.getAttribute('href')!));
-        for (const href of shown) expect(allowed, href).toContain(href);
-        await page.screenshot({ path: `${OUT}/phone-drawer-office-sales-${locale}-${width}.png` });
-        const fits = await page
-          .locator('#app-drawer > div:last-child')
-          .evaluate((el) => el.scrollHeight <= el.clientHeight);
-        void fits;
+        const expected = buildNav('office_sales', locale, (key) => key, {
+          cancellations: true,
+          documents: true,
+          finance: false,
+        });
+        const categories = page.locator('.crm-top-navigation [data-nav-links]');
+        await expect(categories).toHaveCount(expected.length);
+        for (const group of expected) {
+          await expect(page.getByTestId(`top-category-${group.id}`)).toHaveAttribute(
+            'data-nav-links',
+            group.links.map((link) => link.testId).join(' '),
+          );
+        }
+        await page.getByTestId('top-navigation-search-button').click();
+        const matches = page.getByTestId('top-navigation-results');
+        await expect(matches).toBeVisible();
+        const allowed = expected.flatMap((group) => group.links.map((link) => link.href)).sort();
+        const shown = await matches
+          .getByRole('link')
+          .evaluateAll((els) => els.map((el) => el.getAttribute('href')).sort());
+        expect(shown).toEqual(allowed);
+        await page.screenshot({ path: `${OUT}/phone-top-menu-office-sales-${locale}-${width}.png` });
         await ctx.close();
       });
     }

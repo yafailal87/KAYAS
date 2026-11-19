@@ -80,7 +80,10 @@ function SalesTrend({ trend, locale, t }: { trend: DashboardData['trend']; local
   const maximum = Math.max(1, ...data.map((point) => point.newClient + point.existing));
   const power = 10 ** Math.floor(Math.log10(maximum));
   const top = Math.ceil(maximum / power) * power;
-  const count = 26;
+  const count = 18;
+  const rowHeight = 10.4;
+  const plotHeight = count * rowHeight;
+  const plotBottom = 1 + plotHeight;
   const slot = 666 / data.length;
   const labelGutter = 34;
   const viewWidth = 720 + labelGutter;
@@ -150,20 +153,27 @@ function SalesTrend({ trend, locale, t }: { trend: DashboardData['trend']; local
         </div>
         <div className="matrix-view" dir="ltr">
           <svg
-            viewBox={`${-labelGutter} -16 ${viewWidth} 330`}
+            viewBox={`${-labelGutter} -12 ${viewWidth} ${plotHeight + 48}`}
             role="img"
             aria-label={t.trend}
             onPointerLeave={() => setHovered(null)}
           >
             <defs>
-              <pattern id="crm-cells" x="52" y="1" width="11.1" height="10.4" patternUnits="userSpaceOnUse">
+              <pattern
+                id="crm-cells"
+                x="52"
+                y="1"
+                width="11.1"
+                height={rowHeight}
+                patternUnits="userSpaceOnUse"
+              >
                 <rect width="9.2" height="8.7" fill="var(--chart-grid)" />
               </pattern>
             </defs>
-            <rect x="52" y="1" width="666" height="270.4" fill="url(#crm-cells)" />
+            <rect x="52" y="1" width="666" height={plotHeight} fill="url(#crm-cells)" />
             {Array.from({ length: 8 }, (_, index) => (
               <g key={index}>
-                <text x="44" y={9 + index * 37.3} textAnchor="end">
+                <text x="44" y={5 + (index * plotHeight) / 7} textAnchor="end">
                   {new Intl.NumberFormat(locale === 'fr' ? 'fr-FR' : 'ar-MA', {
                     notation: 'compact',
                     maximumFractionDigits: 1,
@@ -182,7 +192,7 @@ function SalesTrend({ trend, locale, t }: { trend: DashboardData['trend']; local
                       <rect
                         key={`${row}-${col}`}
                         x={left + (slot - units * 11.1) / 2 + col * 11.1}
-                        y={261 - row * 10.4}
+                        y={plotBottom - (row + 1) * rowHeight}
                         width="9.2"
                         height="8.7"
                         fill={row < base ? 'var(--chart-green)' : 'var(--chart-green-soft)'}
@@ -190,7 +200,7 @@ function SalesTrend({ trend, locale, t }: { trend: DashboardData['trend']; local
                     )),
                   )}
                   {(period !== 'week' || i % 5 === 0) && (
-                    <text x={left + slot / 2} y="300" textAnchor="middle">
+                    <text x={left + slot / 2} y={plotBottom + 24} textAnchor="middle">
                       {labelOf(date).toUpperCase()}
                     </text>
                   )}
@@ -198,7 +208,7 @@ function SalesTrend({ trend, locale, t }: { trend: DashboardData['trend']; local
                     x={left}
                     y="1"
                     width={slot}
-                    height="271"
+                    height={plotHeight}
                     fill="transparent"
                     onPointerEnter={() => setHovered(i)}
                   />
@@ -207,12 +217,13 @@ function SalesTrend({ trend, locale, t }: { trend: DashboardData['trend']; local
             })}
             {point && (
               <g pointerEvents="none">
-                <path d={`M${currentX} 1v270`} stroke="var(--chart-green)" strokeDasharray="2 3" />
+                <path d={`M${currentX} 1v${plotHeight}`} stroke="var(--chart-green)" strokeDasharray="2 3" />
                 <circle
                   cx={currentX}
                   cy={
-                    269 -
-                    (267 * ((visible[0] ? point.newClient : 0) + (visible[1] ? point.existing : 0))) / top
+                    plotBottom -
+                    (plotHeight * ((visible[0] ? point.newClient : 0) + (visible[1] ? point.existing : 0))) /
+                      top
                   }
                   r="4.5"
                   fill="var(--crm-accent)"
@@ -274,6 +285,7 @@ function ProductRevenue({
   const sum = products.reduce((total, product) => total + product.amount, 0);
   const start = `${to.slice(0, 4)}-01-01`;
   const visible = products.slice(0, 13);
+  const baseline = 134;
   return (
     <section className="panel revenue-panel">
       <PanelTitle label={t.breakdown}>
@@ -306,29 +318,29 @@ function ProductRevenue({
           <Icon name="right" size={14} />
         </Link>
         {visible.length ? (
-          <svg className="revenue-chart" viewBox="0 0 340 245" role="img" aria-label={t.breakdownAmount}>
+          <svg className="revenue-chart" viewBox="0 0 340 160" role="img" aria-label={t.breakdownAmount}>
             {Array.from({ length: 7 }, (_, i) => (
-              <path key={i} d={`M1 ${10 + i * 30}H337`} stroke="var(--chart-rule)" strokeDasharray="2 3" />
+              <path key={i} d={`M1 ${10 + i * 20}H337`} stroke="var(--chart-rule)" strokeDasharray="2 3" />
             ))}
             {visible.map((product, i) => {
               const x = ((i + 0.5) * 338) / visible.length;
-              const height = (Math.abs(product.amount) / max) * 177;
+              const height = (Math.abs(product.amount) / max) * 112;
               return (
                 <g key={i} strokeLinecap="round" strokeWidth="4.2">
                   <title>{`${product.label} · ${formatNumber(locale, product.amount / 100, 2)} MAD`}</title>
-                  <path stroke="var(--chart-rule)" d={`M${x} 212v-185`} />
+                  <path stroke="var(--chart-rule)" d={`M${x} ${baseline - 2}v-120`} />
                   <path
                     stroke={product.amount < 0 ? '#777' : 'var(--chart-green)'}
-                    d={`M${x} 212v-${height}`}
+                    d={`M${x} ${baseline - 2}v-${height}`}
                   />
                 </g>
               );
             })}
-            <path d="M0 214H338" stroke="var(--chart-rule)" />
-            <text x="2" y="241">
+            <path d={`M0 ${baseline}H338`} stroke="var(--chart-rule)" />
+            <text x="2" y={baseline + 22}>
               {formatDate(locale, start, { day: 'numeric', month: 'short' }).toUpperCase()}
             </text>
-            <text x="337" y="241" textAnchor="end">
+            <text x="337" y={baseline + 22} textAnchor="end">
               {formatDate(locale, to, { day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase()}
             </text>
           </svg>
@@ -537,7 +549,6 @@ export function CrmDashboard({
         })}
       </div>
       <div className="analytics">
-        <SalesTrend trend={data.trend} locale={locale} t={t} />
         <ProductRevenue
           products={data.products}
           locale={locale}
@@ -545,6 +556,7 @@ export function CrmDashboard({
           to={data.productTo}
           changeDate={(date) => replace('productTo', date)}
         />
+        <SalesTrend trend={data.trend} locale={locale} t={t} />
       </div>
       <section className="panel orders-panel">
         <PanelTitle label={t.recent}>

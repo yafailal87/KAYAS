@@ -72,13 +72,14 @@ export function hrefWith(
   path: string,
   q: SearchParams,
   changes: Record<string, string | number | null>,
+  pageParam = 'page',
 ): string {
   const next = new URLSearchParams();
   for (const [k, v] of Object.entries(q)) {
     const s = one(v);
     if (s !== undefined && s !== '') next.set(k, s);
   }
-  if (!('page' in changes)) next.delete('page');
+  if (!(pageParam in changes)) next.delete(pageParam);
   for (const [k, v] of Object.entries(changes)) {
     if (v === null || v === '') next.delete(k);
     else next.set(k, String(v));

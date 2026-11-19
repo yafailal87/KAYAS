@@ -1,7 +1,7 @@
 import { getLocale, getTranslations } from 'next-intl/server';
 import { getEnv } from '@/lib/server-env';
 import { offersFinanceEnrolment } from '@/lib/training';
-import { currentAuthState } from '../auth/request-state';
+import { currentRenderAuthState } from '../auth/request-state';
 
 /**
  * T1: a permanent banner on every page of the training instance, in the user's language, that cannot be mistaken for the
@@ -12,7 +12,7 @@ import { currentAuthState } from '../auth/request-state';
 export async function TrainingBanner() {
   if (!getEnv().TRAINING_MODE) return null;
   const t = await getTranslations('training');
-  const state = await currentAuthState().catch(() => null);
+  const state = await currentRenderAuthState().catch(() => null);
   const offerTotp = state?.kind === 'authenticated' && offersFinanceEnrolment(state.user);
   const locale = offerTotp ? await getLocale() : null;
   return (

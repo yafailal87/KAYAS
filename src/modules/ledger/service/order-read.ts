@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import { paginate, parseSort, sortRows, type SearchParams } from '@/ui/list-model';
 import { type ItemState, itemState } from '../domain/plan-state';
 
 export interface OrderRow {
@@ -25,56 +26,55 @@ export interface OrderRow {
   cancelled: boolean;
 }
 
-/** The orders with what has been delivered and paid, newest first. Owner and support only (money, DECISIONS 81). */
-export async function listOrders(
-  appPool: pg.Pool,
-  actor: SessionUser,
-  deps: { today: string },
-): Promise<OrderRow[]> {
-  await require(appPool, actor, 'orders.read_money');
-  const { rows } = await inRequest(appPool, actor, (tx) =>
-    tx.query<{
-      id: string;
-      code: string;
-      client_id: string;
-      client_code: string;
-      client_name: string;
-      type_code: string;
-      discharge_method: string | null;
-      volume_l: number;
-      delivered_l: string;
-      order_date: string;
-      delivery_date: string;
-      unit: string;
-      total: string;
-      covered: string;
-      overdue: string;
-      invoiced: boolean;
-      cancelled: boolean;
-    }>(
-      `select o.id, o.code, o.client_id, c.code as client_code, c.name as client_name, t.code as type_code, o.discharge_method, o.volume_l,
-              coalesce((select sum(g.volume_l) from delivered_load g where g.order_id = o.id), 0)::text as delivered_l,
-              to_char(o.order_date, 'YYYY-MM-DD') as order_date, to_char(o.delivery_date, 'YYYY-MM-DD') as delivery_date,
-              o.unit_price_ht_centimes::text as unit, o.total_ttc_centimes::text as total,
-              coalesce((select sum(a.amount_centimes) from allocation a join payment_plan_item i on i.id = a.payment_plan_item_id
-                         where i.order_id = o.id), 0)::text as covered,
-              coalesce((select sum(i.amount_centimes - coalesce((select sum(a.amount_centimes) from allocation a where a.payment_plan_item_id = i.id), 0))
-                          from payment_plan_item i
-                         where i.order_id = o.id and i.reverses_id is null and i.due_date < $1::date
-                           and i.amount_centimes > coalesce((select sum(a.amount_centimes) from allocation a where a.payment_plan_item_id = i.id), 0)), 0)::text as overdue,
-              exists (select 1 from invoice_line l join invoice v on v.id = l.invoice_id join delivery d on d.id = l.delivery_id
-                       where d.order_id = o.id and v.credit_note_of is null
-                         and not exists (select 1 from invoice cn where cn.credit_note_of = v.id)) as invoiced,
-              exists (select 1 from sales_order r where r.reverses_id = o.id) as cancelled
-         from sales_order o
-         join client c on c.id = o.client_id
-         join concrete_type t on t.id = o.concrete_type_id
-        where o.reverses_id is null
-        order by o.order_date desc, o.code desc`,
-      [deps.today],
-    ),
+type OrderIndexRow = Omit<OrderRow, 'deliveredL' | 'invoiced'>;
+
+export const ORDER_LIST_STATES = ['open', 'late', 'settled', 'cancelled'] as const;
+
+async function readOrderIndex(tx: pg.PoolClient, today: string, orderId: string | null) {
+  const { rows } = await tx.query<{
+    id: string;
+    code: string;
+    client_id: string;
+    client_code: string;
+    client_name: string;
+    type_code: string;
+    discharge_method: string | null;
+    volume_l: number;
+    order_date: string;
+    delivery_date: string;
+    unit: string;
+    total: string;
+    covered: string;
+    overdue: string;
+    cancelled: boolean;
+  }>(
+    `select o.id, o.code, o.client_id, c.code as client_code, c.name as client_name, t.code as type_code,
+            o.discharge_method, o.volume_l,
+            to_char(o.order_date, 'YYYY-MM-DD') as order_date, to_char(o.delivery_date, 'YYYY-MM-DD') as delivery_date,
+            o.unit_price_ht_centimes::text as unit, o.total_ttc_centimes::text as total,
+            plan.covered, plan.overdue,
+            exists (select 1 from sales_order r where r.reverses_id = o.id) as cancelled
+       from sales_order o
+       join client c on c.id = o.client_id
+       join concrete_type t on t.id = o.concrete_type_id
+       cross join lateral (
+         select coalesce(sum(payment.covered), 0)::text as covered,
+                coalesce(sum(i.amount_centimes - payment.covered) filter (
+                  where i.reverses_id is null and i.due_date < $1::date
+                    and i.amount_centimes > payment.covered
+                ), 0)::text as overdue
+           from payment_plan_item i
+           cross join lateral (
+             select coalesce(sum(a.amount_centimes), 0) as covered
+               from allocation a where a.payment_plan_item_id = i.id
+           ) payment
+          where i.order_id = o.id
+       ) plan
+      where o.reverses_id is null and ($2::uuid is null or o.id = $2)
+      order by o.order_date desc, o.code desc`,
+    [today, orderId],
   );
-  return rows.map((r) => ({
+  return rows.map((r): OrderIndexRow => ({
     id: r.id,
     code: r.code,
     clientId: r.client_id,
@@ -83,16 +83,97 @@ export async function listOrders(
     typeCode: r.type_code,
     dischargeMethod: r.discharge_method,
     volumeL: r.volume_l,
-    deliveredL: Number(r.delivered_l),
     orderDate: r.order_date,
     deliveryDate: r.delivery_date,
     unitPriceHtCentimes: Number(r.unit),
     totalTtcCentimes: Number(r.total),
     coveredCentimes: Number(r.covered),
     overdueCentimes: Number(r.cancelled ? 0 : r.overdue),
-    invoiced: r.invoiced,
     cancelled: r.cancelled,
   }));
+}
+
+// Delivery and billing data only affect the rows rendered on the current page.
+async function readOrderTracking(tx: pg.PoolClient, orders: OrderIndexRow[]): Promise<OrderRow[]> {
+  if (orders.length === 0) return [];
+  const { rows } = await tx.query<{ id: string; delivered_l: string; invoiced: boolean }>(
+    `select o.id,
+            coalesce((select sum(g.volume_l) from delivered_load g where g.order_id = o.id), 0)::text as delivered_l,
+            exists (select 1 from invoice_line l join invoice v on v.id = l.invoice_id join delivery d on d.id = l.delivery_id
+                     where d.order_id = o.id and v.credit_note_of is null
+                       and not exists (select 1 from invoice cn where cn.credit_note_of = v.id)) as invoiced
+       from sales_order o where o.id = any($1::uuid[])`,
+    [orders.map(({ id }) => id)],
+  );
+  const tracking = new Map(rows.map((row) => [row.id, row]));
+  return orders.map((order) => {
+    const row = tracking.get(order.id);
+    return { ...order, deliveredL: Number(row?.delivered_l ?? 0), invoiced: row?.invoiced ?? false };
+  });
+}
+
+/** The orders with what has been delivered and paid, newest first. Owner and support only (money, DECISIONS 81). */
+export async function listOrders(
+  appPool: pg.Pool,
+  actor: SessionUser,
+  deps: { today: string },
+): Promise<OrderRow[]> {
+  await require(appPool, actor, 'orders.read_money');
+  return inRequest(appPool, actor, async (tx) =>
+    readOrderTracking(tx, await readOrderIndex(tx, deps.today, null)),
+  );
+}
+
+const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''));
+
+/** Whole-register counts and search order are kept, while delivery and billing work is bounded to one page. */
+export async function listOrderPage(
+  appPool: pg.Pool,
+  actor: SessionUser,
+  deps: { today: string; query: SearchParams; recordId: string },
+) {
+  await require(appPool, actor, 'orders.read_money');
+  return inRequest(appPool, actor, async (tx) => {
+    const orders = await readOrderIndex(tx, deps.today, null);
+    const counts = { open: 0, late: 0, settled: 0, cancelled: 0 };
+    const asked = first(deps.query.state);
+    const state = ORDER_LIST_STATES.find((value) => value === asked) ?? '';
+    const text = first(deps.query.q).trim().toLowerCase();
+    const sort = parseSort(deps.query, ['code', 'client', 'deliveryDate', 'total']);
+    const matches = orders.filter((order) => {
+      const status = order.cancelled
+        ? 'cancelled'
+        : order.overdueCentimes > 0
+          ? 'late'
+          : order.coveredCentimes >= order.totalTtcCentimes
+            ? 'settled'
+            : 'open';
+      counts[status]++;
+      return (
+        (!state || status === state) &&
+        (!text ||
+          order.code.toLowerCase().includes(text) ||
+          order.clientName.toLowerCase().includes(text) ||
+          order.clientCode.toLowerCase().includes(text))
+      );
+    });
+    const sorted = sortRows(matches, sort, {
+      code: (order) => order.code,
+      client: (order) => order.clientName,
+      deliveryDate: (order) => order.deliveryDate,
+      total: (order) => order.totalTtcCentimes,
+    });
+    const slice = paginate(sorted, deps.query);
+    return {
+      counts,
+      total: orders.length,
+      state,
+      sort,
+      selectedId:
+        deps.recordId && orders.some((order) => order.id === deps.recordId) ? deps.recordId : undefined,
+      page: { ...slice, rows: await readOrderTracking(tx, slice.rows) },
+    };
+  });
 }
 
 export interface OrderDetail {
@@ -124,9 +205,9 @@ export async function getOrderDetail(
 ): Promise<OrderDetail | null> {
   await require(appPool, actor, 'orders.read_money');
   try {
-    const list = (await listOrders(appPool, actor, deps)).find((o) => o.id === orderId);
-    if (!list) return null;
-    return await inRequest(appPool, actor, async (tx): Promise<OrderDetail> => {
+    return await inRequest(appPool, actor, async (tx): Promise<OrderDetail | null> => {
+      const [list] = await readOrderTracking(tx, await readOrderIndex(tx, deps.today, orderId));
+      if (!list) return null;
       const head = await tx.query<{
         unit: string;
         vat: number;

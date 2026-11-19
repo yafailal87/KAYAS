@@ -1,6 +1,12 @@
 import type pg from 'pg';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  parameterOrDefault,
+  require,
+  type SessionUser,
+} from '@/modules/platform-security';
 import {
   buildBoard,
   type BoardTruck,
@@ -11,7 +17,6 @@ import {
   type TimingStep,
   type TimingTrip,
 } from '../domain/trip-timing';
-import { parameterOrDefault } from '@/modules/platform-security';
 
 // The timing of the rotations (T5 phase 2): the board of a day, the driver's own status, the estimates and their overrides, and the
 // deterministic statistics of the delays. Row-level security and the database doors decide who sees what; nothing here ranks a driver.
@@ -82,26 +87,6 @@ export interface EstimateView {
   source: EstimateSource;
 }
 
-/** The estimates of every stage for a plant and zone: history (median of the last completed rotations, at least 5), else an override, else the defaults. */
-async function estimatesFor(
-  tx: pg.PoolClient,
-  plantId: string | null,
-  zoneId: string | null,
-  defaults: StageEstimates,
-): Promise<Record<EstimateStage, EstimateView>> {
-  const out = {} as Record<EstimateStage, EstimateView>;
-  for (const stage of ESTIMATE_STAGES) {
-    const { rows } = await tx.query<{ minutes: number; source: 'history' | 'override' }>(
-      'select minutes, source from public.trip_stage_estimate($1, $2, $3)',
-      [plantId, zoneId, stage],
-    );
-    out[stage] = rows[0]
-      ? { minutes: rows[0].minutes, source: rows[0].source }
-      : { minutes: defaults[stage], source: 'default' };
-  }
-  return out;
-}
-
 export interface TimingBoard {
   date: string;
   trucks: BoardTruck[];
@@ -125,28 +110,49 @@ export async function getTimingBoard(
     const dayStartMs = localMidnightMs(date);
     const rows = (await tx.query<TimingRow>('select * from public.trip_timing($1)', [date])).rows;
     const trips = rows.map((r) => toTrip(r, dayStartMs));
-    const param = async (key: 'loading_min' | 'unloading_min' | 'return_extra_min' | 'default_one_way_min') =>
-      parameterOrDefault(
-        key,
-        (await tx.query<{ v: unknown }>('select public.timing_parameter($1) as v', [key])).rows[0]?.v,
-      );
+    const keys = ['loading_min', 'unloading_min', 'return_extra_min', 'default_one_way_min'] as const;
+    const { rows: parameters } = await tx.query<{ key: (typeof keys)[number]; value: unknown }>(
+      'select key, public.timing_parameter(key) as value from unnest($1::text[]) as keys(key)',
+      [keys],
+    );
+    const values = new Map(parameters.map(({ key, value }) => [key, value]));
+    const param = (key: (typeof keys)[number]) => parameterOrDefault(key, values.get(key));
     const params = {
-      loadingMin: await param('loading_min'),
-      unloadingMin: await param('unloading_min'),
-      returnExtraMin: await param('return_extra_min'),
-      defaultOneWayMin: await param('default_one_way_min'),
+      loadingMin: param('loading_min'),
+      unloadingMin: param('unloading_min'),
+      returnExtraMin: param('return_extra_min'),
+      defaultOneWayMin: param('default_one_way_min'),
     };
-    const oneWay = new Map(rows.map((r) => [keyOf(r.plant_id, r.zone_id), r.one_way_min]));
+    const routes = new Map(rows.map((r) => [keyOf(r.plant_id, r.zone_id), r]));
     const estimates: TimingBoard['estimates'] = {};
-    for (const t of trips) {
-      const k = keyOf(t.plantId, t.zoneId);
-      if (!estimates[k])
-        estimates[k] = await estimatesFor(
-          tx,
-          t.plantId,
-          t.zoneId,
-          defaultEstimates(params, oneWay.get(k) ?? null),
-        );
+    for (const [key, route] of routes) {
+      const defaults = defaultEstimates(params, route.one_way_min);
+      estimates[key] = Object.fromEntries(
+        ESTIMATE_STAGES.map((stage) => [stage, { minutes: defaults[stage], source: 'default' }]),
+      ) as Record<EstimateStage, EstimateView>;
+    }
+    if (routes.size > 0) {
+      const routesOfDay = [...routes.values()];
+      // Each lateral call still goes through the checked estimate function for its specific plant and route.
+      const { rows: estimatesOfDay } = await tx.query<{
+        plant_id: string | null;
+        zone_id: string | null;
+        stage: EstimateStage;
+        minutes: number;
+        source: 'history' | 'override';
+      }>(
+        `select route.plant_id, route.zone_id, stages.stage, estimate.minutes, estimate.source
+           from unnest($1::uuid[], $2::uuid[]) as route(plant_id, zone_id)
+           cross join unnest($3::text[]) as stages(stage)
+           cross join lateral public.trip_stage_estimate(route.plant_id, route.zone_id, stages.stage) estimate`,
+        [
+          routesOfDay.map((route) => route.plant_id),
+          routesOfDay.map((route) => route.zone_id),
+          ESTIMATE_STAGES,
+        ],
+      );
+      for (const { plant_id, zone_id, stage, minutes, source } of estimatesOfDay)
+        estimates[keyOf(plant_id, zone_id)]![stage] = { minutes, source };
     }
     const asMinutes = (t: TimingTrip): StageEstimates => {
       const e = estimates[keyOf(t.plantId, t.zoneId)]!;

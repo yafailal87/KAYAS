@@ -121,6 +121,7 @@ const envObject = z.object({
   // is accepted only together with it, NODE_ENV=test and a throwaway test database; a deployed training service has none of the three.
   E2E_TEST_RUNNER: z.string().optional(),
   ASSISTANT_ENABLED: flag,
+  ASSISTANT_READ_ONLY: flag,
   ASSISTANT_PROVIDER: z
     .enum(['fake', 'anthropic'], { error: 'must be "fake" or "anthropic"' })
     .default('fake'),

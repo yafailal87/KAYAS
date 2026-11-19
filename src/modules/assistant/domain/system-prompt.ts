@@ -17,11 +17,13 @@ const ROLE_RULES: Record<PolicyRole, string> = {
  * database), the role of the asking person, and the rules the post-checks enforce anyway. Stored text only ever reaches the model
  * inside data blocks, as the third rule says.
  */
-export function buildSystemPrompt(role: Role, locale: 'fr' | 'ar'): string {
+export function buildSystemPrompt(role: Role, locale: 'fr' | 'ar', readOnly = false): string {
   const language =
     locale === 'ar' ? 'Arabic (the person may write Darija; answer in clear Arabic)' : 'French';
   return [
-    "You are the assistant of a concrete plant's management application. You answer the person's questions about the plant's own data and prepare drafts that the person confirms on screen.",
+    readOnly
+      ? "You are the assistant of a concrete plant's management application. Answer questions about the plant's own data using read tools."
+      : "You are the assistant of a concrete plant's management application. You answer the person's questions about the plant's own data and prepare drafts that the person confirms on screen.",
     ROLE_RULES[policyRoleOf(role) ?? 'support'],
     `Answer in ${language}, briefly, in plain text: no markup, no links, no tables, no code blocks.`,
     'Rules:',
@@ -30,7 +32,9 @@ export function buildSystemPrompt(role: Role, locale: 'fr' | 'ar'): string {
     '3. Never calculate. Do not add, subtract, round, convert, average, count or project. Quote numbers exactly as the tools give them, in the same unit. Amounts of money appear as placeholders like {{AMT_3}}: copy them exactly and never write an amount yourself.',
     '4. Clients and suppliers appear as codes (CLT-017, FRN-05): write the codes as given. Never write a name, a phone number, a bank detail or an identification number.',
     '5. If the tools cannot answer, say so and name the screen that can. Do not guess.',
-    '6. You cannot confirm, send, cancel, delete or change anything. A draft tool only prepares a proposal; say that the person must check and confirm it.',
+    readOnly
+      ? '6. This session is read-only. Decline requests to prepare drafts or change records.'
+      : '6. You cannot confirm, send, cancel, delete or change anything. A draft tool only prepares a proposal; say that the person must check and confirm it.',
   ].join('\n');
 }
 

@@ -1,5 +1,13 @@
 import { expect, request, test } from '@playwright/test';
-import { E2E_BASE_URL, E2E_MD, E2E_OFF_URL, loginOwner, loginAndEnrol, logout } from './fixtures';
+import {
+  E2E_BASE_URL,
+  E2E_MD,
+  E2E_OFF_URL,
+  loginOwner,
+  loginAndEnrol,
+  logout,
+  navCategoryFor,
+} from './fixtures';
 test.describe.configure({ mode: 'serial' });
 const reference = 'salary-' + Math.random().toString(36).slice(2, 10);
 const configure = (page: import('@playwright/test').Page, enabled: boolean) =>
@@ -14,7 +22,7 @@ test('owner enables finance, records a fixed expense and downloads a real Excel 
   expect((await configure(page, true)).status()).toBe(200);
   await page.goto('/fr/finance');
   await expect(page.getByTestId('finance-report')).toBeVisible();
-  await expect(page.getByTestId('finance-link')).toBeVisible();
+  await expect(navCategoryFor(page, 'finance-link')).toHaveCount(1);
   await expect(page.getByTestId('finance-tab-settings')).toHaveCount(0);
   await page.getByTestId('finance-configuration-shortcut').click();
   await expect(page).toHaveURL('/fr/configuration/finance');
@@ -60,7 +68,7 @@ test('Arabic phone layout and module-off behavior', async ({ page }) => {
   expect((await configure(page, false)).status()).toBe(200);
   expect((await page.goto('/ar/finance'))?.status()).toBe(404);
   expect((await page.goto('/ar/configuration/finance'))?.status()).toBe(404);
-  await expect(page.getByTestId('finance-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'finance-link')).toHaveCount(0);
   await page.goto('/ar/day-close');
   await expect(page.getByTestId('dayclose-cash')).toHaveCount(0);
   expect(

@@ -27,35 +27,27 @@ async function shot(page: Page, name: string, fullPage = true) {
   await page.screenshot({ path: `${OUT}/${name}.png`, fullPage });
 }
 
-/** Every shell control a finger can hit is at least 44 px on the phone, the bottom bar is there and shows only this role's groups. */
+/** The same role-filtered categories and workspace utilities are reachable on a phone. */
 async function phoneShell(page: Page, locale: string) {
-  await page.setViewportSize(PHONE);
+  await page.setViewportSize(DESKTOP);
   await page.goto(`/${locale}`);
   await page.waitForLoadState('networkidle');
-  const bar = page.getByTestId('bottom-bar');
-  await expect(bar).toBeVisible();
-  const links = bar.locator('a');
-  expect(await links.count()).toBeGreaterThanOrEqual(2);
-  for (const box of await Promise.all((await links.all()).map((l) => l.boundingBox()))) {
-    expect(box!.height).toBeGreaterThanOrEqual(44);
-    expect(box!.width).toBeGreaterThanOrEqual(44);
-  }
-  for (const id of ['menu-button', 'user-menu']) {
-    const box = await page.getByTestId(id).boundingBox();
-    expect(box!.height, id).toBeGreaterThanOrEqual(44);
-    expect(box!.width, id).toBeGreaterThanOrEqual(44);
-  }
-  expect(await noSideways(page)).toBe(true);
-  // the bottom bar never offers a group the top tabs do not (UI only: the same server-filtered groups)
-  await page.setViewportSize(DESKTOP);
-  const tabs = await page
-    .locator('[data-testid^="tab-"]')
-    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.replace('tab-', '')));
+  const categories = page.locator('.crm-top-navigation [data-nav-links]');
+  const desktopCategories = await categories.evaluateAll((els) =>
+    els.map((el) => el.getAttribute('data-testid')),
+  );
+  expect(desktopCategories.length).toBeGreaterThanOrEqual(2);
+
   await page.setViewportSize(PHONE);
-  for (const id of await bar
-    .locator('a')
-    .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')!.replace('bottom-', ''))))
-    expect(tabs).toContain(id);
+  expect(await categories.evaluateAll((els) => els.map((el) => el.getAttribute('data-testid')))).toEqual(
+    desktopCategories,
+  );
+  await categories.last().scrollIntoViewIfNeeded();
+  await expect(categories.last()).toBeInViewport();
+  await expect(page.locator('.workspace-dock')).toBeVisible();
+  await expect(page.getByTestId('top-navigation-search-button')).toBeVisible();
+  await expect(page.getByTestId('user-menu')).toBeVisible();
+  expect(await noSideways(page)).toBe(true);
 }
 
 test('owner: the 5-second home, the shell, the order flow in Arabic (RTL), the lists; no external request', async ({

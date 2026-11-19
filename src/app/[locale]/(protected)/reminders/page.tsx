@@ -41,7 +41,7 @@ export default async function RemindersPage({
   await recordMoneyView(pool, user, 'screen:reminders');
   const today = (await getRequestClock()).today();
   const [accounts, reminders] = await Promise.all([
-    listAccounts(pool, user, { today }),
+    listAccounts(pool, user, { today, kind: 'client' }),
     listClientReminders(pool, user),
   ]);
   const t = await getTranslations('ledger.reminders');
@@ -49,9 +49,7 @@ export default async function RemindersPage({
   const path = `/${locale}/reminders`;
   const lastBy = new Map<string, string>();
   for (const r of reminders) if (!lastBy.has(r.clientId)) lastBy.set(r.clientId, r.createdAt.slice(0, 10));
-  const rows = accounts
-    .filter((a) => a.kind === 'client')
-    .map((a) => ({ ...a, last: lastBy.get(a.partyId) ?? null }));
+  const rows = accounts.map((a) => ({ ...a, last: lastBy.get(a.partyId) ?? null }));
   const state = first(q.state) === 'late' ? 'late' : first(q.state) === 'never' ? 'never' : '';
   const text = first(q.q).trim().toLowerCase();
   const filtered = rows.filter(

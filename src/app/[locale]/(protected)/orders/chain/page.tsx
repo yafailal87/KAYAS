@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { getEnv } from '@/lib/server-env';
@@ -5,14 +6,22 @@ import { getOrderChain, stageState, waitingFor } from '@/modules/ledger';
 import { formatM3 } from '@/modules/operations/ui/format';
 import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { EmptyState, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
+import { EmptyState, PageHeader, paginate, Pagination, StatusPill, Table, Td, Th } from '@/ui';
+import type { SearchParams } from '@/ui/list-model';
 
 /**
  * The order chain: one row per order with ordered, planned, loaded, delivered, invoiced and paid. Every role reads quantities and
  * stages; "paid" is masked for everyone but the owner and support, and no amount is ever shown here.
  */
-export default async function OrderChainPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function OrderChainPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
   const { locale } = await params;
+  const query = await searchParams;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'orders.chain');
   const pool = getPool('app');
@@ -21,7 +30,10 @@ export default async function OrderChainPage({ params }: { params: Promise<{ loc
   const rows = await getOrderChain(pool, user);
   const t = await getTranslations('ledger.orderChain');
   const tl = await getTranslations('timeline');
+  const path = `/${locale}/orders/chain`;
   const stages = ['planned', 'loaded', 'delivered', 'invoiced'] as const;
+  const page = paginate(rows, query);
+  const list = await getTranslations('list');
   return (
     <div>
       <PageHeader title={t('title')} description={t('intro')} />
@@ -45,7 +57,7 @@ export default async function OrderChainPage({ params }: { params: Promise<{ loc
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => {
+            {page.rows.map((r) => {
               const done = {
                 planned: r.plannedL,
                 loaded: r.loadedL,
@@ -64,20 +76,20 @@ export default async function OrderChainPage({ params }: { params: Promise<{ loc
                 <tr key={r.orderId} data-testid={`chain-${r.code}`} data-waiting={waiting ?? 'none'}>
                   <Td>
                     {can(user.role, 'orders.read_money') ? (
-                      <a href={`/${locale}/orders/${r.orderId}`} className="underline">
+                      <Link href={`/${locale}/orders/${r.orderId}`} className="underline">
                         <bdi dir="ltr">{r.code}</bdi>
-                      </a>
+                      </Link>
                     ) : (
                       <bdi dir="ltr">{r.code}</bdi>
                     )}
                     {getEnv().TRANSFERS_ENABLED && can(user.role, 'orders.read_money') && (
-                      <a
+                      <Link
                         href={`/${locale}/orders/timeline/${r.orderId}`}
                         className="ms-2 text-xs underline"
                         data-testid={`timeline-link-${r.code}`}
                       >
                         {tl('title')}
-                      </a>
+                      </Link>
                     )}
                   </Td>
                   <Td>
@@ -121,6 +133,19 @@ export default async function OrderChainPage({ params }: { params: Promise<{ loc
             })}
           </tbody>
         </Table>
+      )}
+      {page.pages > 1 && (
+        <Pagination
+          page={page}
+          path={path}
+          q={query}
+          labels={{
+            prev: list('prev'),
+            next: list('next'),
+            nav: list('pageNav'),
+            range: list('range', { from: page.from, to: page.to, total: page.total }),
+          }}
+        />
       )}
     </div>
   );

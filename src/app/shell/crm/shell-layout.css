@@ -1,0 +1,399 @@
+@scope (.crm-shell) {
+  .workspace-main {
+    --shell-gutter: clamp(12px, 1.5vw, 24px);
+    --dock-width: 56px;
+    padding-inline: var(--shell-gutter);
+  }
+
+  .workspace-main > .topbar {
+    position: sticky;
+    inset-block-start: max(0px, env(safe-area-inset-top));
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'title controls'
+      'categories categories';
+    z-index: 6;
+    min-block-size: 54px;
+    block-size: auto;
+    margin-block-start: 14px;
+    padding-block: 6px;
+    padding-inline: 0;
+    gap: 4px 8px;
+    pointer-events: none;
+  }
+
+  .topbar > :is(.topbar-identity, .topbar-controls, .crm-top-navigation) {
+    pointer-events: auto;
+  }
+
+  .topbar-identity {
+    grid-area: title;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+
+  .topbar .topbar-title {
+    display: block;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .topbar-logo {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    border-radius: 50%;
+    background: var(--crm-accent);
+  }
+
+  .topbar-controls {
+    grid-area: controls;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    min-inline-size: 0;
+  }
+
+  .topbar .global-search {
+    grid-area: search;
+    flex: 0 1 14rem;
+    min-inline-size: 0;
+    justify-self: end;
+    margin-inline-start: 0;
+    inline-size: 100%;
+    max-inline-size: 24rem;
+    border-radius: 999px;
+  }
+
+  .topbar .crm-user {
+    grid-area: account;
+    flex: none;
+  }
+
+  .topbar .crm-user :is(select, [data-testid='user-menu']) {
+    border-radius: 999px;
+  }
+
+  .topbar .crm-user select {
+    inline-size: 7rem;
+    max-inline-size: 100%;
+    min-block-size: 34px;
+    padding-inline-start: 0.55rem;
+    font-size: 12px;
+    text-overflow: ellipsis;
+  }
+
+  .workspace-main > .crm-main {
+    padding-inline: 0;
+    scroll-margin-block-start: 7rem;
+  }
+
+  .crm-main:has(> .crm-dashboard) {
+    padding-block-start: 12px;
+  }
+
+  .workspace-dock {
+    --dock-mirror: 1;
+    position: fixed;
+    z-index: 8;
+    inset-block: 0;
+    inset-inline-end: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    inline-size: var(--dock-width);
+    block-size: max-content;
+    margin-block: auto;
+    padding: 0 2px;
+    background: var(--crm-accent);
+  }
+
+  .workspace-dock:dir(rtl) {
+    --dock-mirror: -1;
+  }
+
+  .workspace-dock::before,
+  .workspace-dock::after {
+    position: absolute;
+    inset-inline-end: 0;
+    inline-size: 100%;
+    block-size: 38px;
+    background: var(--crm-accent);
+    clip-path: path('M56 0 C56 10 42 13 27 20 C10 27 0 31 0 38 H56 Z');
+    pointer-events: none;
+    content: '';
+  }
+
+  .workspace-dock::before {
+    inset-block-end: calc(100% - 1px);
+    scale: var(--dock-mirror) 1;
+  }
+
+  .workspace-dock::after {
+    inset-block-start: calc(100% - 1px);
+    scale: var(--dock-mirror) -1;
+  }
+
+  .workspace-dock:not(:has(.workspace-dock-link)) {
+    display: none;
+  }
+
+  .workspace-dock-link {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-inline-size: 0;
+    min-block-size: 64px;
+    padding: 4px 1px;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--surface);
+    font: 500 9px/1.2 var(--font-sans);
+    text-align: center;
+    text-decoration: none;
+    box-shadow: none;
+    cursor: pointer;
+  }
+
+  .workspace-dock-link > svg {
+    inline-size: 32px;
+    block-size: 32px;
+    padding: 6px;
+    border: 1px solid color-mix(in srgb, var(--surface) 32%, transparent);
+    border-block-start-color: var(--kayas-lime);
+    border-radius: 50%;
+  }
+
+  .workspace-dock-link:hover > svg {
+    background: color-mix(in srgb, var(--surface) 16%, transparent);
+    border-color: var(--kayas-lime);
+  }
+
+  .workspace-dock-link:focus-visible {
+    outline-color: var(--kayas-lime);
+    outline-offset: -2px;
+  }
+
+  .workspace-dock-count {
+    position: absolute;
+    inset-block-start: 4px;
+    inset-inline-end: 1px;
+    min-inline-size: 1rem;
+    padding-inline: 3px;
+    border-radius: 999px;
+    background: var(--color-signal);
+    color: white;
+    font-size: 10px;
+    line-height: 1rem;
+  }
+
+  @media (min-width: 851px) {
+    .workspace-main:has(.workspace-dock .workspace-dock-link) {
+      padding-inline-end: calc(var(--dock-width) + var(--shell-gutter));
+    }
+  }
+
+  @media (min-width: 1400px) {
+    .workspace-main > .topbar {
+      grid-template-columns: minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr);
+      grid-template-areas: 'title categories controls';
+    }
+
+    .workspace-main > .crm-main {
+      scroll-margin-block-start: 4rem;
+    }
+
+    .topbar .global-search {
+      gap: 6px;
+      padding-inline: 9px;
+      font-size: 13px;
+    }
+  }
+
+  @media (max-width: 1599px) {
+    .topbar .global-search kbd {
+      display: none;
+    }
+  }
+
+  @media (max-width: 850px) {
+    .workspace-main > .topbar {
+      margin-block-start: 10px;
+    }
+
+    .topbar .crm-user :is(select, [data-testid='user-menu']) {
+      min-inline-size: 44px;
+      min-block-size: 44px;
+    }
+
+    .workspace-dock {
+      inset-block: auto max(12px, env(safe-area-inset-bottom));
+      inset-inline-end: 12px;
+      flex-direction: row;
+      inline-size: max-content;
+      margin: 0;
+      padding: 4px;
+      border-radius: 999px;
+    }
+
+    .workspace-dock::before,
+    .workspace-dock::after {
+      display: none;
+    }
+
+    .workspace-dock-link {
+      gap: 0;
+      inline-size: 44px;
+      min-block-size: 44px;
+      padding: 0;
+      border-radius: 50%;
+      font-size: 0;
+    }
+
+    .workspace-dock-link > span:not(.workspace-dock-count) {
+      display: none;
+    }
+
+    .workspace-main:has(.workspace-dock .workspace-dock-link) > .crm-main {
+      padding-block-end: 76px;
+    }
+  }
+
+  @media (max-width: 550px) {
+    .workspace-main > .topbar {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas:
+        'title account'
+        'search search'
+        'categories categories';
+      padding-block: 7px;
+    }
+
+    .topbar-controls {
+      display: contents;
+    }
+
+    .workspace-main > .crm-main {
+      scroll-margin-block-start: 10rem;
+    }
+
+    .topbar .topbar-title {
+      font-size: 12px;
+    }
+
+    .topbar .global-search {
+      max-inline-size: none;
+    }
+  }
+}
+
+@scope (.crm-dashboard) {
+  .dashboard-heading {
+    min-block-size: 0;
+    margin-block-end: 10px;
+  }
+
+  .dashboard-controls .control {
+    min-block-size: 34px;
+  }
+
+  .kpi,
+  .panel {
+    border-radius: 18px;
+  }
+
+  .panel-title {
+    min-block-size: 38px;
+    border-start-start-radius: 17px;
+    border-start-end-radius: 17px;
+  }
+
+  .panel-title h2 {
+    white-space: normal;
+  }
+
+  .kpis,
+  .analytics {
+    gap: 12px;
+    margin-block-end: 12px;
+  }
+
+  .kpi {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .kpi-main {
+    flex: 1;
+    min-block-size: 72px;
+    height: auto;
+    padding-block: 9px;
+  }
+
+  .kpi h2 {
+    margin-block-end: 6px;
+  }
+
+  .kpi-footer {
+    min-block-size: 28px;
+    font-size: 12px;
+  }
+
+  .trend-body,
+  .breakdown-body {
+    padding-block: 8px;
+  }
+
+  .trend-toolbar {
+    min-block-size: 32px;
+    margin-block-end: 7px;
+  }
+
+  .breakdown-meta strong {
+    margin-block: 5px 7px;
+  }
+
+  .matrix-view,
+  .revenue-chart {
+    margin-inline: auto;
+  }
+
+  .matrix-view {
+    max-inline-size: 980px;
+  }
+
+  .revenue-chart {
+    max-inline-size: 440px;
+    margin-block-start: 6px;
+  }
+
+  @media (min-width: 851px) {
+    .orders-panel :is(th, td) {
+      height: 36px;
+    }
+  }
+
+  @media (max-width: 550px) {
+    .kpi-footer {
+      font-size: 11px;
+    }
+  }
+
+  @media (min-width: 1151px) {
+    .analytics {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr);
+    }
+  }
+}

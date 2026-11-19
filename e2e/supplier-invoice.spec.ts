@@ -7,7 +7,7 @@ import { testEnv } from '../tests/db-env';
 import { createPurchase } from '../src/modules/ledger';
 import { realSessionUser } from '../tests/helpers/actors';
 import { purchaseMaster } from '../tests/helpers/ledger-fixtures';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // integration I2.1: the supplier's invoice, linked to its order and receipts. Office enters it blind; the owner and accountant
 // read it with the links to the order; the plant has nothing (AC-INT-13, AC-INT-24).
@@ -104,7 +104,7 @@ test('office enters the supplier invoice for the order: blind, our code back, no
   await page.getByTestId('si-save').click();
   await expect(page.getByTestId('si-error')).toBeVisible();
   // office has no list
-  await expect(page.getByTestId('supplier-invoices-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'supplier-invoices-link')).toHaveCount(0);
   expect((await page.goto('/fr/supplier-invoices'))?.status()).toBe(404);
 });
 
@@ -133,7 +133,7 @@ test('the owner reads it: amounts, the order and the receipt it is linked to', a
 
 test('the plant has no link and no page', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.siPlant.email);
-  await expect(page.getByTestId('supplier-invoices-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'supplier-invoices-link')).toHaveCount(0);
   expect((await page.goto('/fr/supplier-invoices'))?.status()).toBe(404);
 });
 

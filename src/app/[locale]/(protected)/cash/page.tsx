@@ -20,11 +20,10 @@ export default async function CashPage({
   const user = await requirePagePermission(locale, 'cash.view');
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:cash-position');
-  const position = await getCashPosition(pool, user);
   const today = (await getRequestClock()).today();
   const asked = Array.isArray(q.date) ? q.date[0] : q.date;
   const date = asked && isRealDate(asked) ? asked : today;
-  const day = await getCashDay(pool, user, date);
+  const [position, day] = await Promise.all([getCashPosition(pool, user), getCashDay(pool, user, date)]);
   const tl = await getTranslations('list');
   // the owner reads the whole position (bank included); the Assistante reads the cash accounts and the day only (D245)
   const whole = can(user.role, 'cash.read');

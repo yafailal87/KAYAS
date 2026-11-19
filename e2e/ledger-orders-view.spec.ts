@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, orderStep } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, orderStep, navCategoryFor } from './fixtures';
 
 // ledger L6 + L7 (+ the cancel button of L5): the owner's orders list and detail, a price override with its reason, the
 // state of each échéance, the cancellation. Office has neither the link nor the page.
@@ -55,7 +55,7 @@ test('the owner enters an order at another price, reads it in the list and the d
 
 test('office has no orders list: no link, a 404', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.viewOffice.email);
-  await expect(page.getByTestId('orders-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'orders-link')).toHaveCount(0);
   expect((await page.goto('/fr/orders'))?.status()).toBe(404);
   await expect(page.getByTestId('order-override')).toHaveCount(0);
   await page.goto('/fr/orders/new');

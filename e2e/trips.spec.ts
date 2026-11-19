@@ -4,7 +4,7 @@ import pg from 'pg';
 import { E2E_DATABASE } from '../scripts/db-bootstrap';
 import { testEnv } from '../tests/db-env';
 import { deliveryScene } from '../tests/helpers/ledger-fixtures';
-import { E2E_MD, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 import { checkScreen, watch } from './screen-check';
 
 // operations O10 (AC-OPS-16, 17): the plant follows a rotation on a phone, one tap per step; the first tap is the load (BL).
@@ -94,6 +94,6 @@ test('the screen renders right-to-left in Arabic, phone and desktop, for the pla
 
 test('office has no trips page and no link', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.tripOffice.email);
-  await expect(page.getByTestId('trips-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'trips-link')).toHaveCount(0);
   expect((await page.goto(`/fr/trips?date=${DAY}`))?.status()).toBe(404);
 });

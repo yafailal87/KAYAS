@@ -57,37 +57,39 @@ export async function getStockLevels(
       name_ar: string;
       base_unit: string;
       level: string;
+      arrived_pending: string;
       low: string | null;
     }>(
       `select c.id, c.name_fr, c.name_ar, c.base_unit, coalesce(sum(m.qty_base), 0)::text as level,
+              coalesce(pending.qty_base, 0)::text as arrived_pending,
               (select sum(x.low)::text from (
                  select distinct on (t.plant_id) t.low_qty_base as low from stock_threshold t
                   where t.component_id = c.id and ($1::uuid is null or t.plant_id = $1)
                   order by t.plant_id, t.created_at desc, t.id desc) x) as low
          from component c left join stock_movement m on m.component_id = c.id and ($1::uuid is null or m.plant_id = $1)
-        where c.status = 'active' group by c.id order by c.code`,
+         left join public.stock_arrived_pending($1) pending on pending.component_id = c.id
+        where c.status = 'active' group by c.id, pending.qty_base order by c.code`,
       [plantId],
     ),
   );
-  const pending = await inRequest(appPool, actor, (tx) =>
-    tx.query<{ component_id: string; qty_base: string }>(
-      'select component_id, qty_base::text from public.stock_arrived_pending($1)',
-      [plantId],
-    ),
-  );
-  const waiting = new Map(pending.rows.map((p) => [p.component_id, Number(p.qty_base)]));
-  return rows.map((r) => ({
-    componentId: r.id,
-    nameFr: r.name_fr,
-    nameAr: r.name_ar,
-    baseUnit: r.base_unit,
-    level: Number(r.level),
-    arrivedPending: waiting.get(r.id) ?? 0,
-    usable: Number(r.level) + (waiting.get(r.id) ?? 0),
-    lowThreshold: r.low === null ? null : Number(r.low),
+  return rows.map((r) => {
+    const level = Number(r.level);
+    const arrivedPending = Number(r.arrived_pending);
     // Against the threshold what production can draw on counts: booked stock plus what arrived and is usable.
-    status: stockStatus(Number(r.level) + (waiting.get(r.id) ?? 0), r.low === null ? null : Number(r.low)),
-  }));
+    const usable = level + arrivedPending;
+    const lowThreshold = r.low === null ? null : Number(r.low);
+    return {
+      componentId: r.id,
+      nameFr: r.name_fr,
+      nameAr: r.name_ar,
+      baseUnit: r.base_unit,
+      level,
+      arrivedPending,
+      usable,
+      lowThreshold,
+      status: stockStatus(usable, lowThreshold),
+    };
+  });
 }
 
 export type OpeningStockError = 'INVALID' | 'NOT_FOUND' | 'ALREADY_ENTERED';

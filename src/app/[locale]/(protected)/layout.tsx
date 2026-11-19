@@ -1,14 +1,13 @@
-import type { ReactNode } from 'react';
+import { Fragment, Suspense, type ReactNode } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { CLIENT_PATH_HEADER, clientLoginDestination } from '@/i18n/client-paths';
 import { getEnv } from '@/lib/server-env';
 import { offersFinanceEnrolment } from '@/lib/training';
-import { AssistantPanel } from '@/modules/assistant/ui/assistant-panel';
-import { currentAuthState } from '@/modules/platform-security/auth/request-state';
+import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { SecurityAlertBanner } from '@/modules/platform-security/ui/alerts/security-alert-banner';
-import { canSeeCrmDashboard } from '../../shell/crm/dashboard-data';
+import { canSeeCrmDashboard } from '../../shell/crm/dashboard-access';
 import { dashboardLabels } from '../../shell/crm/presentation';
 import { AppShell } from '../../shell/app-shell';
 import { buildNav } from '../../shell/nav-model';
@@ -29,7 +28,7 @@ export default async function ProtectedLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const state = await currentAuthState();
+  const state = await currentRenderAuthState();
   if (state.kind === 'anonymous') {
     const destination = localRoleOrigin()
       ? clientLoginDestination((await headers()).get(CLIENT_PATH_HEADER), locale)
@@ -38,16 +37,19 @@ export default async function ProtectedLayout({
     redirect(`/${locale}/login${query}`);
   }
   if (state.kind === 'needs_enrolment') redirect(`/${locale}/enrol`);
-  const t = await getTranslations();
+  const [t, demoRoles, features] = await Promise.all([
+    getTranslations(),
+    localRoleMenu(state.user.email),
+    workspaceFeatures(state.user.role),
+  ]);
   const financeEnrolLabel =
     localRoleOrigin() && offersFinanceEnrolment(state.user) ? t('training.enrolForFinance') : undefined;
-  const demoRoles = await localRoleMenu(state.user.email);
-  const features = await workspaceFeatures(state.user.role);
   const groups = buildNav(state.user.role, locale, (key) => t(key as never), features);
 
   return (
     <AppShell
       groups={groups}
+      locale={locale}
       dashboardTitle={
         !state.user.reenrolRequired && canSeeCrmDashboard(state.user)
           ? dashboardLabels(locale).welcome
@@ -55,28 +57,40 @@ export default async function ProtectedLayout({
       }
       labels={{
         brand: t('shell.title'),
-        descriptor: t('shell.descriptor'),
         navigationSearch: t('shell.nav.search'),
         noMatch: t('shell.nav.noMatch'),
-        open: t('shell.nav.open'),
-        close: t('shell.nav.close'),
-        mainNav: t('shell.nav.main'),
         search: t('shell.searchLabel'),
         searchPlaceholder: t('shell.searchPlaceholder'),
         skip: t('shell.nav.skip'),
+        loading: t('list.loading'),
+        quickAccess: t('shell.quickAccess'),
+        categories: t('shell.nav.categories'),
+        close: t('shell.dismiss'),
       }}
       homeHref={`/${locale}`}
       searchHref={`/${locale}/search`}
-      accountName={state.user.name}
-      roleLabel={t(`admin.roles.${state.user.role}` as never)}
-      simBand={<SimBand locale={locale} />}
-      // With the flag off there is no entry point at all (AC-ASSIST-01).
-      assistant={getEnv().ASSISTANT_ENABLED ? <AssistantPanel role={state.user.role} /> : null}
-      userMenu={
-        <>
-          {demoRoles.options.length > 0 && <LocalRoleSwitch locale={locale} {...demoRoles} />}
+      simBand={<SimBand key="simulation" locale={locale} />}
+      notifications={
+        <Suspense key="notifications" fallback={null}>
           <NotificationBell user={state.user} locale={locale} />
+        </Suspense>
+      }
+      // With the flag off there is no entry point at all (AC-ASSIST-01).
+      assistant={
+        getEnv().ASSISTANT_ENABLED
+          ? {
+              role: state.user.role,
+              readOnly: getEnv().ASSISTANT_READ_ONLY,
+              label: t('assistant.open'),
+              title: t('assistant.title'),
+            }
+          : undefined
+      }
+      userMenu={
+        <Fragment key="account-controls">
+          {demoRoles.options.length > 0 && <LocalRoleSwitch key="demo-role" locale={locale} {...demoRoles} />}
           <UserMenu
+            key="account"
             name={state.user.name}
             roleLabel={t(`admin.roles.${state.user.role}` as never)}
             menuLabel={t('shell.userMenu')}
@@ -85,11 +99,13 @@ export default async function ProtectedLayout({
             darija={getEnv().DARIJA_ENABLED || locale === 'ary'}
             locale={locale}
           />
-        </>
+        </Fragment>
       }
     >
-      <SecurityAlertBanner user={state.user} locale={locale} />
-      {children}
+      <Fragment key="page-content">
+        <SecurityAlertBanner key="security-alert" user={state.user} locale={locale} />
+        {children}
+      </Fragment>
     </AppShell>
   );
 }

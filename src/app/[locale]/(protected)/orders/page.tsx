@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
-import { listOrders } from '@/modules/ledger';
+import { listOrderPage, ORDER_LIST_STATES } from '@/modules/ledger';
 import { formatM3 } from '@/modules/operations/ui/format';
 import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
@@ -13,13 +13,10 @@ import {
   ModuleSummary,
   Money,
   PageHeader,
-  paginate,
   Pagination,
-  parseSort,
   recordHref,
   RecordTrigger,
   SortTh,
-  sortRows,
   StatusChips,
   StatusPill,
   Table,
@@ -29,7 +26,6 @@ import {
 import { OrderDetails } from './order-details';
 
 const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''));
-const STATES = ['open', 'late', 'settled', 'cancelled'] as const;
 
 /** The orders: what was ordered, delivered, invoiced and paid, with what is late. Owner and support (money). */
 export default async function OrdersPage({
@@ -45,46 +41,22 @@ export default async function OrdersPage({
   const user = await requirePagePermission(locale, 'orders.read_money');
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:orders');
-  const today = (await getRequestClock()).today();
-  const orders = await listOrders(pool, user, { today });
-  const t = await getTranslations('ledger.orderList');
-  const tl = await getTranslations('list');
-  const tr = await getTranslations('recordList');
+  const [clock, t, tl, tr] = await Promise.all([
+    getRequestClock(),
+    getTranslations('ledger.orderList'),
+    getTranslations('list'),
+    getTranslations('recordList'),
+  ]);
+  const { counts, page, selectedId, sort, state, total } = await listOrderPage(pool, user, {
+    today: clock.today(),
+    query: q,
+    recordId: first(record),
+  });
   const createLabel = can(user.role, 'orders.write')
     ? (await getTranslations('ledger.orders'))('link')
     : null;
   const path = `/${locale}/orders`;
-  const stateOf = (o: (typeof orders)[number]): (typeof STATES)[number] =>
-    o.cancelled
-      ? 'cancelled'
-      : o.overdueCentimes > 0
-        ? 'late'
-        : o.coveredCentimes >= o.totalTtcCentimes
-          ? 'settled'
-          : 'open';
-  const counts = { open: 0, late: 0, settled: 0, cancelled: 0 };
-  for (const order of orders) counts[stateOf(order)]++;
   const formatCount = new Intl.NumberFormat(locale);
-  const selected = orders.find((order) => order.id === first(record));
-  const asked = first(q.state);
-  const state = STATES.find((x) => x === asked) ?? '';
-  const text = first(q.q).trim().toLowerCase();
-  const sort = parseSort(q, ['code', 'client', 'deliveryDate', 'total'], undefined);
-  const filtered = orders.filter(
-    (o) =>
-      (!state || stateOf(o) === state) &&
-      (!text ||
-        o.code.toLowerCase().includes(text) ||
-        o.clientName.toLowerCase().includes(text) ||
-        o.clientCode.toLowerCase().includes(text)),
-  );
-  const shown = sortRows(filtered, sort, {
-    code: (o) => o.code,
-    client: (o) => o.clientName,
-    deliveryDate: (o) => o.deliveryDate,
-    total: (o) => o.totalTtcCentimes,
-  });
-  const page = paginate(shown, q);
   return (
     <div>
       <PageHeader
@@ -100,13 +72,13 @@ export default async function OrdersPage({
       />
       <ModuleSummary
         items={[
-          { label: tr('total'), value: formatCount.format(orders.length), icon: 'records' },
+          { label: tr('total'), value: formatCount.format(total), icon: 'records' },
           { label: t('open'), value: formatCount.format(counts.open), icon: 'pending' },
           { label: t('late'), value: formatCount.format(counts.late), icon: 'warning' },
           { label: t('settled'), value: formatCount.format(counts.settled), icon: 'active' },
         ]}
       />
-      {orders.length === 0 ? (
+      {total === 0 ? (
         <EmptyState title={t('none')} data-testid="orders-none" />
       ) : (
         <>
@@ -138,15 +110,15 @@ export default async function OrdersPage({
             param="state"
             current={state}
             chips={[
-              { value: '', label: tl('statusAll'), count: orders.length },
-              ...STATES.map((x) => ({
+              { value: '', label: tl('statusAll'), count: total },
+              ...ORDER_LIST_STATES.map((x) => ({
                 value: x,
                 label: t(x),
                 count: counts[x],
               })),
             ]}
           />
-          {shown.length === 0 ? (
+          {page.total === 0 ? (
             <EmptyState title={tl('noMatch')} description={tl('noMatchHint')} data-testid="orders-no-match" />
           ) : (
             <Table data-testid="orders-list">
@@ -231,7 +203,7 @@ export default async function OrdersPage({
           />
         </>
       )}
-      {selected && <OrderDetails locale={locale} id={selected.id} closeHref={recordHref(path, q)} />}
+      {selectedId && <OrderDetails locale={locale} id={selectedId} closeHref={recordHref(path, q)} />}
     </div>
   );
 }

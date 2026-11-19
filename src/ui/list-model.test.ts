@@ -62,6 +62,12 @@ describe('hrefWith', () => {
     expect(hrefWith('/fr/orders', { state: 'late' }, { state: null })).toBe('/fr/orders');
     expect(hrefWith('/fr/orders', {}, { page: 2 })).toBe('/fr/orders?page=2');
   });
+
+  it('changes one table page without resetting the other table or their filters', () => {
+    expect(
+      hrefWith('/fr/margins', { group: 'client', page: '3' }, { incompletePage: 2 }, 'incompletePage'),
+    ).toBe('/fr/margins?group=client&page=3&incompletePage=2');
+  });
 });
 
 import { readFileSync } from 'node:fs';

@@ -10,6 +10,7 @@ import {
   seesBalances,
   type SessionUser,
 } from '@/modules/platform-security';
+import { PAGE_SIZE, type Page } from '@/ui/list-model';
 import { type Effect, visibleEffects } from '../domain/effects';
 import { invoiceDueDate, type InvoiceInput, parseInvoiceInput } from '../domain/invoice';
 import { groupInvoiceLines, type InvoiceGroup, netToPay } from '../domain/invoice-groups';
@@ -234,52 +235,71 @@ export interface InvoiceView {
  * stored: what the client paid on each order covers the live invoices that bill it, oldest due date first
  * (`public.invoice_payment_state()`, owner and support only).
  */
-export async function loadInvoicePayments(tx: pg.PoolClient): Promise<Map<string, InvoicePayment>> {
+export async function loadInvoicePayments(
+  tx: pg.PoolClient,
+  invoiceIds: string[] | null = null,
+): Promise<Map<string, InvoicePayment>> {
   const { rows } = await tx.query<{ invoice_id: string; total: string; paid: string }>(
-    `select invoice_id, total_ttc_centimes::text as total, paid_centimes::text as paid from public.invoice_payment_state()`,
+    `select invoice_id, total_ttc_centimes::text as total, paid_centimes::text as paid
+       from public.invoice_payment_state()
+      where $1::uuid[] is null or invoice_id = any($1)`,
+    [invoiceIds],
   );
   return new Map(rows.map((r) => [r.invoice_id, invoicePayment(Number(r.total), Number(r.paid))] as const));
 }
 
-/** Invoices and credit notes, newest first. Owner and support only (money). */
-export async function listInvoices(appPool: pg.Pool, actor: SessionUser): Promise<InvoiceView[]> {
-  await require(appPool, actor, 'invoices.read');
-  const { rows, payments } = await inRequest(appPool, actor, async (tx) => {
-    // F09: payment state is a balance; a role that does not see balances (the accountant) never asks the door that refuses it.
-    const payments = seesBalances(actor.role, INVOICE_ITEM)
-      ? await loadInvoicePayments(tx)
-      : new Map<string, InvoicePayment>();
-    const result = await tx.query<{
-      id: string;
-      number: string;
-      order_codes: string[];
-      client_id: string;
-      client_name: string;
-      client_ice: string | null;
-      invoice_date: string;
-      issue_deadline: string;
-      due_date: string;
-      vat_rate_bp: number;
-      total_ht: string;
-      total_vat: string;
-      total_ttc: string;
-      credit_note_of: string | null;
-      cancelled: boolean;
-      reason: string | null;
-    }>(
-      `select i.id, i.number,
+interface InvoiceViewRow {
+  id: string;
+  number: string;
+  order_codes: string[];
+  client_id: string;
+  client_name: string;
+  client_ice: string | null;
+  invoice_date: string;
+  issue_deadline: string;
+  due_date: string;
+  vat_rate_bp: number;
+  total_ht: string;
+  total_vat: string;
+  total_ttc: string;
+  credit_note_of: string | null;
+  cancelled: boolean;
+  reason: string | null;
+}
+
+const invoiceColumns = `i.id, i.number,
               array(select distinct o.code from invoice_line l join delivery d on d.id = l.delivery_id
                       join sales_order o on o.id = d.order_id where l.invoice_id = i.id order by 1) as order_codes,
               i.client_id, i.client_name, i.client_ice,
               to_char(i.invoice_date, 'YYYY-MM-DD') as invoice_date, to_char(i.issue_deadline, 'YYYY-MM-DD') as issue_deadline,
               to_char(i.due_date, 'YYYY-MM-DD') as due_date, i.vat_rate_bp, i.total_ht_centimes::text as total_ht,
               i.total_vat_centimes::text as total_vat, i.total_ttc_centimes::text as total_ttc, i.credit_note_of,
-              exists (select 1 from invoice c where c.credit_note_of = i.id) as cancelled, i.reason
-         from invoice i
-        order by i.invoice_date desc, i.number desc`,
-    );
-    return { rows: result.rows, payments };
-  });
+              exists (select 1 from invoice c where c.credit_note_of = i.id) as cancelled, i.reason`;
+
+const newestInvoices = 'i.invoice_date desc, i.number desc';
+
+async function readInvoiceRows(tx: pg.PoolClient, invoiceId: string | null) {
+  return (
+    await tx.query<InvoiceViewRow>(
+      `select ${invoiceColumns} from invoice i
+        where $1::uuid is null or i.id = $1
+        order by ${newestInvoices}`,
+      [invoiceId],
+    )
+  ).rows;
+}
+
+async function invoiceViews(
+  tx: pg.PoolClient,
+  actor: SessionUser,
+  rows: InvoiceViewRow[],
+  invoiceIds: string[] | null,
+): Promise<InvoiceView[]> {
+  // F09: payment state is a balance; a role that does not see balances (the accountant) never asks the door that refuses it.
+  const payments =
+    rows.length > 0 && seesBalances(actor.role, INVOICE_ITEM)
+      ? await loadInvoicePayments(tx, invoiceIds)
+      : new Map<string, InvoicePayment>();
   return rows.map((r) => ({
     id: r.id,
     number: r.number,
@@ -300,6 +320,79 @@ export async function listInvoices(appPool: pg.Pool, actor: SessionUser): Promis
     paymentState: payments.get(r.id)?.state ?? null,
     paidCentimes: Number(payments.get(r.id)?.paidCentimes ?? 0),
   }));
+}
+
+/** Invoices and credit notes, newest first. Owner and support only (money). */
+export async function listInvoices(appPool: pg.Pool, actor: SessionUser): Promise<InvoiceView[]> {
+  await require(appPool, actor, 'invoices.read');
+  return inRequest(appPool, actor, async (tx) =>
+    invoiceViews(tx, actor, await readInvoiceRows(tx, null), null),
+  );
+}
+
+/** The register's visible rows and whole-register counts, from the same database snapshot. */
+export async function listInvoicePage(
+  appPool: pg.Pool,
+  actor: SessionUser,
+  query: { page?: string; record?: string },
+) {
+  await require(appPool, actor, 'invoices.read');
+  const asked = Number.parseInt(query.page ?? '1', 10);
+  const requested = Number.isFinite(asked) ? Math.min(Math.max(asked, 1), 2_147_483_647) : 1;
+  return inRequest(appPool, actor, async (tx) => {
+    const { rows } = await tx.query<{
+      total: number;
+      credits: number;
+      cancelled: number;
+      selected: boolean;
+      page: number;
+      pages: number;
+      invoice: InvoiceViewRow | null;
+    }>(
+      `with summary as (
+         select count(*)::integer as total,
+                count(i.credit_note_of)::integer as credits,
+                count(*) filter (where exists (select 1 from invoice c where c.credit_note_of = i.id))::integer as cancelled,
+                coalesce(bool_or(i.id::text = $3::text), false) as selected
+           from invoice i
+       ), bounds as (
+         select *, greatest(1, ceil(total::numeric / $2::integer)::integer) as pages from summary
+       ), wanted as (
+         select *, least($1::integer, pages) as page from bounds
+       ), visible as (
+         select i.* from invoice i order by ${newestInvoices}
+          limit $2::integer offset (select (page - 1) * $2::integer from wanted)
+       )
+       select wanted.*, row_to_json(i) as invoice
+         from wanted
+         left join lateral (select ${invoiceColumns} from visible i) i on true
+        order by ${newestInvoices}`,
+      [requested, PAGE_SIZE, query.record ?? null],
+    );
+    const info = rows[0]!;
+    const visible = rows.flatMap(({ invoice }) => (invoice ? [invoice] : []));
+    const invoices = await invoiceViews(
+      tx,
+      actor,
+      visible,
+      visible.map(({ id }) => id),
+    );
+    const start = (info.page - 1) * PAGE_SIZE;
+    const page: Page<InvoiceView> = {
+      rows: invoices,
+      total: info.total,
+      pages: info.pages,
+      page: info.page,
+      from: info.total === 0 ? 0 : start + 1,
+      to: start + invoices.length,
+    };
+    return {
+      page,
+      credits: info.credits,
+      cancelled: info.cancelled,
+      selectedId: info.selected ? query.record : undefined,
+    };
+  });
 }
 
 /** Product totals from the original invoice lines, excluding fully credited invoices. */
@@ -363,9 +456,9 @@ export async function getInvoiceDocument(
 ): Promise<InvoiceDocument | null> {
   await require(appPool, actor, 'invoices.read');
   try {
-    const invoice = (await listInvoices(appPool, actor)).find((i) => i.id === invoiceId);
-    if (!invoice) return null;
-    return await inRequest(appPool, actor, async (tx): Promise<InvoiceDocument> => {
+    return await inRequest(appPool, actor, async (tx): Promise<InvoiceDocument | null> => {
+      const [invoice] = await invoiceViews(tx, actor, await readInvoiceRows(tx, invoiceId), [invoiceId]);
+      if (!invoice) return null;
       const lines = await tx.query<{
         seq: number;
         description: string;

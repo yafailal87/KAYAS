@@ -28,7 +28,10 @@ export default async function DayClosePage({ params }: { params: Promise<{ local
   // Cash per holder is money: only the roles that read the finance module, only when it is on. The balance at the end of the day is
   // the opening balance of the next one. Holders are not plants, so it is one figure for the whole company, not one per plant.
   const showCash =
-    canFinance(user.role, 'finance.read') && getEnv().FINANCE_ENABLED && (await financeEnabled(pool));
+    user.twoFactorEnabled &&
+    canFinance(user.role, 'finance.read') &&
+    getEnv().FINANCE_ENABLED &&
+    (await financeEnabled(pool));
   let cashByHolder: { holder: string; centimes: number }[] = [];
   if (showCash) {
     const next = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);

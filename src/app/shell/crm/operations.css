@@ -17,46 +17,25 @@
     font-weight: 600;
   }
 
-  .crm-user .assistant-trigger {
-    min-block-size: 2.25rem;
-    padding-inline: 0.625rem;
-    border: 1px solid var(--line);
-    border-radius: 0.5rem;
-    background-color: var(--surface);
-    color: var(--kayas-forest, var(--crm-accent));
-    font-family: var(--font-sans);
-    text-decoration: none;
+  .floating-window-content:has(> .assistant-window-content) {
+    padding: 0;
+    overflow: hidden;
   }
 
-  .crm-user .assistant-trigger:is(:hover, [aria-expanded='true']) {
-    background-color: var(--crm-accent-tint);
-  }
-
-  .assistant-drawer {
-    font-family: var(--font-sans);
-    border-color: var(--color-rule);
-    box-shadow: 0 8px 24px rgb(14 46 28 / 8%);
-  }
-
-  .assistant-drawer > :is(header, form) {
+  .assistant-window-content > form {
     background-color: var(--kayas-chalk, var(--color-canvas));
   }
 
-  .assistant-drawer > header :is(h1, h2) {
-    color: var(--kayas-forest, var(--color-heading));
-    font-weight: 600;
-  }
-
-  .assistant-drawer > form .input {
+  .assistant-window-content > form .input {
     min-inline-size: 0;
   }
 
-  .assistant-drawer :is(.assistant-question, .assistant-response, .assistant-draft) {
+  .assistant-window-content :is(.assistant-question, .assistant-response, .assistant-draft) {
     border-radius: 0.75rem;
     overflow-wrap: anywhere;
   }
 
-  .assistant-drawer .assistant-response {
+  .assistant-window-content .assistant-response {
     background-color: var(--kayas-chalk, var(--color-canvas));
   }
 }

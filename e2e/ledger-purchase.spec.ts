@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // ledger L20 + L21 + L23: purchases. The owner enters and reads them, office enters blind, the plant receives the goods
 // and sees quantities only; cancelling is the owner's.
@@ -58,7 +58,7 @@ test('office enters a purchase blind: a code and no amount; it has no list', asy
   officeCode = code;
   await expect(page.getByTestId('purchase-effects')).not.toContainText(/MAD|DH|\d,\d{2}/);
   await expect(page.locator('body')).not.toContainText(/MAD|DH/);
-  await expect(page.getByTestId('purchases-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'purchases-link')).toHaveCount(0);
   expect((await page.goto('/fr/purchases'))?.status()).toBe(404);
   expect((await page.goto(`/fr/purchases/${code}`))?.status()).toBe(404);
 });

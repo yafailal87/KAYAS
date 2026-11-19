@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
-import { E2E_PASSWORD, E2E_PLANT, loginAndEnrol, loginOwner, goNav } from './fixtures';
+import { E2E_PASSWORD, E2E_PLANT, loginAndEnrol, loginOwner, goNav, navCategoryFor } from './fixtures';
 
 // Runs in file order (one worker): the plant user enrols first, so the owner can reset its 2FA later.
 test.describe.configure({ mode: 'serial' });
 
 test('a non-owner gets a 404 on user admin (T13, SPEC §4)', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_PLANT.email);
-  await expect(page.getByTestId('admin-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'admin-link')).toHaveCount(0);
   const response = await page.goto('/fr/admin/users');
   expect(response?.status()).toBe(404);
   expect((await page.goto('/fr/parameters'))?.status()).toBe(404);

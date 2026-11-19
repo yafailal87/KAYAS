@@ -82,46 +82,44 @@ export interface CashDay {
 export async function getCashDay(appPool: pg.Pool, actor: SessionUser, date: string): Promise<CashDay[]> {
   await require(appPool, actor, 'cash.view');
   return inRequest(appPool, actor, async (tx) => {
-    const accounts = await tx.query<{
+    const { rows } = await tx.query<{
       id: string;
       label: string;
       opening: string | null;
-      as_of: string | null;
+      before: string;
+      day: { id: string; amount: string; source: string }[];
     }>(
-      `select a.id, a.label, b.amount_centimes::text as opening, to_char(b.as_of, 'YYYY-MM-DD') as as_of
-         from money_account a left join opening_balance b on b.account_id = a.id where a.kind = 'cash' order by lower(a.label)`,
+      `select a.id, a.label, b.amount_centimes::text as opening,
+              (select coalesce(sum(amount_centimes), 0)::text
+                 from money_movement where account_id = a.id and movement_date < $1::date) as before,
+              coalesce((select jsonb_agg(jsonb_build_object('id', m.id, 'amount', m.amount_centimes::text, 'source', m.source)
+                                         order by m.created_at, m.id)
+                          from money_movement m where m.account_id = a.id and m.movement_date = $1::date), '[]'::jsonb) as day
+         from money_account a left join opening_balance b on b.account_id = a.id
+        where a.kind = 'cash' order by lower(a.label)`,
+      [date],
     );
-    const out: CashDay[] = [];
-    for (const a of accounts.rows) {
-      const before = await tx.query<{ s: string }>(
-        `select coalesce(sum(amount_centimes), 0)::text as s from money_movement where account_id = $1 and movement_date < $2::date`,
-        [a.id, date],
-      );
-      const day = await tx.query<{ id: string; amount: string; source: string }>(
-        `select id, amount_centimes::text as amount, source from money_movement where account_id = $1 and movement_date = $2::date order by created_at, id`,
-        [a.id, date],
-      );
-      let running = Number(a.opening ?? 0) + Number(before.rows[0]?.s ?? 0);
-      const start = running;
+    return rows.map((account) => {
+      const start = Number(account.opening ?? 0) + Number(account.before);
+      let running = start;
       let cashIn = 0;
       let cashOut = 0;
-      const lines = day.rows.map((m) => {
+      const lines = account.day.map((m) => {
         const amount = Number(m.amount);
         running += amount;
         if (amount > 0) cashIn += amount;
         else cashOut += -amount;
         return { id: m.id, amountCentimes: amount, source: m.source, runningCentimes: running };
       });
-      out.push({
-        accountId: a.id,
-        label: a.label,
+      return {
+        accountId: account.id,
+        label: account.label,
         startCentimes: start,
         cashIn,
         cashOut,
         endCentimes: running,
         lines,
-      });
-    }
-    return out;
+      };
+    });
   });
 }

@@ -28,19 +28,17 @@ export default async function TripsPage({
   const { locale } = await params;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'trips.read');
-  const query = await searchParams;
-  const today = (await getRequestClock()).today();
+  const [query, clock] = await Promise.all([searchParams, getRequestClock()]);
+  const today = clock.today();
   const date = query.date && isRealDate(query.date) ? query.date : today;
-  const trips = await listTrips(getPool('app'), user, date);
+  const pool = getPool('app');
   // The photos of signed BLs the drivers sent for this day (a link each; the file is opened through its own checked route).
-  const photos = can(user.role, 'driver_bl_photos.read')
-    ? await listTripBlPhotos(getPool('app'), user, date)
-    : [];
-  const exceptions = await listDeliveryExceptions(getPool('app'), user, {
-    from: addDaysIso(date, -7),
-    to: date,
-  });
-  const t = await getTranslations('operations.trips');
+  const [trips, photos, exceptions, t] = await Promise.all([
+    listTrips(pool, user, date),
+    can(user.role, 'driver_bl_photos.read') ? listTripBlPhotos(pool, user, date) : [],
+    listDeliveryExceptions(pool, user, { from: addDaysIso(date, -7), to: date }),
+    getTranslations('operations.trips'),
+  ]);
   if (!trips.ok) return <PageHeader title={t('title')} description={t('errors.INVALID')} />;
   return (
     <div className="space-y-6">

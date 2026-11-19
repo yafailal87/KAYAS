@@ -7,7 +7,7 @@ import { canFinance, financeEnabled } from '@/modules/finance';
 import { financeLabels } from '@/modules/finance/ui/labels';
 import { FinanceSettings } from '@/modules/finance/ui/settings';
 import { listPlants } from '@/modules/master-data';
-import { currentAuthState } from '@/modules/platform-security/next';
+import { currentRenderAuthState } from '@/modules/platform-security/next';
 import { buttonClass, PageHeader } from '@/ui';
 import { FinanceEnrolment } from '../../finance/enrolment';
 
@@ -23,7 +23,7 @@ export default async function FinanceSettingsPage({
   setRequestLocale(locale);
   const language = locale === 'ar' || locale === 'ary' ? 'ar' : 'fr';
   const pool = getPool('app');
-  const state = await currentAuthState();
+  const state = await currentRenderAuthState();
   if (
     state.kind !== 'authenticated' ||
     !canFinance(state.user.role, 'finance.write') ||

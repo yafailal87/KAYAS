@@ -1,6 +1,6 @@
 import { clientsHref } from '@/i18n/client-paths';
 import { canFinance } from '@/modules/finance/domain/permissions';
-import { can, type Permission, type Role } from '@/modules/platform-security';
+import { can, type Permission, type Role } from '@/modules/platform-security/domain/permissions';
 
 /** One link of the navigation. `path` is relative to the locale ('' = home). */
 interface NavDef {
@@ -11,15 +11,20 @@ interface NavDef {
   allowed: Permission | ((role: Role) => boolean);
   feature?: keyof WorkspaceFeatures;
 }
+interface SectionDef<Id extends string = string> {
+  id: Id;
+  items: NavDef[];
+}
 interface GroupDef {
   id: 'dashboard' | 'sales' | 'purchases' | 'finance' | 'production' | 'configuration' | 'administration';
   items: NavDef[];
+  folders?: SectionDef[];
 }
 
 export type WorkspaceFeatures = { cancellations: boolean; documents: boolean; finance: boolean };
 export type ConfigurationSectionId = 'concrete' | 'pricing' | 'references' | 'rules' | 'billing';
 
-const CONFIGURATION: { id: ConfigurationSectionId; items: NavDef[] }[] = [
+const CONFIGURATION: SectionDef<ConfigurationSectionId>[] = [
   {
     id: 'concrete',
     items: [
@@ -141,7 +146,7 @@ const CONFIGURATION: { id: ConfigurationSectionId; items: NavDef[] }[] = [
   },
 ];
 
-const FINANCE: { id: string; items: NavDef[] }[] = [
+const FINANCE: SectionDef[] = [
   {
     id: 'financialPosition',
     items: [
@@ -253,47 +258,10 @@ const GROUPS: GroupDef[] = [
     id: 'sales',
     items: [
       {
-        path: '/documents',
-        labelKey: 'library.link',
-        testId: 'documents-link',
-        allowed: 'documents.read',
-      },
-      {
-        path: '/documents/requests',
-        labelKey: 'documentRequests.link',
-        testId: 'document-requests-link',
-        allowed: (role) =>
-          can(role, 'documents.request') || can(role, 'documents.decide') || can(role, 'documents.policy'),
-      },
-      {
-        path: '/disclosures',
-        labelKey: 'ledger.disclosure.link',
-        testId: 'disclosures-link',
-        allowed: 'disclosure.request',
-      },
-      {
-        path: '/approvals',
-        labelKey: 'ledger.approvals.link',
-        testId: 'approvals-link',
-        allowed: 'approvals.read',
-      },
-      {
         path: '/clients',
         labelKey: 'masterData.clients.link',
         testId: 'clients-link',
         allowed: 'parties.read',
-      },
-      {
-        path: '/quotes/new',
-        labelKey: 'ledger.quotes.newLink',
-        testId: 'quotes-new-link',
-        allowed: 'quotes.write',
-      },
-      {
-        path: '/quotes',
-        labelKey: 'ledger.quotes.link',
-        testId: 'quotes-link',
-        allowed: 'quotes.read',
       },
       {
         path: '/orders',
@@ -302,92 +270,165 @@ const GROUPS: GroupDef[] = [
         allowed: 'orders.read_money',
       },
       {
-        path: '/orders/chain',
-        labelKey: 'ledger.orderChain.link',
-        testId: 'order-chain-link',
-        allowed: 'orders.chain',
-      },
-      {
-        path: '/orders/new',
-        labelKey: 'ledger.orders.link',
-        testId: 'orders-new-link',
-        allowed: 'orders.write',
-      },
-      {
-        path: '/invoices/queue',
-        labelKey: 'ledger.invoiceQueue.link',
-        testId: 'invoice-queue-link',
-        allowed: 'invoices.queue',
-      },
-      {
-        path: '/invoices/new',
-        labelKey: 'ledger.invoices.newLink',
-        testId: 'invoices-new-link',
-        allowed: 'invoices.write',
-      },
-      {
-        path: '/payments/new',
-        labelKey: 'ledger.payments.link',
-        testId: 'payments-new-link',
-        allowed: 'instruments.write',
-      },
-      {
         path: '/analytics',
         labelKey: 'operations.analytics.link',
         testId: 'analytics-link',
         allowed: 'analytics.read',
       },
     ],
+    folders: [
+      {
+        id: 'quotesAndOrders',
+        items: [
+          {
+            path: '/quotes',
+            labelKey: 'ledger.quotes.link',
+            testId: 'quotes-link',
+            allowed: 'quotes.read',
+          },
+          {
+            path: '/quotes/new',
+            labelKey: 'ledger.quotes.newLink',
+            testId: 'quotes-new-link',
+            allowed: 'quotes.write',
+          },
+          {
+            path: '/orders/new',
+            labelKey: 'ledger.orders.link',
+            testId: 'orders-new-link',
+            allowed: 'orders.write',
+          },
+          {
+            path: '/orders/chain',
+            labelKey: 'ledger.orderChain.link',
+            testId: 'order-chain-link',
+            allowed: 'orders.chain',
+          },
+        ],
+      },
+      {
+        id: 'billingAndCollections',
+        items: [
+          {
+            path: '/invoices/queue',
+            labelKey: 'ledger.invoiceQueue.link',
+            testId: 'invoice-queue-link',
+            allowed: 'invoices.queue',
+          },
+          {
+            path: '/invoices/new',
+            labelKey: 'ledger.invoices.newLink',
+            testId: 'invoices-new-link',
+            allowed: 'invoices.write',
+          },
+          {
+            path: '/payments/new',
+            labelKey: 'ledger.payments.link',
+            testId: 'payments-new-link',
+            allowed: 'instruments.write',
+          },
+        ],
+      },
+      {
+        id: 'documentsAndApprovals',
+        items: [
+          {
+            path: '/documents',
+            labelKey: 'library.link',
+            testId: 'documents-link',
+            allowed: 'documents.read',
+          },
+          {
+            path: '/documents/requests',
+            labelKey: 'documentRequests.link',
+            testId: 'document-requests-link',
+            allowed: (role) =>
+              can(role, 'documents.request') ||
+              can(role, 'documents.decide') ||
+              can(role, 'documents.policy'),
+          },
+          {
+            path: '/disclosures',
+            labelKey: 'ledger.disclosure.link',
+            testId: 'disclosures-link',
+            allowed: 'disclosure.request',
+          },
+          {
+            path: '/approvals',
+            labelKey: 'ledger.approvals.link',
+            testId: 'approvals-link',
+            allowed: 'approvals.read',
+          },
+        ],
+      },
+    ],
   },
   {
     id: 'purchases',
-    items: [
+    items: [],
+    folders: [
       {
-        path: '/payment-requests',
-        labelKey: 'ledger.paymentRequests.link',
-        testId: 'payment-requests-link',
-        allowed: (role) => can(role, 'payments.prepare') || can(role, 'payments.decide'),
+        id: 'suppliersAndPurchases',
+        items: [
+          {
+            path: '/master-data/suppliers',
+            labelKey: 'masterData.suppliers.link',
+            testId: 'suppliers-link',
+            allowed: 'parties.read',
+          },
+          {
+            path: '/purchases',
+            labelKey: 'ledger.purchases.link',
+            testId: 'purchases-link',
+            allowed: 'purchases.read_money',
+          },
+          {
+            path: '/purchases/new',
+            labelKey: 'ledger.purchases.newLink',
+            testId: 'purchases-new-link',
+            allowed: 'purchases.write',
+          },
+        ],
       },
       {
-        path: '/charges',
-        labelKey: 'ledger.charges.link',
-        testId: 'charges-link',
-        allowed: (role) => can(role, 'charges.read') || can(role, 'charges.decide'),
+        id: 'supplierBilling',
+        items: [
+          {
+            path: '/supplier-invoices',
+            labelKey: 'ledger.supplierInvoices.link',
+            testId: 'supplier-invoices-link',
+            allowed: 'supplier_invoices.read',
+          },
+          {
+            path: '/supplier-invoices/new',
+            labelKey: 'ledger.supplierInvoices.newLink',
+            testId: 'supplier-invoices-new-link',
+            allowed: 'supplier_invoices.write',
+          },
+        ],
       },
       {
-        path: '/purchases/new',
-        labelKey: 'ledger.purchases.newLink',
-        testId: 'purchases-new-link',
-        allowed: 'purchases.write',
-      },
-      {
-        path: '/supplier-invoices/new',
-        labelKey: 'ledger.supplierInvoices.newLink',
-        testId: 'supplier-invoices-new-link',
-        allowed: 'supplier_invoices.write',
-      },
-      {
-        path: '/supplier-invoices',
-        labelKey: 'ledger.supplierInvoices.link',
-        testId: 'supplier-invoices-link',
-        allowed: 'supplier_invoices.read',
-      },
-      {
-        path: '/purchases',
-        labelKey: 'ledger.purchases.link',
-        testId: 'purchases-link',
-        allowed: 'purchases.read_money',
-      },
-      {
-        path: '/master-data/suppliers',
-        labelKey: 'masterData.suppliers.link',
-        testId: 'suppliers-link',
-        allowed: 'parties.read',
+        id: 'expensesAndPayments',
+        items: [
+          {
+            path: '/charges',
+            labelKey: 'ledger.charges.link',
+            testId: 'charges-link',
+            allowed: (role) => can(role, 'charges.read') || can(role, 'charges.decide'),
+          },
+          {
+            path: '/payment-requests',
+            labelKey: 'ledger.paymentRequests.link',
+            testId: 'payment-requests-link',
+            allowed: (role) => can(role, 'payments.prepare') || can(role, 'payments.decide'),
+          },
+        ],
       },
     ],
   },
   {
     id: 'finance',
+    folders: FINANCE,
     items: [
       {
         path: '/invoices',
@@ -399,120 +440,146 @@ const GROUPS: GroupDef[] = [
   },
   {
     id: 'production',
-    items: [
+    items: [],
+    folders: [
       {
-        path: '/anomalies',
-        labelKey: 'anomalies.link',
-        testId: 'anomalies-link',
-        allowed: 'reports.anomalies',
+        id: 'planningAndDeliveries',
+        items: [
+          {
+            path: '/dispatch',
+            labelKey: 'operations.dispatch.link',
+            testId: 'dispatch-link',
+            allowed: 'dispatch.read',
+          },
+          {
+            path: '/loads',
+            labelKey: 'operations.loads.link',
+            testId: 'loads-link',
+            allowed: 'deliveries.read',
+          },
+          {
+            path: '/trips',
+            labelKey: 'operations.trips.link',
+            testId: 'trips-link',
+            allowed: 'trips.read',
+          },
+          {
+            path: '/dispatch/office',
+            labelKey: 'operations.officeDispatch.link',
+            testId: 'dispatch-office-link',
+            allowed: 'dispatch.read_office',
+          },
+        ],
       },
       {
-        path: '/surveys',
-        labelKey: 'surveys.link',
-        testId: 'surveys-link',
-        allowed: 'surveys.read',
+        id: 'stockAndSupply',
+        items: [
+          {
+            path: '/stock',
+            labelKey: 'operations.stock.link',
+            testId: 'stock-link',
+            allowed: 'stock.read',
+          },
+          {
+            path: '/stock/projection',
+            labelKey: 'dashboard.stockRisk.link',
+            testId: 'stock-projection-link',
+            allowed: 'stock.read',
+          },
+          {
+            path: '/reorders',
+            labelKey: 'operations.reorders.link',
+            testId: 'reorders-link',
+            allowed: 'reorder.read',
+          },
+          {
+            path: '/receipts',
+            labelKey: 'operations.receipts.link',
+            testId: 'receipts-link',
+            allowed: 'receipts.read',
+          },
+          {
+            path: '/transfers',
+            labelKey: 'transfers.link',
+            testId: 'transfers-link',
+            allowed: 'transfers.read',
+          },
+        ],
       },
       {
-        path: '/transfers',
-        labelKey: 'transfers.link',
-        testId: 'transfers-link',
-        allowed: 'transfers.read',
+        id: 'fleetAndFuel',
+        items: [
+          {
+            path: '/master-data/trucks',
+            labelKey: 'masterData.trucks.link',
+            testId: 'trucks-link',
+            allowed: 'trucks.read',
+          },
+          {
+            path: '/pumps',
+            labelKey: 'pumps.link',
+            testId: 'pumps-link',
+            allowed: 'pumps.read',
+          },
+          {
+            path: '/pump-check',
+            labelKey: 'pumpCheck.link',
+            testId: 'pump-check-link',
+            allowed: 'pump_check.read',
+          },
+          {
+            path: '/fuel',
+            labelKey: 'operations.fuel.link',
+            testId: 'fuel-link',
+            allowed: 'fuel.read',
+          },
+        ],
       },
       {
-        path: '/pump-check',
-        labelKey: 'pumpCheck.link',
-        testId: 'pump-check-link',
-        allowed: 'pump_check.read',
+        id: 'incidentsAndFeedback',
+        items: [
+          {
+            path: '/anomalies',
+            labelKey: 'anomalies.link',
+            testId: 'anomalies-link',
+            allowed: 'reports.anomalies',
+          },
+          {
+            path: '/cancellations',
+            labelKey: 'cancellations.link',
+            testId: 'cancellations-link',
+            allowed: 'cancellations.read',
+          },
+          {
+            path: '/emergencies',
+            labelKey: 'field.board.link',
+            testId: 'emergencies-link',
+            allowed: 'field.emergencies',
+          },
+          {
+            path: '/surveys',
+            labelKey: 'surveys.link',
+            testId: 'surveys-link',
+            allowed: 'surveys.read',
+          },
+        ],
       },
       {
-        path: '/pumps',
-        labelKey: 'pumps.link',
-        testId: 'pumps-link',
-        allowed: 'pumps.read',
-      },
-      {
-        path: '/day-close',
-        labelKey: 'dayClose.link',
-        testId: 'day-close-link',
-        allowed: 'dayclose.read',
-      },
-      {
-        path: '/cancellations',
-        labelKey: 'cancellations.link',
-        testId: 'cancellations-link',
-        allowed: 'cancellations.read',
-      },
-      {
-        path: '/emergencies',
-        labelKey: 'field.board.link',
-        testId: 'emergencies-link',
-        allowed: 'field.emergencies',
-      },
-      {
-        path: '/dispatch',
-        labelKey: 'operations.dispatch.link',
-        testId: 'dispatch-link',
-        allowed: 'dispatch.read',
-      },
-      {
-        path: '/dispatch/office',
-        labelKey: 'operations.officeDispatch.link',
-        testId: 'dispatch-office-link',
-        allowed: 'dispatch.read_office',
-      },
-      {
-        path: '/trips',
-        labelKey: 'operations.trips.link',
-        testId: 'trips-link',
-        allowed: 'trips.read',
-      },
-      {
-        path: '/reports/consumption',
-        labelKey: 'operations.report.link',
-        testId: 'consumption-report-link',
-        allowed: 'reports.consumption',
-      },
-      {
-        path: '/fuel',
-        labelKey: 'operations.fuel.link',
-        testId: 'fuel-link',
-        allowed: 'fuel.read',
-      },
-      {
-        path: '/loads',
-        labelKey: 'operations.loads.link',
-        testId: 'loads-link',
-        allowed: 'deliveries.read',
-      },
-      {
-        path: '/receipts',
-        labelKey: 'operations.receipts.link',
-        testId: 'receipts-link',
-        allowed: 'receipts.read',
-      },
-      {
-        path: '/reorders',
-        labelKey: 'operations.reorders.link',
-        testId: 'reorders-link',
-        allowed: 'reorder.read',
-      },
-      {
-        path: '/stock',
-        labelKey: 'operations.stock.link',
-        testId: 'stock-link',
-        allowed: 'stock.read',
-      },
-      {
-        path: '/stock/projection',
-        labelKey: 'dashboard.stockRisk.link',
-        testId: 'stock-projection-link',
-        allowed: 'stock.read',
-      },
-      {
-        path: '/master-data/trucks',
-        labelKey: 'masterData.trucks.link',
-        testId: 'trucks-link',
-        allowed: 'trucks.read',
+        id: 'reportingAndClose',
+        items: [
+          {
+            path: '/reports/consumption',
+            labelKey: 'operations.report.link',
+            testId: 'consumption-report-link',
+            allowed: 'reports.consumption',
+          },
+          {
+            path: '/day-close',
+            labelKey: 'dayClose.link',
+            testId: 'day-close-link',
+            allowed: 'dayclose.read',
+          },
+        ],
       },
     ],
   },
@@ -620,7 +687,7 @@ function navLink(item: NavDef, locale: string, t: (key: string) => string): NavL
 }
 
 function buildSections<Id extends string>(
-  definitions: { id: Id; items: NavDef[] }[],
+  definitions: SectionDef<Id>[],
   labelPrefix: string,
   role: Role,
   locale: string,
@@ -655,13 +722,11 @@ export function buildNav(
   t: (key: string) => string,
   features: WorkspaceFeatures = { cancellations: false, documents: false, finance: false },
 ): NavGroup[] {
-  const sections = {
-    configuration: buildConfigurationSections(role, locale, t, features),
-    finance: buildSections(FINANCE, 'shell.nav.financeFolders', role, locale, t, features),
-  };
-
   return GROUPS.map((group) => {
-    const folders = group.id === 'configuration' || group.id === 'finance' ? sections[group.id] : [];
+    const folders =
+      group.id === 'configuration'
+        ? buildConfigurationSections(role, locale, t, features)
+        : buildSections(group.folders ?? [], `shell.nav.${group.id}Folders`, role, locale, t, features);
     const links = group.items
       .filter((item) => allowed(item, role, features))
       .map((item) => navLink(item, locale, t));

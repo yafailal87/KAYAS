@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import pg from 'pg';
 import { E2E_DATABASE } from '../scripts/db-bootstrap';
 import { testEnv } from '../tests/db-env';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, orderStep } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, orderStep, navCategoryFor } from './fixtures';
 
 // ledger L4: order entry. Office enters blind (DECISIONS 81): no price, no amount, only the code it saved.
 test.describe.configure({ mode: 'serial' });
@@ -111,7 +111,7 @@ test('the plant has no order entry (404, no link); Arabic renders right-to-left'
   for (const user of [E2E_MD.orderPlant]) {
     const other = await browser.newPage();
     await loginAndEnrol(other, 'fr', user.email);
-    await expect(other.getByTestId('orders-new-link')).toHaveCount(0);
+    await expect(navCategoryFor(other, 'orders-new-link')).toHaveCount(0);
     expect((await other.goto('/fr/orders/new'))?.status(), user.email).toBe(404);
     await other.close();
   }

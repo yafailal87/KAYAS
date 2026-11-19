@@ -22,13 +22,17 @@ export default async function StockPage({
   const { plant } = await searchParams;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'stock.read');
+  const pool = getPool('app');
   // With plants set up, the stock is read per plant (one tab each) and in total; without, as before.
-  const plants = (await listPlants(getPool('app'), user)).filter((p) => p.status === 'active');
+  const [allPlants, adjustments] = await Promise.all([
+    listPlants(pool, user),
+    listStockAdjustments(pool, user),
+  ]);
+  const plants = allPlants.filter((p) => p.status === 'active');
   const picked = plants.find((p) => p.id === plant) ?? null;
-  const levels = await getStockLevels(getPool('app'), user, { plantId: picked?.id ?? null });
+  const levels = await getStockLevels(pool, user, { plantId: picked?.id ?? null });
   const canSet = can(user.role, 'stock.threshold');
   const canCount = can(user.role, 'stock.count');
-  const adjustments = await listStockAdjustments(getPool('app'), user);
   const t = await getTranslations('operations.stock');
   const settings = await getTranslations('configuration');
   const settingsHref = `/${locale}/configuration/stock${picked ? `?plant=${picked.id}` : ''}`;

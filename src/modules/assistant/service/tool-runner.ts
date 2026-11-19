@@ -1,6 +1,6 @@
 import { can, ForbiddenError, inRequest, recordAuditEvent } from '@/modules/platform-security';
 import type { ToolContext } from '../domain/tool-types';
-import { findTool } from './tool-registry';
+import { canUseReadTool, findTool } from './tool-registry';
 
 export type ToolOutcome = 'ok' | 'permission_denied' | 'invalid_args' | 'error';
 
@@ -49,7 +49,7 @@ async function deny(ctx: ToolContext, name: string): Promise<void> {
  */
 export async function runTool(ctx: ToolContext, name: string, rawArgs: unknown): Promise<ToolRun> {
   const tool = findTool(name);
-  if (!tool || !tool.roles.includes(ctx.actor.role)) {
+  if (!tool || !canUseReadTool(tool, ctx.actor.role)) {
     await deny(ctx, name);
     return { outcome: 'permission_denied', result: NOT_AVAILABLE, rowCount: 0 };
   }

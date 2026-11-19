@@ -8,7 +8,7 @@ import { testEnv } from '../tests/db-env';
 import { realSessionUser } from '../tests/helpers/actors';
 import { clientWithLoads, deliveryScene, orderMaster } from '../tests/helpers/ledger-fixtures';
 import { checkScreen, watch } from './screen-check';
-import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout } from './fixtures';
+import { E2E_MD, goNav, loginAndEnrol, loginOwner, logout, navCategoryFor } from './fixtures';
 
 // integration I1.6: the avoir of refused concrete. The owner issues it (a reason; a fresh second factor), it shows on the
 // client statement; the accountant reads; office and plant have nothing (AC-INT-12, AC-INT-24).
@@ -78,7 +78,7 @@ test('the owner sees the refused load waiting for its avoir, issues it with a re
 
 test('office has no link and no page', async ({ page }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.avoirOffice.email);
-  await expect(page.getByTestId('avoirs-link')).toHaveCount(0);
+  await expect(navCategoryFor(page, 'avoirs-link')).toHaveCount(0);
   expect((await page.goto('/fr/avoirs'))?.status()).toBe(404);
   await expect(page.locator('body')).not.toContainText(MONEY);
 });

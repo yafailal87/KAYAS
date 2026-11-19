@@ -9,7 +9,8 @@ import {
   listQuotes,
   type OrderRow,
 } from '@/modules/ledger';
-import { can, recordMoneyView, type SessionUser } from '@/modules/platform-security';
+import { recordMoneyView, type SessionUser } from '@/modules/platform-security';
+import { canSeeCrmDashboard } from './dashboard-access';
 import { periods, type Period } from './presentation';
 
 export interface DashboardOrder {
@@ -53,16 +54,6 @@ function nextMonth(date: string) {
   const next = new Date(date);
   next.setUTCMonth(next.getUTCMonth() + 1, 1);
   return dateString(next);
-}
-
-export function canSeeCrmDashboard(user: SessionUser) {
-  return (
-    can(user.role, 'orders.read_money') &&
-    can(user.role, 'invoices.read') &&
-    can(user.role, 'quotes.read') &&
-    can(user.role, 'analytics.read') &&
-    can(user.role, 'analytics.money')
-  );
 }
 
 export async function loadCrmDashboard(

@@ -7,6 +7,7 @@ import {
   inRequest,
   isMalformedId,
   isUniqueViolation,
+  parameterOrDefault,
   require,
   type SessionUser,
 } from '@/modules/platform-security';
@@ -27,7 +28,6 @@ import {
   type Rotation,
 } from '../domain/dispatch';
 import { parseDispatchInput, parseDriverInput } from '../domain/load-input';
-import { opsParameter } from './ops-parameters';
 
 /**
  * What the broader records (the plan's driver override, the cancellation) hold for a change made by the plant manager (R14-02): a code,
@@ -100,14 +100,29 @@ export interface DispatchDay {
 }
 
 export async function readDispatchParams(tx: pg.PoolClient): Promise<DispatchParams> {
+  const keys = [
+    'day_start_min',
+    'loading_min',
+    'unloading_min',
+    'return_extra_min',
+    'working_min',
+    'concrete_limit_min',
+    'default_one_way_min',
+  ] as const;
+  const { rows } = await tx.query<{ key: (typeof keys)[number]; value: unknown }>(
+    'select key, public.ops_parameter(key) as value from unnest($1::text[]) as keys(key)',
+    [keys],
+  );
+  const values = new Map(rows.map(({ key, value }) => [key, value]));
+  const param = (key: (typeof keys)[number]) => parameterOrDefault(key, values.get(key));
   return {
-    dayStartMin: await opsParameter(tx, 'day_start_min'),
-    loadingMin: await opsParameter(tx, 'loading_min'),
-    unloadingMin: await opsParameter(tx, 'unloading_min'),
-    returnExtraMin: await opsParameter(tx, 'return_extra_min'),
-    workingMin: await opsParameter(tx, 'working_min'),
-    concreteLimitMin: await opsParameter(tx, 'concrete_limit_min'),
-    defaultOneWayMin: await opsParameter(tx, 'default_one_way_min'),
+    dayStartMin: param('day_start_min'),
+    loadingMin: param('loading_min'),
+    unloadingMin: param('unloading_min'),
+    returnExtraMin: param('return_extra_min'),
+    workingMin: param('working_min'),
+    concreteLimitMin: param('concrete_limit_min'),
+    defaultOneWayMin: param('default_one_way_min'),
   };
 }
 

@@ -9,6 +9,8 @@ import {
   ModuleSummary,
   Money,
   PageHeader,
+  paginate,
+  Pagination,
   recordHref,
   RecordTrigger,
   StatusPill,
@@ -41,6 +43,8 @@ export default async function PurchasesPage({
   const selected = purchases.find((record) => record.id === query.record);
   const received = purchases.filter((purchase) => purchase.received && !purchase.reversed).length;
   const cancelled = purchases.filter((purchase) => purchase.reversed).length;
+  const page = paginate(purchases, query);
+  const list = await getTranslations('list');
   return (
     <div>
       <PageHeader title={t('title')} description={t('intro')} />
@@ -68,7 +72,7 @@ export default async function PurchasesPage({
             </tr>
           </thead>
           <tbody>
-            {purchases.map((p) => (
+            {page.rows.map((p) => (
               <tr key={p.id} className="record-row" data-testid={`purchase-${p.code}`}>
                 <Td>
                   <RecordTrigger href={recordHref(path, query, p.id)}>
@@ -102,6 +106,19 @@ export default async function PurchasesPage({
             ))}
           </tbody>
         </Table>
+      )}
+      {page.pages > 1 && (
+        <Pagination
+          page={page}
+          path={path}
+          q={query}
+          labels={{
+            prev: list('prev'),
+            next: list('next'),
+            nav: list('pageNav'),
+            range: list('range', { from: page.from, to: page.to, total: page.total }),
+          }}
+        />
       )}
       {selected && <PurchaseRecord locale={locale} id={selected.id} closeHref={recordHref(path, query)} />}
     </div>

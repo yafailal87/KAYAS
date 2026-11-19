@@ -1,7 +1,7 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
-import { listInvoices } from '@/modules/ledger';
+import { listInvoicePage } from '@/modules/ledger';
 import { CancelInvoice } from '@/modules/ledger/ui/invoices/cancel-invoice';
 import { can, INVOICE_ITEM, recordMoneyView, seesBalances } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
@@ -10,6 +10,7 @@ import {
   ModuleSummary,
   Money,
   PageHeader,
+  Pagination,
   recordHref,
   RecordTrigger,
   StatusPill,
@@ -30,34 +31,39 @@ export default async function InvoicesPage({
   searchParams: Promise<SearchParams>;
 }) {
   const { locale } = await params;
-  const query = await searchParams;
+  const { record, ...query } = await searchParams;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'invoices.read');
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:invoices');
-  const [invoices, clock] = await Promise.all([listInvoices(pool, user), getRequestClock()]);
+  const [register, clock, t, tl, list] = await Promise.all([
+    listInvoicePage(pool, user, {
+      page: Array.isArray(query.page) ? query.page[0] : query.page,
+      record: typeof record === 'string' ? record : undefined,
+    }),
+    getRequestClock(),
+    getTranslations('ledger.invoices'),
+    getTranslations('recordList'),
+    getTranslations('list'),
+  ]);
+  const { page, credits, cancelled, selectedId } = register;
   const today = clock.today();
-  const t = await getTranslations('ledger.invoices');
   const canCancel = can(user.role, 'ledger.reverse');
   // F09: "overdue" is a balance statement; a role that does not see balances (the accountant) gets the invoice, not its payment standing.
   const showStanding = seesBalances(user.role, INVOICE_ITEM);
-  const tl = await getTranslations('recordList');
   const path = `/${locale}/invoices`;
-  const selected = invoices.find((record) => record.id === query.record);
-  const credits = invoices.filter((invoice) => invoice.creditNoteOf !== null).length;
-  const cancelled = invoices.filter((invoice) => invoice.cancelled).length;
   return (
     <div>
       <PageHeader title={t('title')} description={t('intro')} />
       <ModuleSummary
         items={[
-          { label: tl('total'), value: invoices.length, icon: 'records' },
-          { label: t('issued'), value: invoices.length - credits - cancelled, icon: 'active' },
+          { label: tl('total'), value: page.total, icon: 'records' },
+          { label: t('issued'), value: page.total - credits - cancelled, icon: 'active' },
           { label: t('creditNote'), value: credits, icon: 'money' },
           { label: t('cancelled'), value: cancelled, icon: 'archived' },
         ]}
       />
-      {invoices.length === 0 ? (
+      {page.rows.length === 0 ? (
         <EmptyState title={t('none')} data-testid="invoices-none" />
       ) : (
         <Table data-testid="invoices-list">
@@ -76,7 +82,7 @@ export default async function InvoicesPage({
             </tr>
           </thead>
           <tbody>
-            {invoices.map((i) => (
+            {page.rows.map((i) => (
               <tr key={i.id} className="record-row" data-testid={`invoice-${i.number}`}>
                 <Td>
                   <RecordTrigger href={recordHref(path, query, i.id)} testId={`invoice-open-${i.number}`}>
@@ -158,7 +164,18 @@ export default async function InvoicesPage({
           </tbody>
         </Table>
       )}
-      {selected && <InvoiceRecord locale={locale} id={selected.id} closeHref={recordHref(path, query)} />}
+      <Pagination
+        page={page}
+        path={path}
+        q={query}
+        labels={{
+          prev: list('prev'),
+          next: list('next'),
+          nav: list('pageNav'),
+          range: list('range', { from: page.from, to: page.to, total: page.total }),
+        }}
+      />
+      {selectedId && <InvoiceRecord locale={locale} id={selectedId} closeHref={recordHref(path, query)} />}
     </div>
   );
 }

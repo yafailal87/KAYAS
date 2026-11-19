@@ -62,7 +62,9 @@ export async function withRlsContext<T>(
     await client.query('BEGIN');
     await client.query(
       `select set_config('app.user_id', $1, true), set_config('app.role', $2, true),
-              set_config('app.request_id', $3, true), set_config('app.sim_at', $4, true),
+              set_config('app.request_id', $3, true),
+              set_config('app.sim_at', case when $8::boolean then $4
+                else coalesce(nullif($4, ''), ctx.sim_now()::text, '') end, true),
               set_config('app.ai_proposal_id', $5, true), set_config('app.plant_id', $6, true),
               set_config('app.step_up', $7, true)`,
       [
@@ -74,20 +76,21 @@ export async function withRlsContext<T>(
         ctx.aiProposalId ?? '',
         ctx.plantId ?? '',
         ctx.stepUp ? 'verified' : '',
+        Boolean(ctx.fieldSession),
       ],
     );
-    if (ctx.fieldSession)
+    if (ctx.fieldSession) {
       await client.query('select public.field_session_fence($1, $2, $3, $4)', [
         ctx.fieldSession.driverId,
         ctx.fieldSession.deviceRowId,
         ctx.fieldSession.gen,
         ctx.fieldSession.exp,
       ]);
-    // In simulated mode every transaction (including anonymous failed logins) is stamped with the simulated
-    // instant, so audit events never depend on the caller remembering to pass it (AC-SEC-08, sim part).
-    await client.query(
-      `select set_config('app.sim_at', coalesce(nullif(current_setting('app.sim_at', true), ''), ctx.sim_now()::text, ''), true)`,
-    );
+      // Preserve the phone fence's ordering before reading the simulated clock.
+      await client.query(
+        `select set_config('app.sim_at', coalesce(nullif(current_setting('app.sim_at', true), ''), ctx.sim_now()::text, ''), true)`,
+      );
+    }
     const result = await fn(client);
     await client.query(ctx.rollback ? 'ROLLBACK' : 'COMMIT');
     return result;
