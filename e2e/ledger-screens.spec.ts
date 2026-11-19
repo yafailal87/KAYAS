@@ -35,6 +35,38 @@ const SCREENS = [
   'receipts',
 ] as const;
 
+test('normal refresh uses the current invoice stylesheet with the driver worker active', async ({ page }) => {
+  await loginOwner(page, 'fr');
+  await page.goto('/fr/driver');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+  await page.reload();
+  await page.goto('/fr/invoices');
+  const summary = page.getByTestId('module-summary');
+  await expect(summary).toHaveCSS('display', 'grid');
+
+  const prepared = await page.evaluate(async () => {
+    const stylesheet = [...document.styleSheets].find(
+      (sheet) => sheet.href && [...sheet.cssRules].some((rule) => rule.cssText.includes('.module-summary')),
+    );
+    const names = (await caches.keys()).filter((name) => name.startsWith('bb-field-'));
+    if (!stylesheet?.href || !names.length || !navigator.serviceWorker.controller) return false;
+    for (const name of names) {
+      const cache = await caches.open(name);
+      await cache.put(
+        stylesheet.href,
+        new Response('.module-summary { display: block !important; }', {
+          headers: { 'Content-Type': 'text/css' },
+        }),
+      );
+    }
+    return true;
+  });
+  expect(prepared).toBe(true);
+
+  await page.reload();
+  await expect(summary).toHaveCSS('display', 'grid');
+});
+
 for (const locale of ['fr', 'ar'] as const) {
   test(`every ledger and operations screen renders correctly in ${locale}`, async ({ page }) => {
     const problems = watch(page);
@@ -46,21 +78,22 @@ for (const locale of ['fr', 'ar'] as const) {
       await checkScreen(page, locale, screen);
     }
 
-    // The detail pages: the first order, invoice, purchase and delivery note of the day.
-    for (const [list, link] of [
-      ['quotes', 'a[href*="/quotes/"]'],
-      ['orders', 'a[href*="/orders/"]'],
-      ['invoices', 'a[href*="/invoices/"]'],
-      ['purchases', 'a[href*="/purchases/"]'],
-      ['supplier-invoices', 'a[href*="/supplier-invoices/"]'],
-      ['loads', 'a[href*="/deliveries/"]'],
-    ] as const) {
+    for (const list of ['quotes', 'orders', 'invoices', 'purchases', 'supplier-invoices'] as const) {
       await page.goto(`/${locale}/${list}`);
-      const first = page.locator(`table ${link}`).first();
+      const first = page.locator('table [data-record-trigger]').first();
       if ((await first.count()) === 0) continue;
       await first.click();
-      await page.waitForLoadState('networkidle');
+      await expect(page.getByRole('dialog')).toBeVisible();
       await checkScreen(page, locale, `${list}-detail`);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+    }
+
+    await page.goto(`/${locale}/loads`);
+    const delivery = page.locator('table a[href*="/deliveries/"]').first();
+    if ((await delivery.count()) > 0) {
+      await delivery.click();
+      await checkScreen(page, locale, 'loads-detail');
     }
     expect(problems).toEqual([]);
   });

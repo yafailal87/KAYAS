@@ -9,8 +9,8 @@ const OUT = process.env.KAYAS_VISUAL_DIR;
 test.skip(!OUT, 'set KAYAS_VISUAL_DIR to write the KAYAS visual-check screenshots');
 test.describe.configure({ mode: 'serial' });
 
-async function logoChecks(page: Page) {
-  const img = page.locator('img[alt="KAYAS"]:visible').first();
+async function logoChecks(page: Page, kind: 'symbol' | 'signature' = 'signature') {
+  const img = page.locator(`[data-brand="${kind}"] img[alt="KAYAS"]:visible`).first();
   await expect(img).toBeVisible();
   const box = await img.boundingBox();
   const natural = await img.evaluate((el) => {
@@ -22,7 +22,7 @@ async function logoChecks(page: Page) {
   // clear space: the wrapper pads the image by a quarter of its height on every side
   const pad = await img.evaluate((el) => parseFloat(getComputedStyle(el.parentElement!).paddingTop));
   expect(Math.abs(pad - box!.height / 4)).toBeLessThanOrEqual(1.5);
-  expect(box!.width).toBeGreaterThanOrEqual(120);
+  expect(box!.width).toBeGreaterThanOrEqual(kind === 'signature' ? 120 : 24);
 }
 
 test('login fr and ar (RTL), with descriptor line and fonts', async ({ page }) => {
@@ -37,7 +37,7 @@ test('login fr and ar (RTL), with descriptor line and fonts', async ({ page }) =
       await document.fonts.ready;
       return [...document.fonts].filter((f) => f.status === 'loaded').map((f) => f.family);
     });
-    expect(fonts.join(' ')).toContain('KAYAS Inter');
+    expect(fonts.join(' ')).toContain('Noto Sans');
     if (locale === 'ar') {
       expect(await page.locator('html').getAttribute('dir')).toBe('rtl');
       expect(fonts.join(' ')).toContain('KAYAS Naskh');
@@ -50,7 +50,7 @@ test('owner dashboard and a plant screen, desktop, fr and ar', async ({ page }) 
   for (const locale of ['fr', 'ar'] as const) {
     await loginOwner(page, locale);
     await page.waitForLoadState('networkidle');
-    await logoChecks(page);
+    await logoChecks(page, 'symbol');
     await page.screenshot({ path: `${OUT}/owner-dashboard-${locale}.png`, fullPage: true });
     await page.goto(`/${locale}/loads`);
     await page.waitForLoadState('networkidle');

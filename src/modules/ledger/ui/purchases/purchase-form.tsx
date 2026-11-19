@@ -138,7 +138,12 @@ export function PurchaseForm({
     );
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-5" data-testid="purchase-form" noValidate>
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="module-surface mt-6 space-y-5 p-4 sm:p-5"
+      data-testid="purchase-form"
+      noValidate
+    >
       <div className="grid gap-4 sm:grid-cols-2">
         <label className="block">
           <span className="field-label">{t('supplier')}</span>

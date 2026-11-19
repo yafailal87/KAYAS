@@ -6,6 +6,14 @@
  * red / amber / green and always come with a text label. Dark mode below is derived from the same tokens.
  * src/ui/brand-contrast.test.ts reads this file and measures every text/background pair, light and dark.
  */
+:root {
+  --kayas-forest: #00592b;
+  --kayas-lime: var(--color-citron);
+  --kayas-graphite: var(--color-graphite);
+  --kayas-chalk: var(--color-craie);
+  --kayas-app-font: 'Noto Sans', 'KAYAS Inter', 'KAYAS Naskh', system-ui, sans-serif;
+}
+
 @theme {
   --color-forest: #01592b;
   --color-citron: #9ada02;

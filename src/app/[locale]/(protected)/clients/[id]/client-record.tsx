@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import { clientsHref } from '@/i18n/client-paths';
 import { getPool } from '@/lib/db/pools';
 import {
   getClient,
@@ -16,11 +17,18 @@ import { OverridesPanel } from '@/modules/master-data/ui/selling-prices/override
 import { SitesPanel } from '@/modules/master-data/ui/sites/sites-panel';
 import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { PageHeader } from '@/ui';
+import { PageHeader, RecordDialog } from '@/ui';
 import { addAliasAction, setTermsAction } from './sales-actions';
 
-export default async function ClientPage({ params }: { params: Promise<{ locale: string; id: string }> }) {
-  const { locale, id } = await params;
+export async function ClientRecord({
+  locale,
+  id,
+  closeHref,
+}: {
+  locale: string;
+  id: string;
+  closeHref?: string;
+}) {
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'parties.read');
   // Price overrides are money: only the owner and support read them (DECISIONS 81).
@@ -41,33 +49,25 @@ export default async function ClientPage({ params }: { params: Promise<{ locale:
   const typeCode = new Map(types.map((type) => [type.id, type.code]));
   const t = await getTranslations('masterData.clients');
   const tStatements = await getTranslations('ledger.statements');
-  return (
-    <div>
-      <Link
-        href={`/${locale}/master-data/clients`}
-        className="mb-2 inline-block text-sm text-muted underline"
-      >
-        {t('back')}
-      </Link>
-      {can(user.role, 'statements.client') && (
-        <Link
-          href={`/${locale}/statements/client/${id}`}
-          className="mb-2 ms-4 inline-block text-sm underline"
-          data-testid="client-statement-link"
-        >
-          {tStatements('link')}
-        </Link>
-      )}
-      <PageHeader
-        title={
-          <>
-            <bdi dir="ltr" className="num">
-              {client.code}
-            </bdi>{' '}
-            — <bdi>{client.name}</bdi>
-          </>
-        }
-      />
+  const title = (
+    <>
+      <bdi dir="ltr" className="num">
+        {client.code}
+      </bdi>{' '}
+      — <bdi>{client.name}</bdi>
+    </>
+  );
+  const statement = can(user.role, 'statements.client') && (
+    <Link
+      href={`/${locale}/statements/client/${id}`}
+      className="text-sm underline"
+      data-testid="client-statement-link"
+    >
+      {tStatements('link')}
+    </Link>
+  );
+  const body = (
+    <>
       {client.iceOverrideReason && (
         <p className="mt-2 text-sm text-muted" data-testid="client-override-reason">
           {t('overrideNote', { reason: client.iceOverrideReason })}
@@ -124,6 +124,37 @@ export default async function ClientPage({ params }: { params: Promise<{ locale:
           editable={can(user.role, 'client_price_override.write') && client.status === 'active'}
         />
       )}
+    </>
+  );
+  if (closeHref) {
+    const labels = await getTranslations('recordList');
+    return (
+      <RecordDialog
+        title={title}
+        closeHref={closeHref}
+        actions={
+          <>
+            {statement}
+            <Link href={clientsHref(locale, id)} className="text-sm underline" prefetch={false}>
+              {labels('openFullPage')}
+            </Link>
+          </>
+        }
+      >
+        {body}
+      </RecordDialog>
+    );
+  }
+  return (
+    <div>
+      <div className="mb-2 flex flex-wrap gap-4">
+        <Link href={clientsHref(locale)} className="text-sm text-muted underline">
+          {t('back')}
+        </Link>
+        {statement}
+      </div>
+      <PageHeader title={title} />
+      {body}
     </div>
   );
 }

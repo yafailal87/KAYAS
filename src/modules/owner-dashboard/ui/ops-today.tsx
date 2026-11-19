@@ -10,25 +10,25 @@ import { StockSummary } from './stock-summary';
 export async function OpsToday({ view, locale }: { view: TodayOpsView; locale: string }) {
   const t = await getTranslations('dashboard');
   return (
-    <div className="space-y-10" data-testid="ops-today">
+    <div className="operational-overview" data-testid="ops-today">
       <p className="text-sm text-muted">{t('ops.noMoney')}</p>
-      <section aria-label={t('ops.kpi.title')} data-testid="ops-kpis">
+      <section className="overview-kpis" aria-label={t('ops.kpi.title')} data-testid="ops-kpis">
         <div className="grid gap-4 sm:grid-cols-3">
           <Card>
             <p className="field-label">{t('ops.kpi.loads')}</p>
-            <p className="mt-1 text-3xl font-bold">
+            <p className="overview-value">
               <bdi dir="ltr">{view.loads.length}</bdi>
             </p>
           </Card>
           <Card>
             <p className="field-label">{t('ops.kpi.volume')}</p>
-            <p className="mt-1 text-3xl font-bold">
+            <p className="overview-value">
               <bdi dir="ltr">{m3Text(view.loads.reduce((sum, l) => sum + l.remainingL, 0))}</bdi>
             </p>
           </Card>
           <Card className={view.alerts.length > 0 ? 'border-s-4 border-status-late' : undefined}>
             <p className="field-label">{t('ops.kpi.alerts')}</p>
-            <p className="mt-1 text-3xl font-bold">
+            <p className="overview-value">
               {view.alerts.length > 0 && (
                 <span aria-hidden="true" className="me-2 text-status-late">
                   ▲

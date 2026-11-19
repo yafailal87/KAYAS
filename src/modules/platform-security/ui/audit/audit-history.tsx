@@ -1,4 +1,5 @@
 import { useTranslations } from 'next-intl';
+import { Table } from '@/ui';
 import { auditDiff } from '../../domain/audit-diff';
 import type { AuditRow } from '../../service/audit-query';
 
@@ -37,7 +38,7 @@ export function AuditHistory({
       {rows.map((row) => {
         const changes = auditDiff(row.before, row.after);
         return (
-          <li key={row.id} className="row-item text-sm" data-testid="audit-event">
+          <li key={row.id} className="module-surface min-w-0 p-3 text-sm" data-testid="audit-event">
             <div className="flex flex-wrap gap-x-4 gap-y-1">
               <span>{format.format(row.at)}</span>
               {row.simAt && (
@@ -52,24 +53,26 @@ export function AuditHistory({
               {row.reason && <span className="text-muted">{row.reason}</span>}
             </div>
             {row.action === 'update' && changes.length > 0 && (
-              <table className="mt-2 w-full text-xs" data-testid="audit-diff">
-                <thead>
-                  <tr>
-                    <th className="text-start font-medium">{t('field')}</th>
-                    <th className="text-start font-medium">{t('before')}</th>
-                    <th className="text-start font-medium">{t('after')}</th>
-                  </tr>
-                </thead>
-                <tbody dir="ltr">
-                  {changes.map((c) => (
-                    <tr key={c.field} data-testid={`diff-${c.field}`}>
-                      <td className="font-mono">{c.field}</td>
-                      <td className="font-mono text-danger">{show(c.before)}</td>
-                      <td className="font-mono text-ok">{show(c.after)}</td>
+              <div className="mt-2">
+                <Table mobile="scroll" className="audit-diff-table" data-testid="audit-diff">
+                  <thead>
+                    <tr>
+                      <th className="text-start font-medium">{t('field')}</th>
+                      <th className="text-start font-medium">{t('before')}</th>
+                      <th className="text-start font-medium">{t('after')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody dir="ltr">
+                    {changes.map((c) => (
+                      <tr key={c.field} data-testid={`diff-${c.field}`}>
+                        <td className="font-mono">{c.field}</td>
+                        <td className="font-mono text-danger">{show(c.before)}</td>
+                        <td className="font-mono text-ok">{show(c.after)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </Table>
+              </div>
             )}
           </li>
         );

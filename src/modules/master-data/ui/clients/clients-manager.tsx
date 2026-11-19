@@ -1,7 +1,10 @@
 'use client';
 
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useState } from 'react';
+import { Button, Input, recordHref, RecordTrigger, Table, Td, Th } from '@/ui';
+import type { SearchParams } from '@/ui/list-model';
+import { normalizeName } from '../../domain/party';
 import { createClientAction } from './actions';
 import { ClientForm, EMPTY_CLIENT } from './client-form';
 
@@ -13,56 +16,117 @@ export interface ClientListRow {
   status: 'active' | 'archived';
 }
 
-/** Office, owner and partner create and edit; plant never reaches this page (404 at the route). */
 export function ClientsManager({
   clients,
   zones,
-  locale,
+  path,
+  q,
+  canCreate,
   canOverride,
 }: {
   clients: ClientListRow[];
   zones: { id: string; name: string }[];
-  locale: string;
+  path: string;
+  q: SearchParams;
+  canCreate: boolean;
   canOverride: boolean;
 }) {
   const t = useTranslations('masterData.clients');
+  const list = useTranslations('list');
+  const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
+  const query = normalizeName(search);
+  const visible = clients.filter((client) =>
+    [client.name, client.code].some((value) => normalizeName(value).includes(query)),
+  );
+
   return (
-    <div className="mt-6 space-y-6">
-      <section className="form-band">
-        <h2 className="mb-3 text-xl">{t('new')}</h2>
-        <ClientForm
-          initial={EMPTY_CLIENT}
-          zones={zones}
-          submitLabel={t('add')}
-          canOverride={canOverride}
-          onSubmit={createClientAction}
-          testId="client-new"
-        />
-      </section>
-      <ul className="space-y-2">
-        {clients.map((client) => (
-          <li
-            key={client.id}
-            className="flex flex-wrap items-center gap-x-6 row-item"
-            data-testid={`client-${client.name}`}
-          >
-            <span dir="ltr" className="font-mono text-sm">
-              {client.code}
-            </span>
-            <Link href={`/${locale}/master-data/clients/${client.id}`} className="font-medium underline">
-              <bdi>{client.name}</bdi>
-            </Link>
-            <span className="text-sm text-muted">
-              {client.kind === 'company' ? t('kindCompany') : t('kindPerson')}
-            </span>
-            {client.status === 'archived' && (
-              <span className="text-sm text-muted" data-testid="client-archived">
-                {t('archivedBadge')}
-              </span>
+    <div className="clients-directory space-y-3">
+      <div className="module-surface p-3">
+        <div className="clients-toolbar">
+          <Input
+            type="search"
+            className="clients-query"
+            value={search}
+            placeholder={t('directorySearch')}
+            aria-label={t('directorySearch')}
+            onChange={(event) => setSearch(event.target.value)}
+            data-testid="clients-search"
+          />
+          <p className="clients-count" role="status">
+            {t('directoryCount', { count: visible.length })}
+          </p>
+          {canCreate && (
+            <Button
+              onClick={() => setCreating(!creating)}
+              aria-expanded={creating}
+              aria-controls="client-create-panel"
+              data-testid="client-add"
+            >
+              <span aria-hidden="true">+</span> {t('new')}
+            </Button>
+          )}
+        </div>
+        {canCreate && (
+          <div id="client-create-panel" hidden={!creating}>
+            {creating && (
+              <div className="mt-4 border-t border-rule pt-4">
+                <ClientForm
+                  initial={EMPTY_CLIENT}
+                  zones={zones}
+                  submitLabel={t('add')}
+                  canOverride={canOverride}
+                  onSubmit={createClientAction}
+                  onSaved={() => setSearch('')}
+                  testId="client-new"
+                />
+              </div>
             )}
-          </li>
-        ))}
-      </ul>
+          </div>
+        )}
+      </div>
+      {visible.length > 0 ? (
+        <Table aria-label={t('title')} className="client-table" data-testid="clients-table">
+          <thead>
+            <tr>
+              <Th>{t('name')}</Th>
+              <Th>{t('code')}</Th>
+              <Th>{t('kind')}</Th>
+              <Th>{t('status')}</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((client) => (
+              <tr className="record-row" key={client.id} data-testid={`client-${client.name}`}>
+                <Td>
+                  <RecordTrigger href={recordHref(path, q, client.id)}>
+                    <bdi>{client.name}</bdi>
+                  </RecordTrigger>
+                </Td>
+                <Td>
+                  <bdi dir="ltr" className="client-code">
+                    {client.code}
+                  </bdi>
+                </Td>
+                <Td>{client.kind === 'company' ? t('kindCompany') : t('kindPerson')}</Td>
+                <Td>
+                  <span
+                    className="client-state"
+                    data-state={client.status}
+                    data-testid={client.status === 'archived' ? 'client-archived' : undefined}
+                  >
+                    {client.status === 'archived' ? t('archivedBadge') : t('activeBadge')}
+                  </span>
+                </Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      ) : (
+        <p className="module-surface p-4 text-sm text-muted" role="status">
+          {list('noMatch')}
+        </p>
+      )}
     </div>
   );
 }

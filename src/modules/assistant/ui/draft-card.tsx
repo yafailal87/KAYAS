@@ -58,7 +58,7 @@ export function DraftCard({ card, onChange }: { card: Card; onChange: (card: Car
   const pending = card.status === 'pending';
   return (
     <section
-      className="space-y-2 border border-rule bg-surface p-3"
+      className="assistant-draft space-y-2 border border-rule bg-surface p-3"
       aria-label={t(`card.title.${card.action}` as never)}
       data-testid={`draft-card-${card.action}`}
       data-status={card.status}

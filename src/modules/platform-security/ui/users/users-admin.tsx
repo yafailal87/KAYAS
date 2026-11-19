@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
+import { Table } from '@/ui';
 import type { ManagedUser } from '../../service/user-admin';
 import { StepUpDialog } from '../step-up-dialog';
 import {
@@ -51,7 +52,6 @@ export function UsersAdmin({
     void run(() => createUserAction(data), t('created')).then(() => form.reset());
   }
 
-  const cell = 'border-b border-rule px-2 py-2 text-start';
   const input = 'input mt-1';
 
   return (
@@ -61,64 +61,52 @@ export function UsersAdmin({
           {message}
         </p>
       )}
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm" data-testid="users-table">
-          <thead>
-            <tr>
-              {(['name', 'email', 'role', 'status', 'twoFactor', 'actions'] as const).map((h) => (
-                <th key={h} className={`${cell} font-medium`}>
-                  {t(h)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} data-testid={`user-${u.email}`}>
-                <td className={cell}>{u.name}</td>
-                <td className={cell} dir="ltr">
-                  {u.email}
-                </td>
-                <td className={cell}>{t(`roles.${u.role}`)}</td>
-                <td className={cell} data-testid="status">
-                  {u.status === 'active' ? t('active') : t('disabled')}
-                </td>
-                <td className={cell} data-testid="two-factor">
-                  {u.twoFactorEnabled ? t('enrolled') : t('notEnrolled')}
-                </td>
-                <td className={`${cell} space-x-2 whitespace-nowrap rtl:space-x-reverse`}>
-                  {u.role !== 'owner' && (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() =>
-                        void run(() =>
-                          setUserStatusAction(u.id, u.status === 'active' ? 'disabled' : 'active'),
-                        )
-                      }
-                    >
-                      {u.status === 'active' ? t('disable') : t('enable')}
-                    </button>
-                  )}
-                  {u.id !== selfId && u.twoFactorEnabled && (
-                    <button
-                      type="button"
-                      className="underline"
-                      onClick={() => {
-                        if (window.confirm(t('confirmReset'))) void run(() => resetTwoFactorAction(u.id));
-                      }}
-                    >
-                      {t('reset2fa')}
-                    </button>
-                  )}
-                </td>
-              </tr>
+      <Table mobile="scroll" data-testid="users-table">
+        <thead>
+          <tr>
+            {(['name', 'email', 'role', 'status', 'twoFactor', 'actions'] as const).map((h) => (
+              <th key={h}>{t(h)}</th>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((u) => (
+            <tr key={u.id} data-testid={`user-${u.email}`}>
+              <td>{u.name}</td>
+              <td dir="ltr">{u.email}</td>
+              <td>{t(`roles.${u.role}`)}</td>
+              <td data-testid="status">{u.status === 'active' ? t('active') : t('disabled')}</td>
+              <td data-testid="two-factor">{u.twoFactorEnabled ? t('enrolled') : t('notEnrolled')}</td>
+              <td className="space-x-2 whitespace-nowrap rtl:space-x-reverse">
+                {u.role !== 'owner' && (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() =>
+                      void run(() => setUserStatusAction(u.id, u.status === 'active' ? 'disabled' : 'active'))
+                    }
+                  >
+                    {u.status === 'active' ? t('disable') : t('enable')}
+                  </button>
+                )}
+                {u.id !== selfId && u.twoFactorEnabled && (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => {
+                      if (window.confirm(t('confirmReset'))) void run(() => resetTwoFactorAction(u.id));
+                    }}
+                  >
+                    {t('reset2fa')}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
 
-      <form onSubmit={create} className="max-w-md space-y-3" data-testid="create-user">
+      <form onSubmit={create} className="module-surface max-w-lg space-y-3 p-4" data-testid="create-user">
         <h2 className="text-xl">{t('createTitle')}</h2>
         <label className="block">
           <span className="text-sm">{t('name')}</span>

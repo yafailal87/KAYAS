@@ -5,12 +5,32 @@ import { listInvoices } from '@/modules/ledger';
 import { CancelInvoice } from '@/modules/ledger/ui/invoices/cancel-invoice';
 import { can, INVOICE_ITEM, recordMoneyView, seesBalances } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { EmptyState, Money, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
+import {
+  EmptyState,
+  ModuleSummary,
+  Money,
+  PageHeader,
+  recordHref,
+  RecordTrigger,
+  StatusPill,
+  Table,
+  Td,
+  Th,
+} from '@/ui';
+import type { SearchParams } from '@/ui/list-model';
+import { InvoiceRecord } from './[id]/invoice-record';
 import { cancelInvoiceAction } from './actions';
 
 /** Invoices and credit notes: number, order, client, ICE, dates with the issue deadline of law 69-21, amounts. Owner and support. */
-export default async function InvoicesPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function InvoicesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
   const { locale } = await params;
+  const query = await searchParams;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'invoices.read');
   const pool = getPool('app');
@@ -21,9 +41,22 @@ export default async function InvoicesPage({ params }: { params: Promise<{ local
   const canCancel = can(user.role, 'ledger.reverse');
   // F09: "overdue" is a balance statement; a role that does not see balances (the accountant) gets the invoice, not its payment standing.
   const showStanding = seesBalances(user.role, INVOICE_ITEM);
+  const tl = await getTranslations('recordList');
+  const path = `/${locale}/invoices`;
+  const selected = invoices.find((record) => record.id === query.record);
+  const credits = invoices.filter((invoice) => invoice.creditNoteOf !== null).length;
+  const cancelled = invoices.filter((invoice) => invoice.cancelled).length;
   return (
     <div>
       <PageHeader title={t('title')} description={t('intro')} />
+      <ModuleSummary
+        items={[
+          { label: tl('total'), value: invoices.length, icon: 'records' },
+          { label: t('issued'), value: invoices.length - credits - cancelled, icon: 'active' },
+          { label: t('creditNote'), value: credits, icon: 'money' },
+          { label: t('cancelled'), value: cancelled, icon: 'archived' },
+        ]}
+      />
       {invoices.length === 0 ? (
         <EmptyState title={t('none')} data-testid="invoices-none" />
       ) : (
@@ -44,15 +77,11 @@ export default async function InvoicesPage({ params }: { params: Promise<{ local
           </thead>
           <tbody>
             {invoices.map((i) => (
-              <tr key={i.id} data-testid={`invoice-${i.number}`}>
+              <tr key={i.id} className="record-row" data-testid={`invoice-${i.number}`}>
                 <Td>
-                  <a
-                    href={`/${locale}/invoices/${i.id}`}
-                    className="underline"
-                    data-testid={`invoice-open-${i.number}`}
-                  >
+                  <RecordTrigger href={recordHref(path, query, i.id)} testId={`invoice-open-${i.number}`}>
                     <bdi dir="ltr">{i.number}</bdi>
-                  </a>
+                  </RecordTrigger>
                 </Td>
                 <Td>
                   <bdi dir="ltr">{i.orderCodes.join(', ')}</bdi>
@@ -129,6 +158,7 @@ export default async function InvoicesPage({ params }: { params: Promise<{ local
           </tbody>
         </Table>
       )}
+      {selected && <InvoiceRecord locale={locale} id={selected.id} closeHref={recordHref(path, query)} />}
     </div>
   );
 }

@@ -3,7 +3,7 @@
 > Formerly BELGOBETON (renamed 8 Nov 2026, decision 204; brand rules in [docs/BRAND-KAYAS.md](docs/BRAND-KAYAS.md)).
 
 Secure operations brain for a ready-mix concrete company (pilot, **fake data only**).
-Start with [docs/BRIEF.md](docs/BRIEF.md), the spec index [CAPABILITY-MAP.md](CAPABILITY-MAP.md) and the plan [tasks/plan.md](tasks/plan.md).
+Start with the [project brief and file map](docs/PROJECT-OVERVIEW.md), the [spec index](CAPABILITY-MAP.md) and the [task plan](tasks/plan.md).
 
 ## Requirements
 
@@ -23,6 +23,8 @@ corepack pnpm test         # vitest run (unit + integration; database must be up
 corepack pnpm build
 corepack pnpm ci:local     # lint + typecheck + test + audit:verify + build + e2e (CI is local until a private remote exists)
 ```
+
+The signed-in dashboard uses the same database and permissions as the operational screens. Its controls filter invoice, order and quote data, and order CSV downloads are audited. Use **Suivi opérationnel** to open the cash, stock and dispatch overview when the financial dashboard is available to your role.
 
 ## Database (local)
 

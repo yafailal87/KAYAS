@@ -49,7 +49,7 @@ export function CompanyForm({
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      className="mt-6 grid max-w-3xl gap-4 sm:grid-cols-2"
+      className="module-surface mt-6 grid max-w-3xl gap-4 sm:grid-cols-2 p-4 sm:p-5"
       data-testid="company-form"
       noValidate
     >

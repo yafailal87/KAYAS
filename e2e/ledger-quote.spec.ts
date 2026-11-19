@@ -42,6 +42,8 @@ test('the owner makes a quote, reads it, converts it into an order that a human 
   await page.getByTestId(`quote-${code}`).getByRole('link', { name: code }).click();
   await expect(page.getByTestId('quote-converted')).toContainText(order);
   await expect(page.getByTestId('quote-convert')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await logout(page);
 });
 

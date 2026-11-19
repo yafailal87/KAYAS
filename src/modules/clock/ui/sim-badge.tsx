@@ -23,14 +23,14 @@ export function SimBadge({
 }) {
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
   return (
-    <div role="status" data-testid="sim-badge" className="border-b border-rule bg-band">
-      <div className="mx-auto flex w-full max-w-[1240px] flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2 md:px-8">
-        <span className="bg-sim px-2.5 py-0.5 text-sm font-semibold text-white">{label}</span>
+    <div role="status" data-testid="sim-badge" className="simulation-band border-b border-rule bg-band">
+      <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 px-4 py-2 md:px-8">
+        <span className="rounded-full bg-sim px-2.5 py-0.5 text-sm font-medium text-white">{label}</span>
         <span className="num text-sm font-medium" dir="ltr">
           {at}
         </span>
         {days.length > 0 && (
-          <ol className="flex gap-1" aria-label={daysLabel} data-testid="sim-days">
+          <ol className="simulation-days flex gap-1" aria-label={daysLabel} data-testid="sim-days">
             {days.map((d) => (
               <li
                 key={d.date}

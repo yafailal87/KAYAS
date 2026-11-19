@@ -191,69 +191,27 @@ export async function passwordStep(page: Page, locale: string, email: string) {
   await page.click('button[type=submit]');
 }
 
-const NAV_GROUP: Record<string, string> = {
-  'clients-link': 'sales',
-  'selling-prices-link': 'sales',
-  'orders-new-link': 'sales',
-  'orders-link': 'sales',
-  'order-chain-link': 'sales',
-  'quotes-link': 'sales',
-  'quotes-new-link': 'sales',
-  'suppliers-link': 'purchases',
-  'purchases-link': 'purchases',
-  'supplier-invoices-link': 'purchases',
-  'supplier-invoices-new-link': 'purchases',
-  'purchases-new-link': 'purchases',
-  'purchase-prices-link': 'purchases',
-  'recettes-link': 'production',
-  'trucks-link': 'production',
-  'loads-link': 'production',
-  'dispatch-link': 'production',
-  'dispatch-office-link': 'production',
-  'trips-link': 'production',
-  'consumption-report-link': 'production',
-  'fuel-link': 'production',
-  'analytics-link': 'sales',
-  'stock-link': 'production',
-  'receipts-link': 'production',
-  'accounts-link': 'finance',
-  'cash-link': 'finance',
-  'statements-link': 'finance',
-  'opening-link': 'finance',
-  'instruments-link': 'finance',
-  'payments-new-link': 'sales',
-  'invoices-new-link': 'sales',
-  'invoice-queue-link': 'sales',
-  'invoices-link': 'finance',
-  'avoirs-link': 'finance',
-  'deadlines-link': 'finance',
-  'accounting-link': 'finance',
-  'zones-link': 'masterData',
-  'plants-link': 'masterData',
-  'concrete-types-link': 'masterData',
-  'components-link': 'masterData',
-  'admin-link': 'administration',
-  'parameters-link': 'administration',
-  'checklist-link': 'administration',
-  'company-link': 'administration',
-  'history-link': 'administration',
-  'history-import-link': 'administration',
-  'history-import-staging-link': 'administration',
-  'security-link': 'administration',
-};
-
-/** Opens a page through the navigation: the group tab first when the page's link is not in the current band. */
+/** Opens the sidebar sections leading to a page, then follows its link. */
 export async function goNav(page: Page, linkTestId: string) {
-  const link = page.getByTestId(linkTestId);
-  if (!(await link.isVisible())) {
-    await page.getByTestId(`tab-${NAV_GROUP[linkTestId]}`).click();
-    // A group with a single page has no sub-page band: its tab already opened that page.
-    const shown = await link.waitFor({ state: 'visible', timeout: 3000 }).then(
-      () => true,
-      () => false,
-    );
-    if (!shown) return;
+  const menu = page.getByTestId('menu-button');
+  if ((await menu.isVisible()) && (await menu.getAttribute('aria-expanded')) === 'false') {
+    await menu.click();
   }
+
+  const link = page.locator('.sidebar-navigation').getByTestId(linkTestId);
+  const { section, folder } = await link.evaluate((element) => ({
+    section: element.closest('[data-nav-section]')?.getAttribute('data-nav-section'),
+    folder: element.closest('[data-nav-folder]')?.getAttribute('data-nav-folder'),
+  }));
+  if (section && section !== 'dashboard') {
+    const button = page.getByTestId(`sidebar-section-${section}`);
+    if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  }
+  if (folder) {
+    const button = page.getByTestId(`sidebar-folder-${section}-${folder}`);
+    if ((await button.getAttribute('aria-expanded')) === 'false') await button.click();
+  }
+
   await link.click();
 }
 

@@ -72,7 +72,11 @@ export default async function DispatchPage({
   return (
     <div className="space-y-10">
       <PageHeader title={t('dispatch.title')} description={t('dispatch.intro')} />
-      <form method="get" className="flex flex-wrap items-end gap-2" data-testid="dispatch-date-form">
+      <form
+        method="get"
+        className="form-band flex flex-wrap items-end gap-2"
+        data-testid="dispatch-date-form"
+      >
         <label className="block">
           <span className="field-label">{t('dispatch.date')}</span>
           <Input type="date" name="date" defaultValue={date} dir="ltr" data-testid="dispatch-date" />

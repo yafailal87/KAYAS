@@ -3,9 +3,10 @@ import { resolveBrand, type BrandTone, type BrandVariant } from './brand-logo';
 // No inline style anywhere: the CSP (style-src 'self' + nonce) blocks style attributes. Sizes are HTML attributes and the clear space is
 // a class from this closed table (literal class names, so Tailwind generates them). The test in brand-logo.test.ts checks every entry
 // against the rule "clear space = 1/4 of the symbol height".
-export const BRAND_WIDTHS = [48, 160, 200, 240, 320] as const;
+export const BRAND_WIDTHS = [32, 48, 160, 200, 240, 320] as const;
 export type BrandWidth = (typeof BRAND_WIDTHS)[number];
 export const PAD_CLASS: Record<number, string> = {
+  25: 'p-[6px]',
   38: 'p-[10px]',
   35: 'p-[9px]',
   44: 'p-[11px]',

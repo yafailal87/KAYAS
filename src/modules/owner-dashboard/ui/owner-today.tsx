@@ -79,12 +79,12 @@ export async function OwnerToday({
   );
 
   return (
-    <div className="space-y-10" data-testid="owner-today">
+    <div className="operational-overview" data-testid="owner-today">
       <p className="text-sm text-muted" data-testid="as-of">
         {t('asOf', { date: formatDate(view.today) })} · {t('freshness')}
       </p>
 
-      <section aria-labelledby="sec-five" data-testid="five-seconds">
+      <section className="overview-kpis" aria-labelledby="sec-five" data-testid="five-seconds">
         <h2 id="sec-five" className="mb-3 text-xl">
           {t('five.title')}
         </h2>
@@ -96,7 +96,7 @@ export async function OwnerToday({
           ].map((c) => (
             <Card key={c.id} data-testid={`cash-${c.id}`}>
               <p className="field-label">{t(`cash.${c.id}`)}</p>
-              <p className="mt-1 text-3xl font-bold">
+              <p className="overview-value">
                 <Money centimes={c.value} />
               </p>
               <p className="mt-1 text-sm text-muted">{t(`cash.${c.id}Hint`)}</p>
@@ -115,7 +115,7 @@ export async function OwnerToday({
               {alertCards.map((c) => (
                 <li
                   key={c.id}
-                  className="border-s-4 border-status-late bg-surface p-3"
+                  className="overview-warning border-s-4 border-status-late bg-surface p-3"
                   data-testid={`red-${c.id}`}
                 >
                   <a href={c.href} className="flex items-center justify-between gap-3 font-semibold">
@@ -158,7 +158,7 @@ export async function OwnerToday({
       {view.black && (
         <section
           aria-labelledby="sec-black"
-          className="border-s-4 border-status-late bg-surface p-4"
+          className="overview-warning border-s-4 border-status-late bg-surface p-4"
           data-testid="black-day"
         >
           <h2 id="sec-black" className="text-xl">

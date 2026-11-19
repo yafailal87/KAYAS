@@ -3,6 +3,39 @@
     "banner": "Version de formation — données fictives",
     "enrolForFinance": "Activer l’authentification à deux facteurs (nécessaire pour la finance)"
   },
+  "recordList": {
+    "total": "Total des fiches",
+    "active": "Actifs",
+    "archived": "Archivés",
+    "companies": "Sociétés",
+    "categories": "Catégories représentées",
+    "close": "Fermer",
+    "search": "Rechercher par nom ou code…",
+    "status": "Statut",
+    "activeStatus": "Actif",
+    "converted": "Convertis",
+    "awaitingDecision": "En attente de décision",
+    "missingDocument": "Sans justificatif",
+    "totalAmount": "Montant total TTC",
+    "openFullPage": "Ouvrir la fiche complète"
+  },
+  "configuration": {
+    "overview": "Vue d’ensemble",
+    "components": "Composants et unités d’achat",
+    "deliveryZones": "Zones de livraison",
+    "businessRules": "Paramètres métier",
+    "stockThresholds": "Seuils de stock",
+    "invoiceSettings": "Émission et numérotation des factures",
+    "cancellationSettings": "Règles d’annulation",
+    "financeSettings": "Catégories, répartition et crédit-bail",
+    "sections": {
+      "concrete": "Béton et production",
+      "pricing": "Tarifs et crédit",
+      "references": "Référentiels",
+      "rules": "Règles et seuils",
+      "billing": "Facturation et finance"
+    }
+  },
   "shell": {
     "title": "KAYAS",
     "descriptor": "Béton prêt à l’emploi",
@@ -17,10 +50,19 @@
       "sales": "Ventes",
       "purchases": "Achats",
       "production": "Production",
-      "masterData": "Données de base",
+      "configuration": "Configuration",
       "administration": "Administration",
       "sub": "Pages du groupe",
       "finance": "Trésorerie",
+      "financeWorkspace": "Gestion financière",
+      "financeExcel": "Excel comptable",
+      "financeFolders": {
+        "financialPosition": "Situation financière",
+        "payments": "Paiements et recouvrement",
+        "accounting": "Comptabilité",
+        "obligations": "Obligations légales"
+      },
+      "search": "Rechercher une page",
       "noMatch": "Aucune page ne correspond.",
       "section": "Section",
       "skip": "Aller au contenu",
@@ -186,9 +228,9 @@
     "plant": "Centrale (chef de centrale)"
   },
   "parameters": {
-    "title": "Paramètres",
-    "link": "Paramètres",
-    "readOnly": "Lecture seule : seul le propriétaire peut modifier les paramètres.",
+    "title": "Paramètres techniques",
+    "link": "Paramètres techniques",
+    "readOnly": "Lecture seule. Le propriétaire et l’administrateur peuvent modifier les paramètres.",
     "save": "Enregistrer",
     "saved": "Enregistré.",
     "invalid": "Valeur refusée (hors des limites autorisées).",
@@ -272,6 +314,11 @@
       "save": "Enregistrer",
       "back": "Clients",
       "name": "Nom",
+      "directorySearch": "Rechercher par nom ou code…",
+      "directoryCount": "{count, plural, one {# client} other {# clients}}",
+      "code": "Code client",
+      "status": "Statut",
+      "activeBadge": "Actif",
       "kind": "Type",
       "kindCompany": "Société",
       "kindPerson": "Particulier",
@@ -388,8 +435,8 @@
       "codeColumn": "Code"
     },
     "recettes": {
-      "title": "Recettes",
-      "link": "Recettes",
+      "title": "Formules de béton",
+      "link": "Formules de béton",
       "readOnly": "Lecture seule : seuls le propriétaire et l'associé publient une nouvelle version.",
       "none": "Aucune recette publiée.",
       "version": "Version {version}",
@@ -3302,8 +3349,9 @@
   },
   "documentRequests": {
     "link": "Demandes de documents",
-    "title": "Documents : demandes et facturation",
-    "intro": "Un document avec numéro demandé par un client ou un fournisseur part seulement après l'accord du propriétaire. Le moment de la facture définitive et la suite de la numérotation se règlent ici.",
+    "title": "Demandes de documents",
+    "intro": "Un document avec numéro demandé par un client ou un fournisseur part seulement après l'accord du propriétaire.",
+    "nonePending": "Aucune demande en attente d’approbation.",
     "policy": "Facture définitive",
     "timing": {
       "label": "Émettre la facture définitive",

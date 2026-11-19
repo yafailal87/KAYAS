@@ -12,17 +12,20 @@ test('an app_admin creates a client from a name alone, is blocked on a duplicate
 }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.clientAdminFr.email);
   await goNav(page, 'clients-link');
-  await expect(page).toHaveURL('/fr/master-data/clients');
+  await expect(page).toHaveURL('/clients');
 
+  await page.getByTestId('client-add').click();
   const form = page.getByTestId('client-new');
   await form.locator('input[name=name]').fill(name);
   await form.locator('button[type=submit]').click();
   await expect(form.getByTestId('client-message')).toHaveText('Enregistré.');
   await expect(page.getByTestId(`client-${name}`)).toContainText('CLT-');
 
-  // Add the ICE through the edit page.
+  // Add the ICE in the record modal.
   await page.getByTestId(`client-${name}`).getByRole('link', { name }).click();
-  const edit = page.getByTestId('client-edit');
+  const record = page.getByRole('dialog');
+  await expect(record).toBeVisible();
+  const edit = record.getByTestId('client-edit');
   await edit.locator('select[name=kind]').selectOption('company');
   await edit.locator('input[name=ice]').fill(ice);
   await edit.locator('button[type=submit]').click();
@@ -30,6 +33,8 @@ test('an app_admin creates a client from a name alone, is blocked on a duplicate
 
   // A second client on the same ICE is blocked and points at the first; the app_admin can override with a reason.
   await page.goto('/fr/master-data/clients');
+  await expect(page).toHaveURL('/clients');
+  await page.getByTestId('client-add').click();
   const second = `${name} bis`;
   await form.locator('input[name=name]').fill(second);
   await form.locator('select[name=kind]').selectOption('company');
@@ -57,7 +62,7 @@ test('an app_admin creates a client from a name alone, is blocked on a duplicate
   await page.getByTestId(`client-${second}`).getByRole('link', { name: second }).click();
   await expect(page.getByTestId('client-override-reason')).toContainText('Filiale du même groupe');
   await page.getByTestId('client-archive').click();
-  await expect(page.getByTestId('client-archived')).toBeVisible();
+  await expect(record.getByTestId('client-archived')).toBeVisible();
   await expect(page.getByTestId('client-edit')).toHaveCount(0);
 });
 
@@ -66,6 +71,7 @@ test('an office user creates a client but is blocked on a duplicate ICE and cann
 }) => {
   await loginAndEnrol(page, 'fr', E2E_MD.clientOffice.email);
   await goNav(page, 'clients-link');
+  await page.getByTestId('client-add').click();
   const form = page.getByTestId('client-new');
   await form.locator('input[name=name]').fill(`${name} bureau`);
   await form.locator('select[name=kind]').selectOption('company');
@@ -96,9 +102,10 @@ test('the clients screen renders right-to-left in Arabic and an app_admin can cr
 }) => {
   await loginAndEnrol(page, 'ar', E2E_MD.clientAdminAr.email);
   await goNav(page, 'clients-link');
-  await expect(page).toHaveURL('/ar/master-data/clients');
+  await expect(page).toHaveURL('/ar/clients');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('الزبائن');
+  await page.getByTestId('client-add').click();
   const form = page.getByTestId('client-new');
   await form.locator('input[name=name]').fill(`زبون ${Date.now()}`);
   await form.locator('button[type=submit]').click();

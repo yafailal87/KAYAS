@@ -34,6 +34,19 @@ test('an app_admin adds a plant, sees it on the stock screen, then archives it (
   await page.goto('/fr/stock');
   await expect(page.getByTestId('stock-plants')).toBeVisible();
   await expect(page.getByTestId('stock-plant-total')).toBeVisible();
+  await page
+    .getByTestId('stock-plants')
+    .getByRole('link', { name: `Centrale ${code}` })
+    .click();
+  await expect(page).toHaveURL(/\/stock\?plant=/);
+  await expect(page.getByTestId(/^threshold-input-/)).toHaveCount(0);
+  const plant = new URL(page.url()).searchParams.get('plant');
+  expect(plant).toBeTruthy();
+  await page.getByTestId('stock-threshold-settings').click();
+  await expect(page).toHaveURL(`/fr/configuration/stock?plant=${plant}`);
+  await expect(
+    page.getByTestId('stock-threshold-plants').getByRole('link', { name: `Centrale ${code}` }),
+  ).toHaveAttribute('aria-current', 'page');
 
   await page.goto('/fr/master-data/plants');
   await page.getByTestId(`plant-toggle-${code}`).click();
@@ -48,6 +61,7 @@ test('an office user reads the plants with no edit control', async ({ page }) =>
   await expect(page.getByTestId('plants-list')).toBeVisible();
   await expect(page.getByTestId('plant-new')).toHaveCount(0);
   await expect(page.locator('button[type=submit]')).toHaveCount(0);
+  expect((await page.goto('/fr/configuration/stock'))?.status()).toBe(404);
 });
 
 test('the plants screen renders right-to-left in Arabic without overflow at phone width', async ({

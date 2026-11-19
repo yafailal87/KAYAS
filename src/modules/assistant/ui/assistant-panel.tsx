@@ -105,7 +105,7 @@ export function AssistantPanel({ role }: { role: string }) {
     <>
       <button
         type="button"
-        className="shrink px-1 py-1 text-sm font-medium underline decoration-2 underline-offset-4 md:px-2"
+        className="assistant-trigger shrink px-1 py-1 text-sm font-medium md:px-2"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         aria-controls="assistant-panel"
@@ -120,7 +120,7 @@ export function AssistantPanel({ role }: { role: string }) {
           aria-modal="false"
           aria-label={t('title')}
           data-testid="assistant-panel"
-          className="fixed inset-y-0 end-0 z-50 flex w-full flex-col border-s border-rule bg-surface text-ink shadow-xl sm:w-[26rem]"
+          className="assistant-drawer fixed inset-y-0 end-0 z-50 flex w-full flex-col border-s border-rule bg-surface text-ink shadow-xl sm:w-[26rem]"
         >
           <header className="flex items-center justify-between gap-2 border-b border-rule px-4 py-3">
             <h2 className="text-lg font-semibold">{t('title')}</h2>
@@ -171,7 +171,7 @@ export function AssistantPanel({ role }: { role: string }) {
               e.kind === 'user' ? (
                 <div
                   key={i}
-                  className="ms-8 bg-forest px-3 py-2 text-sm text-white"
+                  className="assistant-question ms-8 bg-forest px-3 py-2 text-sm text-white"
                   data-testid="assistant-question"
                 >
                   <p dir="auto">{e.text}</p>
@@ -225,7 +225,7 @@ function TurnView({
   const t = useTranslations('assistant');
   return (
     <div
-      className="space-y-2 border border-rule p-3 text-sm"
+      className="assistant-response space-y-2 border border-rule p-3 text-sm"
       data-testid="assistant-answer-block"
       data-outcome={turn.outcome}
     >

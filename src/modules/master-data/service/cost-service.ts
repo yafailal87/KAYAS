@@ -128,7 +128,7 @@ export async function loadCostScreen(appPool: pg.Pool, actor: SessionUser): Prom
       `select o_id, o_key, o_unit, o_value_centimes::text v, to_char(o_effective_from, 'YYYY-MM-DD') d, o_plant_code, o_is_assumption, o_source_note from public.cost_rates_list()`,
     );
     const fuel = await tx.query<Record<string, string | boolean | null>>(
-      `select o_id, o_truck_kind, o_truck_code, o_per_trip_ml::text trip, o_per_hour_ml::text hour, o_per_km_ml::text km, to_char(o_effective_from, 'YYYY-MM-DD') d, o_is_assumption, o_source_note from public.fuel_norms_list()`,
+      `select o_id, o_truck_kind, o_truck_code, o_per_trip_ml::text trip, o_per_hour_ml::text as per_hour, o_per_km_ml::text km, to_char(o_effective_from, 'YYYY-MM-DD') d, o_is_assumption, o_source_note from public.fuel_norms_list()`,
     );
     const transports = await tx.query<Record<string, string | boolean | null>>(
       `select o_price_id, o_component_code, o_component_name, o_unit_label, o_price_centimes::text price, to_char(o_effective_from, 'YYYY-MM-DD') d, o_transport_centimes::text tr, o_transport_is_assumption from public.purchase_transports_list()`,
@@ -158,7 +158,7 @@ export async function loadCostScreen(appPool: pg.Pool, actor: SessionUser): Prom
         truckKind: (r.o_truck_kind as string | null) ?? null,
         truckCode: (r.o_truck_code as string | null) ?? null,
         perTripMl: n(r.trip as string | null),
-        perHourMl: n(r.hour as string | null),
+        perHourMl: n(r.per_hour as string | null),
         perKmMl: n(r.km as string | null),
         effectiveFrom: String(r.d),
         isAssumption: Boolean(r.o_is_assumption),

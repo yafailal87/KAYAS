@@ -12,7 +12,7 @@ const sales = buildNav('office_sales', 'fr', t);
 
 describe('phone drawer accordion model', () => {
   it('opens the section holding the current route, and none for a single-link section', () => {
-    expect(initialOpenId(owner, '/fr/master-data/clients/123')).toBe('sales');
+    expect(initialOpenId(owner, '/clients/123')).toBe('sales');
     expect(initialOpenId(owner, '/fr/admin/users')).toBe('administration');
     // the dashboard has one link: a direct link, never an accordion
     expect(isDirect(owner.find((g) => g.id === 'dashboard')!)).toBe(true);
@@ -57,5 +57,14 @@ describe('phone drawer accordion model', () => {
     const found = matchLinks(sales, 'users').map((m) => m.href);
     expect(found).not.toContain('/fr/admin/users');
     for (const m of matchLinks(sales, 'a')) expect(hrefs).toContain(m.href);
+  });
+
+  it('finds links by their folder label', () => {
+    expect(matchLinks(owner, 'obligations legales').map(({ testId }) => testId)).toEqual(['deadlines-link']);
+    expect(matchLinks(owner, 'situation financiere').map(({ testId }) => testId)).toEqual([
+      'cash-link',
+      'accounts-link',
+      'forecast-link',
+    ]);
   });
 });

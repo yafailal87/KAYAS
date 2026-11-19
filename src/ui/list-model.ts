@@ -86,3 +86,8 @@ export function hrefWith(
   const s = next.toString();
   return s ? `${path}?${s}` : path;
 }
+
+/** Opens or closes a record over the current list without resetting its filters or page. */
+export function recordHref(path: string, q: SearchParams, id?: string): string {
+  return hrefWith(path, q, { record: id ?? null, page: one(q.page) ?? null });
+}

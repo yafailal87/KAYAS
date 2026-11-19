@@ -2,8 +2,9 @@ import type { ReactNode } from 'react';
 import { getTranslations } from 'next-intl/server';
 import { Brand } from '@/ui';
 import { SimBand } from './sim-band';
+import './public-frame.css';
 
-/** Frame of the pages shown before sign-in (login, enrolment): the ink brand bar, the simulation band, one ruled block. */
+/** Shared KAYAS frame for sign-in, authenticator enrolment, and public messages. */
 export async function PublicFrame({
   locale,
   title,
@@ -17,17 +18,15 @@ export async function PublicFrame({
 }) {
   const t = await getTranslations('shell');
   return (
-    <div className="flex min-h-dvh flex-col">
-      <header className="on-forest flex items-center bg-forest px-4 py-2 text-white md:px-8">
+    <div className="public-frame">
+      <header className="on-forest public-brand">
         <Brand tone="white" width={200} />
       </header>
       <SimBand locale={locale} />
-      <main className="flex flex-1 items-start justify-center px-4 py-10 md:py-16">
-        <div className={`w-full ${width}`}>
-          <div className="border-t-[3px] border-forest pt-5">
-            <h1 className="text-3xl">{title}</h1>
-            <div className="mt-6">{children}</div>
-          </div>
+      <main className="public-main">
+        <div className={`public-panel w-full ${width}`}>
+          <h1>{title}</h1>
+          <div className="mt-6">{children}</div>
         </div>
       </main>
       {/* The descriptor is its own line, never part of the logo. */}

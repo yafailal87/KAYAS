@@ -3,35 +3,27 @@
 import { useRouter } from 'next/navigation';
 import { useLocale, useTranslations } from 'next-intl';
 import { useState } from 'react';
-import { Button } from '@/ui';
+import { Button, EmptyState } from '@/ui';
 import type { MyDocumentRequest, PendingDocumentRequest } from '../service/document-request-service';
 
 type Result = { ok: true } | { ok: false; error: string };
 
-/** One page for the three things of R7: ask for a document (gate), decide, and the invoice timing and numbering. No amount anywhere. */
+/** The approval workflow for outgoing documents (R7). */
 export function DocumentRequestsBoard({
   mine,
   pending,
-  timing,
   canRequest,
   canDecide,
-  canSetTiming,
-  canSetSequence,
   actions,
 }: {
   mine: MyDocumentRequest[];
   pending: PendingDocumentRequest[];
-  timing: string;
   canRequest: boolean;
   canDecide: boolean;
-  canSetTiming: boolean;
-  canSetSequence: boolean;
   actions: {
     request: (input: unknown) => Promise<Result>;
     use: (id: string) => Promise<Result>;
     decide: (input: unknown) => Promise<Result>;
-    setTiming: (timing: string) => Promise<Result>;
-    setSequence: (input: { year: number; last: number }) => Promise<Result>;
   };
 }) {
   const t = useTranslations('documentRequests');
@@ -48,47 +40,6 @@ export function DocumentRequestsBoard({
         <p role="alert" className="text-sm text-danger" data-testid="document-requests-error">
           {message}
         </p>
-      )}
-      {(canSetTiming || canSetSequence) && (
-        <section className="space-y-3">
-          <h2 className="text-lg font-semibold">{t('policy')}</h2>
-          {canSetTiming && (
-            <label className="block text-sm">
-              {t('timing.label')}{' '}
-              <select
-                defaultValue={timing}
-                data-testid="invoice-timing"
-                onChange={async (e) => finish(await actions.setTiming(e.target.value))}
-              >
-                {(['per_delivery', 'monthly', 'full_payment'] as const).map((k) => (
-                  <option key={k} value={k}>
-                    {t(`timing.${k}` as never)}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {canSetSequence && (
-            <form
-              className="flex flex-wrap items-end gap-2 text-sm"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                finish(
-                  await actions.setSequence({ year: Number(f.get('year')), last: Number(f.get('last')) }),
-                );
-              }}
-            >
-              <label>
-                {t('sequence.year')} <input name="year" type="number" defaultValue={2026} className="w-24" />
-              </label>
-              <label>
-                {t('sequence.last')} <input name="last" type="number" min={1} required className="w-32" />
-              </label>
-              <Button type="submit">{t('sequence.save')}</Button>
-            </form>
-          )}
-        </section>
       )}
       {canRequest && (
         <section>
@@ -169,7 +120,7 @@ export function DocumentRequestsBoard({
           <h2 className="text-lg font-semibold">{t('pending')}</h2>
           <ul className="mt-2 space-y-2">
             {pending.map((p) => (
-              <li key={p.id} className="rounded border p-3 text-sm" data-testid={`pending-${p.id}`}>
+              <li key={p.id} className="module-surface p-3 text-sm" data-testid={`pending-${p.id}`}>
                 {p.requesterName} → {t(`kind.${p.kind}` as never)} · {p.partyCode} {p.docRef ?? ''}
                 {p.note && <span className="block text-muted">{p.note}</span>}
                 {canDecide && (
@@ -187,6 +138,7 @@ export function DocumentRequestsBoard({
           </ul>
         </section>
       )}
+      {!canRequest && pending.length === 0 && <EmptyState title={t('nonePending')} />}
     </div>
   );
 }

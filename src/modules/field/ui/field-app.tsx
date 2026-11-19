@@ -77,19 +77,14 @@ function AddressBlock({
   };
   return (
     <div className="space-y-2">
-      {address && <p className="text-2xl">{address}</p>}
+      {address && <p className="text-xl">{address}</p>}
       {address && (
-        <button
-          type="button"
-          onClick={copy}
-          className="rounded-xl border-2 border-rule px-4 py-3 text-xl font-bold"
-          data-testid="copy-address"
-        >
+        <button type="button" onClick={copy} className="field-utility" data-testid="copy-address">
           {copied ? t('addressCopied') : t('copyAddress')}
         </button>
       )}
       {mapUrl && (
-        <a href={mapUrl} target="_blank" rel="noreferrer" className="block text-2xl underline">
+        <a href={mapUrl} target="_blank" rel="noreferrer" className="field-link underline">
           {t('openMap')}
         </a>
       )}
@@ -558,29 +553,23 @@ export function FieldApp({
 
   const signOut = () => getSession().signOut();
 
-  const big = 'w-full rounded-2xl px-4 py-6 text-3xl font-extrabold leading-tight';
-
   const eraseNotice = (
     <>
       {eraseNotPersisted && (
         <div
           role="alert"
-          className="rounded-xl bg-red-200 p-3 text-xl text-black"
+          className="field-notice field-notice--danger"
           data-testid="field-erase-not-persisted"
         >
           <p>{t('eraseNotPersisted')}</p>
         </div>
       )}
       {eraseIncomplete && (
-        <div
-          role="alert"
-          className="rounded-xl bg-red-200 p-3 text-xl text-black"
-          data-testid="field-erase-incomplete"
-        >
+        <div role="alert" className="field-notice field-notice--danger" data-testid="field-erase-incomplete">
           <p>{t('eraseIncomplete')}</p>
           <button
             type="button"
-            className="mt-2 rounded-xl bg-black p-3 text-white"
+            className="field-utility mt-2"
             data-testid="field-erase-retry"
             onClick={() => void retryErase()}
           >
@@ -591,65 +580,64 @@ export function FieldApp({
     </>
   );
 
-  if (session === 'unknown') return <main className="p-6 text-2xl">…</main>;
+  if (session === 'unknown') return <main className="field-screen text-xl">…</main>;
 
   if (session === 'out') {
     return (
-      <main
-        className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-6 p-6"
-        data-testid="field-login"
-      >
-        <h1 className="text-4xl font-extrabold">{t('title')}</h1>
-        {eraseNotice}
-        <form onSubmit={(e) => void login(e)} className="space-y-4">
-          <label className="block text-2xl">
-            {t('code')}
-            <input
-              name="code"
-              required
-              autoCapitalize="characters"
-              dir="ltr"
-              className="input mt-2 w-full text-3xl"
-              data-testid="field-code"
-            />
-          </label>
-          <label className="block text-2xl">
-            {t('pin')}
-            <input
-              name="pin"
-              type="password"
-              inputMode="numeric"
-              pattern="[0-9]*"
-              maxLength={8}
-              required
-              dir="ltr"
-              className="input mt-2 w-full text-3xl"
-              data-testid="field-pin"
-            />
-          </label>
-          {message && (
-            <p role="alert" className="text-2xl text-danger" data-testid="field-error">
-              {message}
-            </p>
-          )}
-          <button type="submit" className={`${big} bg-forest text-white`} data-testid="field-signin">
-            {t('signIn')}
-          </button>
-        </form>
-        {queue.length > 0 && <p className="text-xl">{t('queued', { count: queue.length })}</p>}
+      <main className="field-screen field-screen--login" data-testid="field-login">
+        <div className="field-card space-y-4">
+          <h1 className="field-title">{t('title')}</h1>
+          {eraseNotice}
+          <form onSubmit={(e) => void login(e)} className="space-y-4">
+            <label className="block text-lg">
+              {t('code')}
+              <input
+                name="code"
+                required
+                autoCapitalize="characters"
+                dir="ltr"
+                className="input mt-2 w-full text-2xl"
+                data-testid="field-code"
+              />
+            </label>
+            <label className="block text-lg">
+              {t('pin')}
+              <input
+                name="pin"
+                type="password"
+                inputMode="numeric"
+                pattern="[0-9]*"
+                maxLength={8}
+                required
+                dir="ltr"
+                className="input mt-2 w-full text-2xl"
+                data-testid="field-pin"
+              />
+            </label>
+            {message && (
+              <p role="alert" className="field-notice field-notice--danger" data-testid="field-error">
+                {message}
+              </p>
+            )}
+            <button type="submit" className="field-action field-action--primary" data-testid="field-signin">
+              {t('signIn')}
+            </button>
+          </form>
+          {queue.length > 0 && <p className="text-xl">{t('queued', { count: queue.length })}</p>}
+        </div>
       </main>
     );
   }
 
   const pending = queue.length;
   return (
-    <main className="mx-auto max-w-md space-y-5 p-4 pb-40" data-testid="field-day" lang={locale}>
-      <header className="flex items-center justify-between gap-2">
-        <h1 className="text-3xl font-extrabold">{t('title')}</h1>
+    <main className="field-screen space-y-4" data-testid="field-day" lang={locale}>
+      <header className="field-header">
+        <h1 className="field-title">{t('title')}</h1>
         <button
           type="button"
           onClick={() => void signOut()}
-          className="text-xl underline"
+          className="field-utility"
           data-testid="field-signout"
         >
           {t('signOut')}
@@ -671,26 +659,18 @@ export function FieldApp({
         />
       )}
       {!online && (
-        <p
-          role="status"
-          className="rounded-xl bg-amber-200 p-3 text-2xl text-black"
-          data-testid="field-offline"
-        >
+        <p role="status" className="field-notice field-notice--warning" data-testid="field-offline">
           {t('offline')}
         </p>
       )}
       {eraseNotice}
       {legacyPending && (
-        <p
-          role="status"
-          className="rounded-xl bg-amber-200 p-3 text-xl text-black"
-          data-testid="field-legacy-pending"
-        >
+        <p role="status" className="field-notice field-notice--warning" data-testid="field-legacy-pending">
           {t('legacyPending')}
         </p>
       )}
       {pending > 0 && (
-        <p role="status" className="text-2xl" data-testid="field-queued">
+        <p role="status" className="text-xl" data-testid="field-queued">
           {t('queued', { count: pending })}
         </p>
       )}
@@ -704,18 +684,18 @@ export function FieldApp({
             .map((i) => (
               <section
                 key={i.id}
-                className="space-y-3 rounded-2xl border-4 border-signal p-4"
+                className="field-card field-card--instruction space-y-3"
                 data-testid={`instruction-${i.kind}`}
               >
-                <h2 className="text-3xl font-extrabold">{t(`instruction.${i.kind}`)}</h2>
-                {i.note && <p className="text-2xl">{i.note}</p>}
+                <h2 className="field-card-title">{t(`instruction.${i.kind}`)}</h2>
+                {i.note && <p className="text-xl">{i.note}</p>}
                 <AddressBlock address={i.address} mapUrl={i.mapUrl} t={t} />
                 {i.joinTruckCode && (
-                  <p className="text-2xl">{t('instruction.joinTruck', { code: i.joinTruckCode })}</p>
+                  <p className="text-xl">{t('instruction.joinTruck', { code: i.joinTruckCode })}</p>
                 )}
                 <button
                   type="button"
-                  className={`${big} bg-forest text-white`}
+                  className="field-action field-action--primary"
                   onClick={() =>
                     push({ kind: 'ack', key: newKey(), instructionId: i.id, at: new Date().toISOString() })
                   }
@@ -729,45 +709,41 @@ export function FieldApp({
             <Dial
               number={day.officePhone}
               training={trainingMode}
-              className="block min-h-11 text-2xl underline"
+              className="field-link underline"
               testId="call-office"
             >
               {t('callOffice')} <bdi dir="ltr">{day.officePhone}</bdi>
             </Dial>
           )}
           {day.trips.length === 0 && (
-            <p className="text-2xl" data-testid="field-none">
+            <p className="field-card text-xl" data-testid="field-none">
               {t('noTrips')}
             </p>
           )}
           {day.trips.map((trip) => {
             const next = nextDriverTap({ loadingStartedAt: trip.loadingStartedAt, steps: trip.steps });
             return (
-              <section
-                key={trip.id}
-                className="space-y-3 rounded-2xl border-2 border-rule p-4"
-                data-testid={`trip-${trip.orderCode}`}
-              >
-                <h2 className="text-3xl font-extrabold">
+              <section key={trip.id} className="field-card space-y-3" data-testid={`trip-${trip.orderCode}`}>
+                <h2 className="field-card-title">
                   <bdi dir="ltr">{trip.orderCode}</bdi> · {trip.typeLabel}
                 </h2>
-                <p className="text-2xl">
+                <p className="text-xl">
                   {trip.clientName} · <bdi dir="ltr">{(trip.volumeL / 1000).toLocaleString('fr-FR')} m³</bdi>
                 </p>
-                {trip.siteLabel && <p className="text-2xl">{trip.siteLabel}</p>}
+                {trip.siteLabel && <p className="text-xl">{trip.siteLabel}</p>}
                 <AddressBlock address={trip.address} mapUrl={trip.mapUrl} t={t} />
                 {trip.plantPhone && (
                   <Dial
                     number={trip.plantPhone}
                     training={trainingMode}
-                    className="block min-h-11 text-2xl underline"
+                    className="field-link underline"
                     testId={`call-plant-${trip.orderCode}`}
                   >
                     {t('callPlant')} <bdi dir="ltr">{trip.plantPhone}</bdi>
                   </Dial>
                 )}
                 {trip.phone && (
-                  <Dial number={trip.phone} training={trainingMode} className="block text-2xl underline">
+                  <Dial number={trip.phone} training={trainingMode} className="field-link underline">
                     {trip.contactName ? `${trip.contactName} · ` : ''}
                     <bdi dir="ltr">{trip.phone}</bdi>
                   </Dial>
@@ -791,7 +767,7 @@ export function FieldApp({
                     canChoose={next !== null}
                   />
                 )}
-                <ol className="space-y-1 text-xl" data-testid={`stages-${trip.orderCode}`}>
+                <ol className="field-stages" data-testid={`stages-${trip.orderCode}`}>
                   {(trip.stages ?? []).map((st) => {
                     const waiting = queue.some(
                       (a) => a.kind === 'step' && a.tripId === trip.id && a.step === st.stage,
@@ -799,7 +775,7 @@ export function FieldApp({
                     return (
                       <li
                         key={st.stage}
-                        className={st.done ? 'font-bold' : 'text-muted'}
+                        className={st.done ? 'field-step-done' : 'text-muted'}
                         data-stage={st.stage}
                         data-done={st.done ? 'true' : 'false'}
                         data-source={st.source ?? ''}
@@ -841,7 +817,7 @@ export function FieldApp({
                 )}
                 {trip.unloadedL ? (
                   <div className="space-y-1" data-testid={`photo-${trip.orderCode}`}>
-                    <label className="block w-full cursor-pointer rounded-2xl border-4 border-ink px-4 py-4 text-center text-2xl font-extrabold">
+                    <label className="field-action field-action--secondary">
                       📷 {t('photo.take')}
                       <input
                         type="file"
@@ -856,7 +832,7 @@ export function FieldApp({
                       />
                     </label>
                     {(trip.blPhotos ?? 0) > 0 && (
-                      <p className="text-xl font-bold" data-testid={`photo-sent-${trip.orderCode}`}>
+                      <p className="text-lg font-semibold" data-testid={`photo-sent-${trip.orderCode}`}>
                         ✓ {t('photo.sent', { n: trip.blPhotos ?? 0 })}
                       </p>
                     )}
@@ -868,13 +844,13 @@ export function FieldApp({
                   </div>
                 ) : null}
                 {next === null ? (
-                  <p className="text-2xl font-extrabold" data-testid={`trip-done-${trip.orderCode}`}>
+                  <p className="text-xl font-semibold" data-testid={`trip-done-${trip.orderCode}`}>
                     {t('idle')}
                   </p>
                 ) : next.step === 'unloading_finished' ? (
                   <button
                     type="button"
-                    className={`${big} bg-signal text-white`}
+                    className="field-action field-action--primary"
                     onClick={() => setAsking({ tripId: trip.id })}
                     data-testid={`tap-${trip.orderCode}`}
                   >
@@ -884,7 +860,7 @@ export function FieldApp({
                   <>
                     <button
                       type="button"
-                      className={`${big} bg-signal text-white`}
+                      className="field-action field-action--primary"
                       onClick={() => tapStep(trip, next.step)}
                       data-testid={`tap-${trip.orderCode}`}
                     >
@@ -893,7 +869,7 @@ export function FieldApp({
                     {next.step === 'loaded' && (
                       <button
                         type="button"
-                        className="min-h-[44px] w-full rounded-2xl border-4 border-ink px-4 py-4 text-2xl font-extrabold"
+                        className="field-action field-action--secondary"
                         onClick={() => tapStep(trip, 'departed')}
                         data-testid={`tap-skip-${trip.orderCode}`}
                       >
@@ -904,7 +880,7 @@ export function FieldApp({
                 )}
                 <button
                   type="button"
-                  className="w-full rounded-2xl border-4 border-red-700 px-4 py-4 text-2xl font-extrabold text-red-700"
+                  className="field-action field-action--emergency"
                   onClick={() => setSheet({ tripId: trip.id })}
                   data-testid={`emergency-${trip.orderCode}`}
                 >
@@ -919,25 +895,21 @@ export function FieldApp({
       {day?.kind === 'pump_operator' && (
         <>
           {day.jobs.length === 0 && (
-            <p className="text-2xl" data-testid="field-none">
+            <p className="field-card text-xl" data-testid="field-none">
               {t('noTrips')}
             </p>
           )}
           {day.jobs.map((job) => {
             const next = nextPumpStep(job.steps);
             return (
-              <section
-                key={job.id}
-                className="space-y-3 rounded-2xl border-2 border-rule p-4"
-                data-testid={`pump-${job.siteLabel}`}
-              >
-                <h2 className="text-3xl font-extrabold">{job.siteLabel}</h2>
-                {job.clientName && <p className="text-2xl">{job.clientName}</p>}
+              <section key={job.id} className="field-card space-y-3" data-testid={`pump-${job.siteLabel}`}>
+                <h2 className="field-card-title">{job.siteLabel}</h2>
+                {job.clientName && <p className="text-xl">{job.clientName}</p>}
                 <AddressBlock address={job.address} mapUrl={job.mapUrl} t={t} />
                 {job.plannedM3 && <p className="text-xl">{t('plannedM3', { m3: job.plannedM3 })}</p>}
-                <ol className="space-y-1 text-xl">
+                <ol className="field-stages">
                   {(['arrived', 'set_up', 'pumping_started', 'pumping_ended', 'left'] as const).map((s) => (
-                    <li key={s} className={job.steps.includes(s) ? 'font-bold' : 'text-muted'}>
+                    <li key={s} className={job.steps.includes(s) ? 'field-step-done' : 'text-muted'}>
                       {job.steps.includes(s) ? '✓' : '○'} {t(`pump.${s}`)}
                       {s === 'pumping_ended' && job.m3Pumped ? (
                         <>
@@ -949,7 +921,7 @@ export function FieldApp({
                   ))}
                 </ol>
                 {next === null ? (
-                  <p className="text-2xl font-extrabold">{t('idle')}</p>
+                  <p className="text-xl font-semibold">{t('idle')}</p>
                 ) : next === 'pumping_ended' ? (
                   <PumpEnd
                     label={t(`pump.${next}`)}
@@ -961,7 +933,7 @@ export function FieldApp({
                 ) : (
                   <button
                     type="button"
-                    className={`${big} bg-signal text-white`}
+                    className="field-action field-action--primary"
                     onClick={() => tapPump(job, next)}
                     data-testid={`pump-tap-${job.siteLabel}`}
                   >
@@ -1007,7 +979,7 @@ export function FieldApp({
         />
       )}
       {message && session === 'in' && (
-        <p role="status" className="text-2xl" data-testid="field-message">
+        <p role="status" className="text-xl" data-testid="field-message">
           {message}
         </p>
       )}
@@ -1027,21 +999,11 @@ function Sheet({
   closeLabel: string;
 }) {
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={title}
-      className="fixed inset-0 z-50 flex items-end bg-black/60"
-      data-testid="field-sheet"
-    >
-      <div className="max-h-[90dvh] w-full space-y-4 overflow-y-auto rounded-t-3xl bg-white p-5 text-black">
-        <h2 className="text-3xl font-extrabold">{title}</h2>
+    <div role="dialog" aria-modal="true" aria-label={title} className="field-sheet" data-testid="field-sheet">
+      <div className="field-sheet-panel space-y-4">
+        <h2 className="field-card-title">{title}</h2>
         {children}
-        <button
-          type="button"
-          className="w-full rounded-2xl border-2 border-black px-4 py-4 text-2xl"
-          onClick={onClose}
-        >
+        <button type="button" className="field-action field-action--secondary" onClick={onClose}>
           {closeLabel}
         </button>
       </div>
@@ -1077,19 +1039,15 @@ function UnloadedForm({
         inputMode="decimal"
         dir="ltr"
         autoFocus
-        className="input w-full text-4xl"
+        className="input w-full text-2xl"
         data-testid="field-m3"
       />
       {error && (
-        <p role="alert" className="text-2xl text-danger">
+        <p role="alert" className="field-notice field-notice--danger">
           {invalid}
         </p>
       )}
-      <button
-        type="submit"
-        className="w-full rounded-2xl bg-forest px-4 py-5 text-3xl font-extrabold text-white"
-        data-testid="field-m3-ok"
-      >
+      <button type="submit" className="field-action field-action--primary" data-testid="field-m3-ok">
         {ok}
       </button>
     </form>
@@ -1114,7 +1072,7 @@ function PumpEnd({
     return (
       <button
         type="button"
-        className="w-full rounded-2xl bg-signal px-4 py-6 text-3xl font-extrabold text-white"
+        className="field-action field-action--primary"
         onClick={() => setOpen(true)}
         data-testid={testId}
       >
@@ -1130,21 +1088,17 @@ function PumpEnd({
       }}
       className="space-y-3"
     >
-      <label className="block text-2xl">
+      <label className="block text-lg">
         {ask}
         <input
           name="m3"
           inputMode="numeric"
           dir="ltr"
-          className="input mt-2 w-full text-4xl"
+          className="input mt-2 w-full text-2xl"
           data-testid="pump-m3"
         />
       </label>
-      <button
-        type="submit"
-        className="w-full rounded-2xl bg-forest px-4 py-5 text-3xl font-extrabold text-white"
-        data-testid="pump-m3-ok"
-      >
+      <button type="submit" className="field-action field-action--primary" data-testid="pump-m3-ok">
         {ok}
       </button>
     </form>
@@ -1167,7 +1121,7 @@ function EmergencySheet({
   return (
     <Sheet title={t('emergencyTitle')} onClose={onClose} closeLabel={t('cancel')}>
       {unloading && (
-        <label className="block text-2xl">
+        <label className="block text-lg">
           {t('pctUnloaded', { pct })}
           <input
             type="range"
@@ -1186,7 +1140,7 @@ function EmergencySheet({
           <li key={o}>
             <button
               type="button"
-              className="w-full rounded-2xl border-4 border-red-700 px-4 py-5 text-2xl font-extrabold text-red-700"
+              className="field-action field-action--emergency"
               onClick={() => onSend(o, unloading ? pct : null)}
               data-testid={`emergency-option-${o}`}
             >
@@ -1235,7 +1189,7 @@ function TimingPanel({
       {view.alert.level === 'critical' && (
         <p
           role="alert"
-          className="rounded-xl bg-red-700 p-3 text-2xl font-extrabold text-white"
+          className="field-notice field-notice--danger"
           data-testid={`alert-critical-${orderCode}`}
         >
           {t('timing.critical', { min: view.alert.slipMin, order: view.alert.nextOrderCode ?? '' })}
@@ -1244,7 +1198,7 @@ function TimingPanel({
       {view.alert.level === 'watch' && (
         <p
           role="status"
-          className="rounded-xl bg-amber-200 p-3 text-2xl font-bold text-black"
+          className="field-notice field-notice--warning"
           data-testid={`alert-watch-${orderCode}`}
         >
           {view.alert.cause === 'late_start'

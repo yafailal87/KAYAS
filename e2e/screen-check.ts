@@ -27,7 +27,9 @@ export async function checkScreen(page: Page, locale: 'fr' | 'ar', name: string)
     await page.setViewportSize({ width, height: 900 });
     await expect(page.locator('html')).toHaveAttribute('dir', locale === 'ar' ? 'rtl' : 'ltr');
     await expect(page.locator('html')).toHaveAttribute('lang', locale);
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const dialog = page.getByRole('dialog');
+    if (await dialog.count()) await expect(dialog).toBeVisible();
+    else await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     const culprits =
       overflow > 0

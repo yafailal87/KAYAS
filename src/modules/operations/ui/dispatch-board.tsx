@@ -23,12 +23,7 @@ export type SaveDispatchResult =
 /** 2026-10-23 → 23/10/2026 */
 const formatDate = (iso: string): string => iso.split('-').reverse().join('/');
 
-const BAR_COLOURS = [
-  'var(--color-ink)',
-  'var(--color-amber)',
-  'var(--color-status-paid)',
-  'var(--color-muted)',
-];
+const BAR_COLOURS = ['#215c42', '#52685e', '#376955', '#465f54'];
 
 /** The plan of a day: a proposal or the saved plan, editable truck by truck, judged live by the same rules the service applies. */
 export function DispatchBoard({
@@ -184,7 +179,10 @@ export function DispatchBoard({
       )}
 
       {conflicts.length > 0 ? (
-        <section aria-labelledby="conflicts-title" className="border-s-4 border-status-late bg-surface p-4">
+        <section
+          aria-labelledby="conflicts-title"
+          className="rounded-xl border-s-4 border-status-late bg-surface p-4"
+        >
           <h2 id="conflicts-title" className="text-lg">
             {t('conflicts')}
           </h2>
@@ -234,11 +232,11 @@ export function DispatchBoard({
         <h2 id="timeline-title" className="mb-2 text-xl">
           {t('timeline')}
         </h2>
-        <div className="overflow-x-auto" dir="ltr">
+        <div className="module-surface dispatch-timeline-panel" dir="ltr">
           <svg
             viewBox={`0 0 ${span} ${day.trucks.length * 30 + 20}`}
             preserveAspectRatio="none"
-            className="block h-auto min-w-[640px] w-full bg-surface"
+            className="block h-auto min-w-[640px] w-full"
             role="img"
             aria-label={t('timeline')}
             data-testid="dispatch-timeline"
@@ -278,33 +276,37 @@ export function DispatchBoard({
                 </text>
                 {[...fixed, ...rotations]
                   .filter((r) => r.truckId === k.id)
-                  .map((r) => (
-                    <g key={r.key} data-testid={`bar-${r.key}`}>
-                      <rect
-                        x={r.loadMin - spanStart}
-                        y={row * 30 + 14}
-                        width={Math.max(1, r.backMin - r.loadMin)}
-                        height="12"
-                        fill={orderColour.get(r.orderId)}
-                        opacity={conflicts.some((c) => c.rotationKeys.includes(r.key)) ? 0.55 : 1}
-                        stroke={
-                          conflicts.some((c) => c.rotationKeys.includes(r.key))
-                            ? 'var(--color-status-late)'
-                            : fixed.some((f) => f.key === r.key)
-                              ? 'var(--color-ink)'
-                              : 'none'
-                        }
-                      />
-                      <text
-                        x={r.loadMin - spanStart + 2}
-                        y={row * 30 + 23}
-                        fontSize="8"
-                        fill="var(--color-bg)"
-                      >
-                        {orderById.get(r.orderId)?.orderCode.slice(-5)}
-                      </text>
-                    </g>
-                  ))}
+                  .map((r) => {
+                    const flagged = conflicts.some((c) => c.rotationKeys.includes(r.key));
+                    return (
+                      <g key={r.key} data-testid={`bar-${r.key}`}>
+                        <rect
+                          x={r.loadMin - spanStart}
+                          y={row * 30 + 14}
+                          width={Math.max(1, r.backMin - r.loadMin)}
+                          height="12"
+                          rx="2"
+                          fill={orderColour.get(r.orderId)}
+                          opacity={flagged ? 0.55 : 1}
+                          stroke={
+                            flagged
+                              ? 'var(--color-status-late)'
+                              : fixed.some((f) => f.key === r.key)
+                                ? 'var(--color-ink)'
+                                : 'none'
+                          }
+                        />
+                        <text
+                          x={r.loadMin - spanStart + 2}
+                          y={row * 30 + 23}
+                          fontSize="8"
+                          fill={flagged ? 'var(--color-ink)' : '#fff'}
+                        >
+                          {orderById.get(r.orderId)?.orderCode.slice(-5)}
+                        </text>
+                      </g>
+                    );
+                  })}
               </g>
             ))}
           </svg>
@@ -329,7 +331,7 @@ export function DispatchBoard({
                 return (
                   <li
                     key={r.key}
-                    className={`border border-rule bg-surface p-3 text-sm${o?.dueDate ? ' border-s-4 border-s-status-late' : ''}`}
+                    className={`module-surface p-3 text-sm${o?.dueDate ? ' module-surface--overdue' : ''}`}
                     data-testid={`rotation-${o?.orderCode}-${r.seq}`}
                     data-overdue={o?.dueDate ? 'true' : undefined}
                     data-conflicts={flagged.map((c) => c.kind).join(' ')}

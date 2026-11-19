@@ -2,8 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-// The two bundled fonts are the unmodified upstream files named in the FLUX trace package README (section 7): their SHA-256 is checked
-// against the values written there, and the licence texts stay next to them. Inter (Latin, numbers, units) and Noto Naskh Arabic (Arabic).
+// The original Inter and Noto Naskh Arabic assets are pinned in section 7 of the FLUX trace package README.
 const readme = readFileSync('docs/brand/KAYAS-FLUX-TRACE-README.md', 'utf8');
 const sha = (file: string) => createHash('sha256').update(readFileSync(file)).digest('hex');
 const expected = (name: string) =>
@@ -18,15 +17,18 @@ describe('bundled fonts', () => {
     expect(sha(`public/fonts/${name}`)).toBe(pinned);
   });
 
-  it('the licence texts ship next to the fonts and the third-party notice names both families', () => {
-    for (const f of ['latin', 'arabic']) {
-      const lic = readFileSync(`public/fonts/kayas-font-${f}-license.txt`, 'utf8');
+  it('ships the licence texts and documents each font family', () => {
+    const notices = readFileSync('THIRD_PARTY_NOTICES.md', 'utf8');
+    for (const [family, licence] of [
+      ['Inter', 'kayas-font-latin-license.txt'],
+      ['Noto Naskh Arabic', 'kayas-font-arabic-license.txt'],
+      ['Noto Sans', 'noto-sans-ofl.txt'],
+    ] as const) {
+      const lic = readFileSync(`public/fonts/${licence}`, 'utf8');
       expect(lic).toMatch(/SIL OPEN FONT LICENSE Version 1\.1/i);
       expect(lic).toMatch(/Copyright/);
+      expect(notices).toContain(`| ${family} |`);
+      expect(notices).toContain(`public/fonts/${licence}`);
     }
-    const notices = readFileSync('THIRD_PARTY_NOTICES.md', 'utf8');
-    expect(notices).toMatch(/Inter/);
-    expect(notices).toMatch(/Noto Naskh Arabic/);
-    expect(notices).toMatch(/public\/fonts/);
   });
 });

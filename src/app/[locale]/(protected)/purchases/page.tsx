@@ -4,11 +4,31 @@ import { getPool } from '@/lib/db/pools';
 import { listPurchases } from '@/modules/ledger';
 import { recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { EmptyState, Money, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
+import {
+  EmptyState,
+  ModuleSummary,
+  Money,
+  PageHeader,
+  recordHref,
+  RecordTrigger,
+  StatusPill,
+  Table,
+  Td,
+  Th,
+} from '@/ui';
+import type { SearchParams } from '@/ui/list-model';
+import { PurchaseRecord } from './[id]/purchase-record';
 
 /** The purchases: supplier, invoice, due date (law 69-21), total, whether the goods came in. Owner and support (money). */
-export default async function PurchasesPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function PurchasesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
   const { locale } = await params;
+  const query = await searchParams;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'purchases.read_money');
   const pool = getPool('app');
@@ -16,9 +36,22 @@ export default async function PurchasesPage({ params }: { params: Promise<{ loca
   const [purchases, clock] = await Promise.all([listPurchases(pool, user), getRequestClock()]);
   const today = clock.today();
   const t = await getTranslations('ledger.purchases');
+  const tl = await getTranslations('recordList');
+  const path = `/${locale}/purchases`;
+  const selected = purchases.find((record) => record.id === query.record);
+  const received = purchases.filter((purchase) => purchase.received && !purchase.reversed).length;
+  const cancelled = purchases.filter((purchase) => purchase.reversed).length;
   return (
     <div>
       <PageHeader title={t('title')} description={t('intro')} />
+      <ModuleSummary
+        items={[
+          { label: tl('total'), value: purchases.length, icon: 'records' },
+          { label: t('open'), value: purchases.length - received - cancelled, icon: 'pending' },
+          { label: t('received'), value: received, icon: 'active' },
+          { label: t('cancelled'), value: cancelled, icon: 'archived' },
+        ]}
+      />
       {purchases.length === 0 ? (
         <EmptyState title={t('none')} data-testid="purchases-none" />
       ) : (
@@ -36,11 +69,11 @@ export default async function PurchasesPage({ params }: { params: Promise<{ loca
           </thead>
           <tbody>
             {purchases.map((p) => (
-              <tr key={p.id} data-testid={`purchase-${p.code}`}>
+              <tr key={p.id} className="record-row" data-testid={`purchase-${p.code}`}>
                 <Td>
-                  <a href={`/${locale}/purchases/${p.id}`} className="underline">
+                  <RecordTrigger href={recordHref(path, query, p.id)}>
                     <bdi dir="ltr">{p.code}</bdi>
-                  </a>
+                  </RecordTrigger>
                 </Td>
                 <Td>{p.supplierName}</Td>
                 <Td>
@@ -70,6 +103,7 @@ export default async function PurchasesPage({ params }: { params: Promise<{ loca
           </tbody>
         </Table>
       )}
+      {selected && <PurchaseRecord locale={locale} id={selected.id} closeHref={recordHref(path, query)} />}
     </div>
   );
 }

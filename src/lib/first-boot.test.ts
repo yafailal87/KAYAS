@@ -23,6 +23,8 @@ describe('the protected first start serves only the set-up paths (C2)', () => {
       '/fr/invoices',
       '/fr/payments/new',
       '/fr/master-data/clients',
+      '/clients',
+      '/ar/clients/123',
       '/fr/admin/field',
       '/fr/finance',
       '/fr/loads',

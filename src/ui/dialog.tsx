@@ -30,6 +30,7 @@ export function Dialog({
 
   function onKeyDown(event: React.KeyboardEvent) {
     if (event.key === 'Escape' && onClose) {
+      event.preventDefault();
       event.stopPropagation();
       return onClose();
     }

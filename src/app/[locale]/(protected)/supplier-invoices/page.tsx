@@ -3,20 +3,53 @@ import { getPool } from '@/lib/db/pools';
 import { listSupplierInvoices } from '@/modules/ledger';
 import { recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { EmptyState, Money, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
+import {
+  EmptyState,
+  ModuleSummary,
+  Money,
+  PageHeader,
+  recordHref,
+  RecordTrigger,
+  StatusPill,
+  Table,
+  Td,
+  Th,
+} from '@/ui';
+import type { SearchParams } from '@/ui/list-model';
+import { SupplierInvoiceRecord } from './[id]/supplier-invoice-record';
 
 /** The supplier invoices: our code and the supplier's, the order they are for, dates and amounts, and where each stands. Owner and support. */
-export default async function SupplierInvoicesPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function SupplierInvoicesPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<SearchParams>;
+}) {
   const { locale } = await params;
+  const query = await searchParams;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'supplier_invoices.read');
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:supplier-invoices');
   const invoices = await listSupplierInvoices(pool, user);
   const t = await getTranslations('ledger.supplierInvoices');
+  const tl = await getTranslations('recordList');
+  const path = `/${locale}/supplier-invoices`;
+  const selected = invoices.find((record) => record.id === query.record);
+  const approved = invoices.filter((invoice) => invoice.state === 'approved').length;
+  const rejected = invoices.filter((invoice) => invoice.state === 'rejected').length;
   return (
     <div>
       <PageHeader title={t('title')} description={t('intro')} />
+      <ModuleSummary
+        items={[
+          { label: tl('total'), value: invoices.length, icon: 'records' },
+          { label: tl('awaitingDecision'), value: invoices.length - approved - rejected, icon: 'pending' },
+          { label: t('states.approved'), value: approved, icon: 'active' },
+          { label: t('states.rejected'), value: rejected, icon: 'archived' },
+        ]}
+      />
       {invoices.length === 0 ? (
         <EmptyState title={t('none')} data-testid="si-none" />
       ) : (
@@ -35,15 +68,11 @@ export default async function SupplierInvoicesPage({ params }: { params: Promise
           </thead>
           <tbody>
             {invoices.map((i) => (
-              <tr key={i.id} data-testid={`si-${i.code}`}>
+              <tr key={i.id} className="record-row" data-testid={`si-${i.code}`}>
                 <Td>
-                  <a
-                    href={`/${locale}/supplier-invoices/${i.id}`}
-                    className="underline"
-                    data-testid={`si-open-${i.code}`}
-                  >
+                  <RecordTrigger href={recordHref(path, query, i.id)} testId={`si-open-${i.code}`}>
                     <bdi dir="ltr">{i.code}</bdi>
-                  </a>
+                  </RecordTrigger>
                 </Td>
                 <Td>
                   <bdi dir="ltr">{i.supplierInvoiceNo}</bdi>
@@ -76,6 +105,7 @@ export default async function SupplierInvoicesPage({ params }: { params: Promise
           </tbody>
         </Table>
       )}
+      {selected && <SupplierInvoiceRecord locale={locale} id={selected.id} closeHref={recordHref(path, query)} />}
     </div>
   );
 }

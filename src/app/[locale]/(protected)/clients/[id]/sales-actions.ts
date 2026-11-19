@@ -13,7 +13,7 @@ export async function addAliasAction(input: unknown): Promise<Answer> {
   const allowed = await authorize('parties.write', { getState: currentAuthState, appPool: getPool('app') });
   if (!allowed.ok) return { ok: false, error: allowed.reason };
   const r = await addClientAlias(getPool('app'), allowed.user, input);
-  if (r.ok) revalidatePath('/[locale]/master-data/clients/[id]', 'page');
+  if (r.ok) revalidatePath('/[locale]/clients/[id]', 'page');
   return r.ok ? { ok: true } : { ok: false, error: r.error };
 }
 
@@ -25,6 +25,6 @@ export async function setTermsAction(input: unknown): Promise<Answer> {
   });
   if (!allowed.ok) return { ok: false, error: allowed.reason };
   const r = await setClientTerms(getPool('app'), allowed.user, input);
-  if (r.ok) revalidatePath('/[locale]/master-data/clients/[id]', 'page');
+  if (r.ok) revalidatePath('/[locale]/clients/[id]', 'page');
   return r.ok ? { ok: true } : { ok: false, error: r.error };
 }

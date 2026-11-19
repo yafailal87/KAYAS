@@ -233,7 +233,7 @@ export async function AlertReport({
     (cash?.informational.length ?? 0) > 0;
 
   return (
-    <div className="space-y-8" data-testid="alert-report" data-alert={alert.key}>
+    <div className="operational-overview" data-testid="alert-report" data-alert={alert.key}>
       <section className="space-y-2">
         <SeverityTag severity={alert.severity} label={tr(`severity.${alert.severity}`)} />
         <p className="text-lg font-semibold">{alertText(t, locale, alert)}</p>

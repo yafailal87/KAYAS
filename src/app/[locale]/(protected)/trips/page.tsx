@@ -45,7 +45,7 @@ export default async function TripsPage({
   return (
     <div className="space-y-6">
       <PageHeader title={t('title')} description={t('intro')} />
-      <form method="get" className="flex flex-wrap items-end gap-2">
+      <form method="get" className="form-band flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="field-label">{t('date')}</span>
           <Input type="date" name="date" defaultValue={date} dir="ltr" data-testid="trips-date" />

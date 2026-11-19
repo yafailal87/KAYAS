@@ -27,6 +27,7 @@ export default async function SuppliersPage({ params }: { params: Promise<{ loca
           leadTimeDays: s.leadTimeDays,
           status: s.status,
         }))}
+        canWrite={can(user.role, 'parties.write')}
         canArchive={can(user.role, 'parties.archive')}
       />
     </div>

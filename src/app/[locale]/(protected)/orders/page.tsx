@@ -1,18 +1,23 @@
+import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { listOrders } from '@/modules/ledger';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { recordMoneyView } from '@/modules/platform-security';
+import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
+  buttonClass,
   EmptyState,
   FilterBar,
+  ModuleSummary,
   Money,
   PageHeader,
   paginate,
   Pagination,
   parseSort,
+  recordHref,
+  RecordTrigger,
   SortTh,
   sortRows,
   StatusChips,
@@ -21,6 +26,7 @@ import {
   Td,
   Th,
 } from '@/ui';
+import { OrderDetails } from './order-details';
 
 const first = (v: string | string[] | undefined): string => (Array.isArray(v) ? (v[0] ?? '') : (v ?? ''));
 const STATES = ['open', 'late', 'settled', 'cancelled'] as const;
@@ -34,7 +40,7 @@ export default async function OrdersPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
-  const q = await searchParams;
+  const { record, ...q } = await searchParams;
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'orders.read_money');
   const pool = getPool('app');
@@ -43,6 +49,10 @@ export default async function OrdersPage({
   const orders = await listOrders(pool, user, { today });
   const t = await getTranslations('ledger.orderList');
   const tl = await getTranslations('list');
+  const tr = await getTranslations('recordList');
+  const createLabel = can(user.role, 'orders.write')
+    ? (await getTranslations('ledger.orders'))('link')
+    : null;
   const path = `/${locale}/orders`;
   const stateOf = (o: (typeof orders)[number]): (typeof STATES)[number] =>
     o.cancelled
@@ -52,6 +62,10 @@ export default async function OrdersPage({
         : o.coveredCentimes >= o.totalTtcCentimes
           ? 'settled'
           : 'open';
+  const counts = { open: 0, late: 0, settled: 0, cancelled: 0 };
+  for (const order of orders) counts[stateOf(order)]++;
+  const formatCount = new Intl.NumberFormat(locale);
+  const selected = orders.find((order) => order.id === first(record));
   const asked = first(q.state);
   const state = STATES.find((x) => x === asked) ?? '';
   const text = first(q.q).trim().toLowerCase();
@@ -73,7 +87,25 @@ export default async function OrdersPage({
   const page = paginate(shown, q);
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader
+        title={t('title')}
+        description={t('intro')}
+        actions={
+          createLabel && (
+            <Link href={`${path}/new`} className={buttonClass('primary')}>
+              {createLabel}
+            </Link>
+          )
+        }
+      />
+      <ModuleSummary
+        items={[
+          { label: tr('total'), value: formatCount.format(orders.length), icon: 'records' },
+          { label: t('open'), value: formatCount.format(counts.open), icon: 'pending' },
+          { label: t('late'), value: formatCount.format(counts.late), icon: 'warning' },
+          { label: t('settled'), value: formatCount.format(counts.settled), icon: 'active' },
+        ]}
+      />
       {orders.length === 0 ? (
         <EmptyState title={t('none')} data-testid="orders-none" />
       ) : (
@@ -84,6 +116,7 @@ export default async function OrdersPage({
             resetLabel={tl('reset')}
             resetHref={path}
             data-testid="orders-filters"
+            className="order-filters"
           >
             <label className="block sm:col-span-2">
               <span className="field-label">{tl('search')}</span>
@@ -109,7 +142,7 @@ export default async function OrdersPage({
               ...STATES.map((x) => ({
                 value: x,
                 label: t(x),
-                count: orders.filter((o) => stateOf(o) === x).length,
+                count: counts[x],
               })),
             ]}
           />
@@ -139,11 +172,11 @@ export default async function OrdersPage({
               </thead>
               <tbody>
                 {page.rows.map((o) => (
-                  <tr key={o.id} data-testid={`order-${o.code}`}>
+                  <tr key={o.id} className="record-row" data-testid={`order-${o.code}`}>
                     <Td>
-                      <a href={`/${locale}/orders/${o.id}`} className="underline">
+                      <RecordTrigger href={recordHref(path, q, o.id)}>
                         <bdi dir="ltr">{o.code}</bdi>
-                      </a>
+                      </RecordTrigger>
                     </Td>
                     <Td>
                       <bdi dir="ltr" className="text-sm text-muted">
@@ -198,6 +231,7 @@ export default async function OrdersPage({
           />
         </>
       )}
+      {selected && <OrderDetails locale={locale} id={selected.id} closeHref={recordHref(path, q)} />}
     </div>
   );
 }

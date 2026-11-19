@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidatePath } from 'next/cache';
 import { getPool } from '@/lib/db/pools';
 import { getRequestClock } from '@/app/request-clock';
 import { adjustStockAfterCount, setStockThreshold } from '@/modules/operations';
@@ -12,7 +13,9 @@ export async function thresholdAction(input: unknown): Promise<{ ok: true } | { 
   if (!allowed.ok) return { ok: false, error: allowed.reason };
   try {
     const result = await setStockThreshold(getPool('app'), allowed.user, input);
-    return result.ok ? { ok: true } : { ok: false, error: result.error };
+    if (!result.ok) return { ok: false, error: result.error };
+    revalidatePath('/[locale]/stock', 'page');
+    return { ok: true };
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, error: 'FORBIDDEN' };
     throw error;

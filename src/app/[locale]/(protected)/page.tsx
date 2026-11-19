@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getEngineParams } from '@/app/engine-params';
 import { getRequestClock } from '@/app/request-clock';
+import { clientsHref } from '@/i18n/client-paths';
 import { getPool } from '@/lib/db/pools';
 import { addDaysIso } from '@/modules/ledger';
 import { listDeliveryExceptions } from '@/modules/operations';
@@ -12,6 +13,9 @@ import { currentAuthState } from '@/modules/platform-security/auth/request-state
 import { loadDashboard, loadTodayOps } from '@/modules/rules-engine';
 import { buttonClass, PageHeader } from '@/ui';
 import { confirmExcessAction } from './alerts/actions';
+import { CrmDashboard } from '../../shell/crm/dashboard';
+import { loadCrmDashboard } from '../../shell/crm/dashboard-data';
+import { dashboardLabels } from '../../shell/crm/presentation';
 import { homeShortcuts } from './home-tiles';
 
 // @permission authenticated — any user with password + 2FA (guarded by the (protected) layout); the money view is for cash.read
@@ -20,10 +24,11 @@ export default async function HomePage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ h?: string }>;
+  searchParams: Promise<{ h?: string; view?: string; date?: string; period?: string; productTo?: string }>;
 }) {
   const { locale } = await params;
-  const { h } = await searchParams;
+  const query = await searchParams;
+  const { h } = query;
   setRequestLocale(locale);
   const t = await getTranslations();
   const state = await currentAuthState();
@@ -36,6 +41,21 @@ export default async function HomePage({
 
   const pool = getPool('app');
   const today = (await getRequestClock()).today();
+  if (user && !reenrol && !h && query.view !== 'operations') {
+    const data = await loadCrmDashboard(user, today, query);
+    if (data)
+      return (
+        <>
+          <span className="sr-only" data-testid="signed-in-as">
+            {t('auth.session.signedInAs', { name })}
+          </span>
+          <CrmDashboard data={data} locale={locale} canCreate={can(user.role, 'orders.write')} />
+          <Link href={`/${locale}?view=operations`} className="mt-4 inline-flex text-sm underline">
+            {dashboardLabels(locale).operations}
+          </Link>
+        </>
+      );
+  }
   const horizon = h === '7' ? 7 : h === '14' ? 14 : undefined;
   const params2 = await getEngineParams(horizon);
   let money: Awaited<ReturnType<typeof loadDashboard>> | null = null;
@@ -110,7 +130,7 @@ export default async function HomePage({
             {t('shell.dashboard.sentence')}
           </p>
           <div className="mt-8">
-            <Link href={`/${locale}/master-data/clients`} className={buttonClass('primary')}>
+            <Link href={clientsHref(locale)} className={buttonClass('primary')}>
               {t('shell.dashboard.action')}
             </Link>
           </div>

@@ -1,4 +1,6 @@
+import Link from 'next/link';
 import { notFound } from 'next/navigation';
+import { getTranslations } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { getEnv } from '@/lib/server-env';
 import {
@@ -14,8 +16,9 @@ import { listPlants } from '@/modules/master-data';
 import { currentAuthState } from '@/modules/platform-security/next';
 import { FinanceWorkspace } from '@/modules/finance/ui/workspace';
 import { financeLabels } from '@/modules/finance/ui/labels';
-import { Button, Field, Input, PageHeader } from '@/ui';
+import { Button, buttonClass, Field, Input, PageHeader } from '@/ui';
 import { getRequestClock } from '@/app/request-clock';
+import { FinanceEnrolment } from './enrolment';
 export const dynamic = 'force-dynamic';
 // @permission finance.read — management finance is owner/app_admin only, module off => 404.
 export default async function FinancePage({
@@ -37,6 +40,8 @@ export default async function FinancePage({
     !(await financeEnabled(pool))
   )
     notFound();
+  if (!state.user.twoFactorEnabled)
+    return <FinanceEnrolment title={l.title} description={l.summary} locale={raw} user={state.user} />;
   const clock = await getRequestClock(),
     today = clock.today(),
     defaults = periodRange(Number(today.slice(0, 4)), 'month', Number(today.slice(5, 7))),
@@ -59,10 +64,26 @@ export default async function FinancePage({
     getFinanceReferences(pool, state.user, from, to),
     listPlants(pool, state.user),
   ]);
+  const settings = await getTranslations({ locale: raw, namespace: 'configuration' });
+  const period = q.from || q.to ? `?${new URLSearchParams({ from, to })}` : '';
   return (
     <div className="space-y-6">
-      <PageHeader title={l.title} description={l.summary} />
-      <form className="flex flex-wrap items-end gap-3" method="get">
+      <PageHeader
+        title={l.title}
+        description={l.summary}
+        actions={
+          canFinance(state.user.role, 'finance.write') && (
+            <Link
+              href={`/${raw}/configuration/finance${period}`}
+              className={buttonClass('secondary')}
+              data-testid="finance-configuration-shortcut"
+            >
+              {settings('financeSettings')}
+            </Link>
+          )
+        }
+      />
+      <form className="finance-period flex flex-wrap items-end gap-3" method="get">
         <Field label={l.from}>
           <Input name="from" type="date" defaultValue={from} required />
         </Field>

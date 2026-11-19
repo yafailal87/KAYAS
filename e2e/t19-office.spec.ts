@@ -106,16 +106,24 @@ for (const [locale, key] of [
     await visit(page, locale, '/charges', 'office-purchases-charges');
     if (locale === 'fr') {
       const name = `Loyer E2E ${Date.now()}`;
+      await page.getByTestId('charge-add').click();
+      await expect(page.getByRole('dialog')).toBeVisible();
       await page.getByTestId('charge-beneficiary').fill(name);
       await page.getByTestId('charge-ht').fill('2500');
       await page.getByTestId('charge-vat').fill('0');
       await page.getByTestId('charge-save').click();
       await expect(page.getByTestId('charge-message')).toContainText('enregistrée');
-      await page.reload();
+      await page.keyboard.press('Escape');
+      await expect(page).toHaveURL('/fr/charges');
       const row = page.getByTestId(`charge-row-${name}`);
       await expect(row).toContainText('À valider'); // 2 500 MAD: the middle band waits for another user
       await expect(row.getByTestId('charge-flag-no-document')).toBeVisible(); // no document reference: flagged, never silently accepted
-      await expect(row.getByTestId('charge-pay')).toHaveCount(0); // not payable before its validation
+      await row.getByRole('link', { name }).click();
+      const detail = page.getByRole('dialog', { name });
+      await expect(detail.getByTestId('charge-detail')).toContainText('2 500,00');
+      await expect(detail.getByTestId('charge-pay')).toHaveCount(0); // not payable before its validation
+      await page.keyboard.press('Escape');
+      await expect(page).toHaveURL('/fr/charges');
     }
     await visit(page, locale, '/payment-requests', 'office-purchases-payment-requests');
     await expect(page.getByTestId('pr-j1')).toBeVisible();

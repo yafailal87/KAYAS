@@ -69,7 +69,7 @@ export default async function HistoryPage({
     <div>
       <PageHeader title={t('title')} />
       {!seesAll && <p className="mt-2 text-sm text-muted">{t('ownOnly')}</p>}
-      <form method="get" className="mt-4 flex flex-wrap items-end gap-3 text-sm">
+      <form method="get" className="form-band mt-4 flex flex-wrap items-end gap-3 text-sm">
         <label>
           {t('from')}
           <input type="date" name="from" defaultValue={f.from} className={input} />

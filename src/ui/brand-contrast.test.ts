@@ -1,5 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
+import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // KAYAS brand contrast (WCAG 2.x): every text/background pair the UI actually uses, light and dark, read from src/app/tokens.css.
@@ -101,9 +100,7 @@ describe('Citron discipline', () => {
   });
 
   it('no class list in the source puts white text on a Citron fill, or Citron as body text', () => {
-    const files = execFileSync('git', ['ls-files', 'src', '--', '*.tsx', '*.css'], { encoding: 'utf8' })
-      .split('\n')
-      .filter(Boolean);
+    const files = globSync(['src/**/*.tsx', 'src/**/*.css']);
     const offenders: string[] = [];
     for (const f of files) {
       for (const [i, line] of readFileSync(f, 'utf8').split('\n').entries()) {

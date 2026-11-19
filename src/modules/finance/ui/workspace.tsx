@@ -1,166 +1,26 @@
 'use client';
-import { useState, type FormEvent, type ReactNode } from 'react';
-import { useRouter } from 'next/navigation';
-import { Button, Card, Field, Input, Select, Money } from '@/ui';
+import { useState } from 'react';
+import { Button, Card, Field, Input, Money } from '@/ui';
 import { addMonths } from '../domain/period';
 import { financeAmount } from '../domain/input';
 import { steelFlows } from '../domain/forecast';
 import { subtract } from '../domain/money';
 import type { getFinanceReport, getFinanceCash } from '../service/report-service';
 import type { getFinanceReferences } from '../service/reference-service';
+import { Form, Picker, TextField, val } from './forms';
 import { financeLabels } from './labels';
-type Labels = (typeof financeLabels)['fr'] | (typeof financeLabels)['ar'];
 type Report = Awaited<ReturnType<typeof getFinanceReport>>;
 type Cash = Awaited<ReturnType<typeof getFinanceCash>>;
 type References = Awaited<ReturnType<typeof getFinanceReferences>>;
-const val = (d: FormData, k: string) => String(d.get(k) ?? '');
 const optional = (d: FormData, k: string) => val(d, k) || undefined;
-function Form({
-  id,
-  title,
-  l,
-  children,
-  build,
-  endpoint = '/api/finance',
-  onResult,
-}: {
-  id: string;
-  title: string;
-  l: Labels;
-  children: ReactNode;
-  build: (d: FormData) => unknown;
-  endpoint?: string;
-  onResult?: (r: unknown) => void;
-}) {
-  const router = useRouter(),
-    [busy, setBusy] = useState(false),
-    [message, setMessage] = useState(''),
-    [pending, setPending] = useState<unknown>(null),
-    [code, setCode] = useState('');
-  async function send(input: unknown) {
-    setBusy(true);
-    setMessage('');
-    try {
-      const r = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(input),
-        }),
-        body = await r.json();
-      if (body.error === 'STEP_UP_REQUIRED') {
-        setPending(input);
-        return;
-      }
-      if (!r.ok) throw new Error();
-      setPending(null);
-      setMessage((input as { action?: string })?.action === 'simulateSteel' ? l.simulate : l.saved);
-      onResult?.(body);
-      router.refresh();
-    } catch {
-      setMessage(l.refused);
-    } finally {
-      setBusy(false);
-    }
-  }
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    try {
-      void send(build(new FormData(e.currentTarget)));
-    } catch {
-      setMessage(l.refused);
-    }
-  }
-  async function verify(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setBusy(true);
-    try {
-      const r = await fetch('/api/auth/two-factor/verify-totp', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ code }),
-      });
-      if (!r.ok) throw new Error();
-      await send(pending);
-    } catch {
-      setMessage(l.refused);
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <details className="border border-rule bg-surface p-4">
-      <summary className="cursor-pointer font-semibold">{title}</summary>
-      <form data-testid={id} onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
-        {children}
-        <Button type="submit" disabled={busy}>
-          {l.confirm}
-        </Button>
-      </form>
-      {message && (
-        <p role="status" className="mt-3">
-          {message}
-        </p>
-      )}
-      {pending !== null && (
-        <form onSubmit={verify} className="mt-4 space-y-3">
-          <p>{l.stepUp}</p>
-          <Field label={l.code}>
-            <Input
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              inputMode="numeric"
-              pattern="[0-9]{6}"
-              maxLength={6}
-              required
-              autoComplete="one-time-code"
-            />
-          </Field>
-          <Button type="submit" disabled={busy}>
-            {l.verify}
-          </Button>
-          <Button onClick={() => setPending(null)} variant="secondary">
-            {l.cancel}
-          </Button>
-        </form>
-      )}
-    </details>
-  );
-}
 const MoneyField = ({ name, label }: { name: string; label: string }) => (
   <Field label={label}>
     <Input name={name} inputMode="decimal" required dir="ltr" placeholder="0,00" />
   </Field>
 );
-const TextField = ({ name, label, required = true }: { name: string; label: string; required?: boolean }) => (
-  <Field label={label}>
-    <Input name={name} required={required} maxLength={160} />
-  </Field>
-);
 const DateField = ({ name, label, value }: { name: string; label: string; value: string }) => (
   <Field label={label}>
     <Input type="date" name={name} defaultValue={value} required />
-  </Field>
-);
-const Picker = ({
-  name,
-  label,
-  options,
-  empty,
-}: {
-  name: string;
-  label: string;
-  options: { id: string; label: string }[];
-  empty?: string;
-}) => (
-  <Field label={label}>
-    <Select name={name} required={!empty}>
-      {empty && <option value="">{empty}</option>}
-      {options.map((o) => (
-        <option key={o.id} value={o.id}>
-          {o.label}
-        </option>
-      ))}
-    </Select>
   </Field>
 );
 export function FinanceWorkspace({
@@ -188,7 +48,7 @@ export function FinanceWorkspace({
       scenario: { minimumCentimes: number };
       differenceToBankCentimes: number;
     } | null>(null);
-  const tabs = ['report', 'cash', 'entries', 'loans', 'steel', 'materials', 'settings'] as const;
+  const tabs = ['report', 'cash', 'entries', 'loans', 'steel', 'materials'] as const;
   const accounts = cash.accounts.map((a) => ({ id: a.id, label: a.label }));
   const obligations = refs.obligations.map((o) => ({ id: o.id, label: `${o.label} — ${o.due_date}` }));
   const ref = <TextField name="reference" label={l.reference} />;
@@ -198,8 +58,8 @@ export function FinanceWorkspace({
     <Picker name="allocationId" label={l.allocation} options={refs.allocations} empty={l.none} />
   );
   return (
-    <div className="space-y-6">
-      <nav className="flex flex-wrap gap-2" aria-label={l.title}>
+    <div className="finance-workspace space-y-6">
+      <nav className="finance-tabs flex flex-wrap gap-2" aria-label={l.title}>
         {tabs.map((t) => (
           <Button
             key={t}
@@ -230,7 +90,7 @@ export function FinanceWorkspace({
           <p>
             {l.leasing}: {report.leasingTreatment === 'expense' ? l.expensePolicy : l.interestPolicy}
           </p>
-          <div className="overflow-x-auto">
+          <div className="finance-table-scroll overflow-x-auto">
             <table className="w-full min-w-[640px] text-start">
               <thead>
                 <tr>
@@ -297,7 +157,7 @@ export function FinanceWorkspace({
               {l.warning}: {cash.scheduled.shortageDays[0]!.date}
             </p>
           )}
-          <div className="max-h-80 overflow-auto">
+          <div className="finance-table-scroll max-h-80 overflow-auto">
             <table className="w-full">
               <thead>
                 <tr>
@@ -447,9 +307,9 @@ export function FinanceWorkspace({
             {date}
             <TextField name="reason" label={l.reason} />
           </Form>
-          <ul className="space-y-2">
+          <ul className="finance-entry-list">
             {refs.entries.map((e) => (
-              <li key={e.id} className="flex flex-wrap justify-between gap-2 border-b border-rule py-2">
+              <li key={e.id} className="flex flex-wrap justify-between gap-2">
                 <span>
                   {e.entry_date} · {e.source_ref}
                 </span>
@@ -678,79 +538,6 @@ export function FinanceWorkspace({
             />
             {allocation}
             <TextField name="reference" label={l.evidence} />
-          </Form>
-        </section>
-      )}
-
-      {tab === 'settings' && (
-        <section className="space-y-4">
-          <Form
-            id="finance-category"
-            title={l.category}
-            l={l}
-            build={(d) => ({
-              action: 'category',
-              code: val(d, 'code'),
-              label: val(d, 'label'),
-              nature: val(d, 'nature'),
-              kind: val(d, 'kind'),
-            })}
-          >
-            <TextField name="code" label={l.reference} />
-            <TextField name="label" label={l.label} />
-            <Picker
-              name="nature"
-              label={l.kind}
-              options={[
-                { id: 'fixed', label: l.fixed },
-                { id: 'variable', label: l.variable },
-              ]}
-            />
-            <Picker
-              name="kind"
-              label={l.kind}
-              options={[
-                { id: 'expense', label: l.expense },
-                { id: 'pumping', label: l.pumping },
-              ]}
-            />
-          </Form>
-          <Form
-            id="finance-allocation"
-            title={l.allocation}
-            l={l}
-            build={(d) => ({
-              action: 'allocation',
-              label: val(d, 'label'),
-              weights: Object.fromEntries(plants.map((p) => [p.id, Number(val(d, p.id))])),
-            })}
-          >
-            <TextField name="label" label={l.label} />
-            {plants.map((p) => (
-              <Field key={p.id} label={`${p.name} — ${l.weight}`}>
-                <Input name={p.id} type="number" min={0} step={1} defaultValue={1} required />
-              </Field>
-            ))}
-          </Form>
-          <Form
-            id="finance-policy"
-            title={l.leasing}
-            l={l}
-            endpoint="/api/finance-configuration"
-            build={(d) => ({
-              action: 'configure',
-              enabled: true,
-              leasingTreatment: val(d, 'leasingTreatment'),
-            })}
-          >
-            <Picker
-              name="leasingTreatment"
-              label={l.leasing}
-              options={[
-                { id: 'expense', label: l.expensePolicy },
-                { id: 'principal_interest', label: l.interestPolicy },
-              ]}
-            />
           </Form>
         </section>
       )}

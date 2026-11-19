@@ -7,6 +7,7 @@ import { directionOf, routing } from '@/i18n/routing';
 import { TrainingBanner } from '@/modules/platform-security/ui/training-banner';
 import { FakeDataBanner } from '@/modules/platform-security/ui/fake-data-banner';
 import { ToastProvider } from '@/ui';
+import { localRoleOrigin } from '../shell/local-roles';
 import '../globals.css';
 
 export const metadata: Metadata = {
@@ -40,13 +41,18 @@ export default async function LocaleLayout({
   if (!hasLocale(routing.locales, locale)) notFound();
   setRequestLocale(locale);
   const t = await getTranslations('shell');
+  const localDemo = localRoleOrigin() !== null;
 
   return (
     <html lang={locale} dir={directionOf(locale)}>
       <body>
         <NextIntlClientProvider>
-          <TrainingBanner />
-          <FakeDataBanner />
+          {!localDemo && (
+            <>
+              <TrainingBanner />
+              <FakeDataBanner />
+            </>
+          )}
           <ToastProvider dismissLabel={t('dismiss')}>{children}</ToastProvider>
         </NextIntlClientProvider>
       </body>

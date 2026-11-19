@@ -37,7 +37,10 @@ export function FilterBar({
       method="get"
       role="search"
       aria-label={label}
-      className={cn('form-band mb-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4', className)}
+      className={cn(
+        'list-filter form-band mb-4 grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-4',
+        className,
+      )}
       {...rest}
     >
       {children}
@@ -77,7 +80,7 @@ export function StatusChips({
   label: string;
 }) {
   return (
-    <nav aria-label={label} className="mb-4 flex flex-wrap gap-2" data-testid="status-chips">
+    <nav aria-label={label} className="list-status mb-4 flex flex-wrap gap-2" data-testid="status-chips">
       {chips.map((c) => {
         const on = c.value === current;
         return (

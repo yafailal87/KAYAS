@@ -12,17 +12,12 @@ type Result = { ok: true } | { ok: false; error: string };
 /** The cases of §8: what happened, what the tracking showed, and the redirect or loss to decide. Quantities only. */
 export function CancellationsBoard({
   cases,
-  policy,
   canDecide,
-  canSetPolicy,
   decide,
-  setPolicy,
   candidates,
 }: {
   cases: CancellationCase[];
-  policy: { plantMayDecide: boolean; clientCharged: boolean };
   canDecide: boolean;
-  canSetPolicy: boolean;
   decide: (input: {
     caseId: string;
     decision: 'redirect' | 'loss' | 'return_extra' | 'join' | 'replacement_truck';
@@ -30,14 +25,13 @@ export function CancellationsBoard({
     lossFuelL?: number;
     lossMinutes?: number;
   }) => Promise<Result>;
-  setPolicy: ((input: { plantMayDecide: boolean; clientCharged: boolean }) => Promise<Result>) | null;
   candidates: (caseId: string) => Promise<RedirectCandidate[]>;
 }) {
   const t = useTranslations('cancellations');
   const router = useRouter();
   const [message, setMessage] = useState<string | null>(null);
   const [options, setOptions] = useState<Record<string, RedirectCandidate[]>>({});
-  // A decision or a policy change needs a fresh second factor (F03): the dialog opens, then the same action runs again.
+  // Decisions require a fresh second factor (F03), then the original action runs again.
   const [retry, setRetry] = useState<(() => Promise<void>) | null>(null);
 
   async function settle(run: () => Promise<Result>, again: () => Promise<void>) {
@@ -60,36 +54,6 @@ export function CancellationsBoard({
         <p role="alert" className="text-sm text-danger" data-testid="cancellations-error">
           {message}
         </p>
-      )}
-      {setPolicy && canSetPolicy && (
-        <form
-          className="flex flex-wrap items-center gap-4 text-sm"
-          data-testid="cancellation-policy"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const f = new FormData(e.currentTarget);
-            const input = {
-              plantMayDecide: f.get('plantMayDecide') === 'on',
-              clientCharged: f.get('clientCharged') === 'on',
-            };
-            const save = (): Promise<void> =>
-              settle(
-                () => setPolicy(input),
-                () => save(),
-              );
-            await save();
-          }}
-        >
-          <label>
-            <input type="checkbox" name="plantMayDecide" defaultChecked={policy.plantMayDecide} />{' '}
-            {t('policy.plantMayDecide')}
-          </label>
-          <label>
-            <input type="checkbox" name="clientCharged" defaultChecked={policy.clientCharged} />{' '}
-            {t('policy.clientCharged')}
-          </label>
-          <Button type="submit">{t('policy.save')}</Button>
-        </form>
       )}
       <section>
         <h2 className="text-lg font-semibold">{t('open')}</h2>

@@ -95,11 +95,11 @@ export function TimingBoardPanel(props: TimingBoardProps) {
       {props.trucks.map((truck) => (
         <article
           key={truck.truckId}
-          className="rounded border border-rule p-3"
+          className="module-surface p-3"
           data-testid={`timing-truck-${truck.truckCode}`}
         >
           <header className="flex flex-wrap items-center gap-3">
-            <h3 className="text-lg font-bold">
+            <h3 className="text-lg font-semibold">
               <bdi dir="ltr">{truck.truckCode}</bdi>
             </h3>
             <span data-testid={`timing-status-${truck.truckCode}`}>{t(`status.${truck.status}`)}</span>
@@ -320,7 +320,7 @@ function Estimates(props: TimingBoardProps) {
   const [reason, setReason] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   return (
-    <details className="rounded border border-rule p-3" data-testid="timing-estimates">
+    <details className="module-surface p-3" data-testid="timing-estimates">
       <summary className="cursor-pointer font-semibold">{t('estimatesTitle')}</summary>
       <p className="my-2 text-sm text-muted">{t('estimatesIntro')}</p>
       <ul className="space-y-1 text-sm">
@@ -403,7 +403,7 @@ function Stats({ stats }: { stats: DelayStats }) {
   const empty = stats.byStep.every((s) => s.taps === 0) || stats.byStep.length === 0;
   const fmt = (n: number | null) => (n === null ? '—' : `${n > 0 ? '+' : ''}${n}`);
   return (
-    <details className="rounded border border-rule p-3" data-testid="timing-stats">
+    <details className="module-surface p-3" data-testid="timing-stats">
       <summary className="cursor-pointer font-semibold">{t('statsTitle')}</summary>
       <p className="my-2 text-sm text-muted">{t('statsIntro')}</p>
       {empty ? (

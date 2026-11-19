@@ -1,10 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
 import createMiddleware from 'next-intl/middleware';
+import { CLIENT_PATH_HEADER, clientsHref, matchClientsPath } from './i18n/client-paths';
 import { routing } from './i18n/routing';
 import { firstBootAllows } from './lib/first-boot';
 import { contentSecurityPolicy, newNonce, securityHeaders } from './lib/security-headers';
 
 const handleI18nRouting = createMiddleware(routing);
+const handleUnprefixedFrench = createMiddleware({
+  ...routing,
+  localePrefix: 'as-needed',
+  localeDetection: false,
+});
 
 /**
  * Every page and API request: security headers (AC-SEC-13). Pages also get a per-request CSP nonce, passed to Next.js
@@ -38,7 +44,18 @@ export default function proxy(request: NextRequest) {
   headers.set('x-nonce', nonce);
   headers.set('Content-Security-Policy', csp);
 
-  const response = handleI18nRouting(new NextRequest(request, { headers }));
+  headers.delete(CLIENT_PATH_HEADER);
+  const clients = matchClientsPath(request.nextUrl.pathname);
+  if (clients) headers.set(CLIENT_PATH_HEADER, request.nextUrl.pathname + request.nextUrl.search);
+  const handleRouting = clients?.unprefixed ? handleUnprefixedFrench : handleI18nRouting;
+  let response: NextResponse;
+  if (clients?.legacy) {
+    const target = request.nextUrl.clone();
+    target.pathname = clientsHref(clients.locale, clients.id);
+    response = NextResponse.redirect(target);
+  } else {
+    response = handleRouting(new NextRequest(request, { headers }));
+  }
   response.headers.set('Content-Security-Policy', csp);
   for (const [name, value] of Object.entries(fixed)) response.headers.set(name, value);
   return response;

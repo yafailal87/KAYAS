@@ -66,7 +66,7 @@ export function InvoiceForm({ createAction }: { createAction: (input: unknown) =
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      className="mt-6 max-w-xl space-y-4"
+      className="module-surface mt-6 max-w-xl space-y-4 p-4 sm:p-5"
       data-testid="invoice-form"
       noValidate
     >

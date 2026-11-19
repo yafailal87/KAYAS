@@ -83,6 +83,8 @@ test('the owner enters the legal identity, invoices a delivered order, prints it
   await expect(page.getByTestId('invoice-totals')).toContainText('5 904,00');
   await expect(page.getByTestId('invoice-terms')).toContainText('60 jours');
   // The print is audited as an export (the browser's own dialog is stubbed).
+  await page.getByRole('dialog').getByTestId('record-full-page').click();
+  await expect(page).toHaveURL(/\/fr\/invoices\/[^/?]+$/);
   await page.evaluate(() => {
     window.print = () => undefined;
   });

@@ -12,6 +12,7 @@ const name = `Client Prix E2E ${Date.now()}`;
 test('the owner gives a client a price override with a reason, in French', async ({ page }) => {
   await loginOwner(page, 'fr');
   await goNav(page, 'clients-link');
+  await page.getByTestId('client-add').click();
   const create = page.getByTestId('client-new');
   await create.locator('input[name=name]').fill(name);
   await create.locator('button[type=submit]').click();
@@ -49,6 +50,7 @@ test('the overrides panel renders right-to-left in Arabic', async ({ page }) => 
   await loginOwner(page, 'ar');
   await goNav(page, 'clients-link');
   const arabic = `زبون الأسعار ${Date.now()}`;
+  await page.getByTestId('client-add').click();
   const create = page.getByTestId('client-new');
   await create.locator('input[name=name]').fill(arabic);
   await create.locator('button[type=submit]').click();

@@ -50,7 +50,7 @@ export default async function FuelPage({
   return (
     <div className="space-y-10">
       <PageHeader title={t('title')} description={t('intro')} />
-      <form method="get" className="flex flex-wrap items-end gap-3" data-testid="fuel-range-form">
+      <form method="get" className="form-band flex flex-wrap items-end gap-3" data-testid="fuel-range-form">
         <label className="block">
           <span className="field-label">{t('from')}</span>
           <Input type="date" name="from" defaultValue={from} dir="ltr" data-testid="fuel-from" />

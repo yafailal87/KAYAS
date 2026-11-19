@@ -302,6 +302,33 @@ export async function listInvoices(appPool: pg.Pool, actor: SessionUser): Promis
   }));
 }
 
+/** Product totals from the original invoice lines, excluding fully credited invoices. */
+export async function listInvoicedRevenueByProduct(
+  appPool: pg.Pool,
+  actor: SessionUser,
+  from: string,
+  to: string,
+): Promise<{ label: string; amount: number }[]> {
+  await require(appPool, actor, 'invoices.read');
+  const { rows } = await inRequest(appPool, actor, (tx) =>
+    tx.query<{ label: string; amount: string }>(
+      `select t.code as label, sum(l.line_ht_centimes)::text as amount
+         from invoice i
+         join invoice_line l on l.invoice_id = i.id
+         join delivery d on d.id = l.delivery_id
+         join sales_order o on o.id = d.order_id
+         join concrete_type t on t.id = o.concrete_type_id
+        where i.invoice_date between $1::date and $2::date
+          and i.credit_note_of is null
+          and not exists (select 1 from invoice credit where credit.credit_note_of = i.id)
+        group by t.code
+        order by sum(l.line_ht_centimes) desc, t.code`,
+      [from, to],
+    ),
+  );
+  return rows.map(({ label, amount }) => ({ label, amount: Number(amount) }));
+}
+
 export interface InvoiceDocument {
   invoice: InvoiceView;
   /** The number of the invoice a credit note cancels. */

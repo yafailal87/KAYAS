@@ -66,7 +66,29 @@ export function TableShell({
   }, []);
   return (
     <div className="table-wrap scroll-hint">
-      <table ref={ref} data-mobile={mobile} className={cn('data-table', className)} {...rest} />
+      <table
+        ref={ref}
+        data-mobile={mobile}
+        className={cn('data-table', className)}
+        {...rest}
+        onClick={(event) => {
+          rest.onClick?.(event);
+          const target = event.target;
+          if (
+            event.defaultPrevented ||
+            !(target instanceof Element) ||
+            target.closest('a,button,input,select,textarea,label,summary,[contenteditable]') ||
+            window.getSelection()?.isCollapsed === false
+          ) {
+            return;
+          }
+          const trigger = target
+            .closest('tr.record-row')
+            ?.querySelector<HTMLElement>('[data-record-trigger]');
+          trigger?.focus({ preventScroll: true });
+          trigger?.click();
+        }}
+      />
     </div>
   );
 }

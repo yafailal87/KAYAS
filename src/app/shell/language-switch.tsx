@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { clientsHref, matchClientsPath } from '@/i18n/client-paths';
 import { setMyLocaleAction } from './locale-actions';
 
 const LABELS = { fr: 'Français', ar: 'العربية', ary: 'الدارجة' } as const;
@@ -31,7 +32,12 @@ export function LanguageSwitch({
               className={l === locale ? 'btn font-bold' : 'btn'}
               onClick={async () => {
                 const r = await setMyLocaleAction(l);
-                if (r.ok) window.location.assign(pathname.replace(/^\/(fr|ar|ary)(?=\/|$)/, `/${l}`));
+                if (!r.ok) return;
+                const clientPath = matchClientsPath(pathname);
+                const target = clientPath
+                  ? clientsHref(l, clientPath.id)
+                  : pathname.replace(/^\/(fr|ar|ary)(?=\/|$)/, `/${l}`);
+                window.location.assign(target + window.location.search + window.location.hash);
               }}
             >
               {LABELS[l]}

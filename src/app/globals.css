@@ -23,6 +23,15 @@
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
+  unicode-range: U+0600-06FF, U+0750-077F, U+0870-08FF, U+FB50-FDFF, U+FE70-FEFF;
+}
+
+@font-face {
+  font-family: 'Noto Sans';
+  src: url('/fonts/noto-sans-variable.ttf') format('truetype');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
 }
 
 @layer base {
@@ -80,11 +89,11 @@
   bdi {
     unicode-bidi: isolate;
   }
-  /* A section is a ruled block: 3px ink rule on top, then spacing. Form bands and nested sections opt out. */
+  /* Shells can set section spacing. Form bands and nested sections opt out. */
   main section:not(.band, .form-band) {
-    border-block-start: 3px solid var(--color-structure);
-    padding-block-start: 1rem;
-    margin-block-start: 2rem;
+    border-block-start: var(--section-rule-width, 3px) solid var(--color-structure);
+    padding-block-start: var(--section-start-padding, 1rem);
+    margin-block-start: var(--section-start-margin, 2rem);
   }
   main section:not(.band, .form-band) section {
     border-block-start: 0;

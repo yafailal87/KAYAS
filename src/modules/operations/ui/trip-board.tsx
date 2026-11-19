@@ -121,7 +121,7 @@ export function TripBoard({
       {trips.map((trip) => (
         <li
           key={trip.id}
-          className="border border-rule bg-surface p-4"
+          className="module-surface p-4"
           data-testid={`trip-${trip.orderCode}-${trip.plan.loadMin}-${trip.truckCode}`}
           data-next={trip.next ?? 'done'}
         >

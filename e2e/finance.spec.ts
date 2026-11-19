@@ -10,10 +10,21 @@ const configure = (page: import('@playwright/test').Page, enabled: boolean) =>
 test('owner enables finance, records a fixed expense and downloads a real Excel export', async ({ page }) => {
   await loginOwner(page, 'fr');
   expect((await page.goto('/fr/finance'))?.status()).toBe(404);
+  expect((await page.goto('/fr/configuration/finance'))?.status()).toBe(404);
   expect((await configure(page, true)).status()).toBe(200);
   await page.goto('/fr/finance');
   await expect(page.getByTestId('finance-report')).toBeVisible();
   await expect(page.getByTestId('finance-link')).toBeVisible();
+  await expect(page.getByTestId('finance-tab-settings')).toHaveCount(0);
+  await page.getByTestId('finance-configuration-shortcut').click();
+  await expect(page).toHaveURL('/fr/configuration/finance');
+  for (const id of ['finance-category', 'finance-allocation', 'finance-policy']) {
+    const settingsForm = page.getByTestId(id);
+    await settingsForm.locator('..').locator('summary').click();
+    await expect(settingsForm).toBeVisible();
+  }
+  await page.getByRole('main').getByRole('link', { name: 'Gestion financière' }).click();
+  await expect(page.getByTestId('finance-report')).toBeVisible();
   await page.getByTestId('finance-tab-entries').click();
   const form = page.getByTestId('finance-entry');
   await form.locator('..').locator('summary').click();
@@ -48,6 +59,7 @@ test('Arabic phone layout and module-off behavior', async ({ page }) => {
   await page.screenshot({ path: '.logs/finance-ar-phone.png', fullPage: true });
   expect((await configure(page, false)).status()).toBe(200);
   expect((await page.goto('/ar/finance'))?.status()).toBe(404);
+  expect((await page.goto('/ar/configuration/finance'))?.status()).toBe(404);
   await expect(page.getByTestId('finance-link')).toHaveCount(0);
   await page.goto('/ar/day-close');
   await expect(page.getByTestId('dayclose-cash')).toHaveCount(0);

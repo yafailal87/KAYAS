@@ -108,6 +108,8 @@ test('the owner opens that invoice: grouped by product, the BL listed, the total
   await expect(page.getByTestId('invoice-group-bls')).toContainText(blNo);
   await expect(page.getByTestId('invoice-totals')).toContainText('7 488,00');
   // Search by number finds the invoice by its prefix, with a link that opens it.
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByTestId('search-box').fill(invoiceNumber.slice(0, 9));
   await page.getByTestId('search-box').press('Enter');
   await expect(page.getByTestId(`search-hit-${invoiceNumber}`)).toBeVisible();

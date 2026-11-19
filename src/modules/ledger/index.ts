@@ -34,6 +34,7 @@ export {
   insertInvoiceRows,
   type InvoiceView,
   listInvoices,
+  listInvoicedRevenueByProduct,
 } from './service/invoice-service';
 export {
   type ApprovalCard,

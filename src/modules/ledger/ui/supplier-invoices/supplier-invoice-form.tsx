@@ -128,7 +128,7 @@ export function SupplierInvoiceForm({
   return (
     <form
       onSubmit={(e) => void submit(e)}
-      className="mt-6 max-w-3xl space-y-4"
+      className="module-surface mt-6 max-w-3xl space-y-4 p-4 sm:p-5"
       data-testid="si-form"
       noValidate
     >

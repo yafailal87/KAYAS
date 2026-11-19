@@ -121,7 +121,11 @@ export function PaymentForm({
   }
 
   return (
-    <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-5" data-testid="payment-form">
+    <form
+      onSubmit={(e) => void submit(e)}
+      className="module-surface mt-6 space-y-5 p-4 sm:p-5"
+      data-testid="payment-form"
+    >
       <p className="text-sm text-muted">{t('blindNote')}</p>
       <div className="flex gap-4" role="radiogroup" aria-label={t('direction')}>
         {(['in', 'out'] as const).map((d) => (

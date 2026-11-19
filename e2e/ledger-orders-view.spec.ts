@@ -34,6 +34,8 @@ test('the owner enters an order at another price, reads it in the list and the d
   const row = page.getByTestId(`order-${code}`);
   await expect(row).toContainText('4 200,00');
   await row.getByRole('link', { name: code }).click();
+  const detail = page.getByRole('dialog', { name: `Commande ${code}` });
+  await expect(detail).toBeVisible();
   await expect(page.getByTestId('order-head')).toContainText('700,00');
   await expect(page.getByTestId('order-head')).toContainText('Remise exceptionnelle (test)');
   // The 50 % advance is due on the order date: today, not yet covered; the delivery half is due today too.
@@ -45,6 +47,9 @@ test('the owner enters an order at another price, reads it in the list and the d
   await page.getByTestId('order-cancel-confirm').click();
   await expect(page.getByTestId('order-cancelled')).toBeVisible();
   await expect(page.getByTestId('plan-item-1')).toHaveAttribute('data-state', 'cancelled');
+  await page.keyboard.press('Escape');
+  await expect(page).toHaveURL('/fr/orders');
+  await expect(row).toContainText('Annulée');
   await logout(page);
 });
 

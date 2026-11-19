@@ -47,7 +47,7 @@ export default async function AnalyticsPage({
           </a>
         </p>
       )}
-      <form method="get" className="flex flex-wrap items-end gap-3" data-testid="analytics-form">
+      <form method="get" className="form-band flex flex-wrap items-end gap-3" data-testid="analytics-form">
         <label className="block">
           <span className="field-label">{t('from')}</span>
           <Input type="date" name="from" defaultValue={from} dir="ltr" data-testid="analytics-from" />

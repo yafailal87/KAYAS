@@ -285,7 +285,7 @@ export function OrderForm({
     <form onSubmit={(e) => void submit(e)} className="mt-6 space-y-5" data-testid="order-form">
       {!previewAction && <p className="text-sm text-muted">{t('blindNote')}</p>}
 
-      <ol className="flex gap-2" aria-label={t('flow.steps')} data-testid="order-steps">
+      <ol className="workflow-steps flex gap-2" aria-label={t('flow.steps')} data-testid="order-steps">
         {([1, 2, 3] as const).map((n) => (
           <li key={n} className="min-w-0 flex-1">
             <button
@@ -310,7 +310,11 @@ export function OrderForm({
       </ol>
 
       {step === 1 && (
-        <section className="space-y-4" aria-labelledby="order-step-title" data-testid="order-step-lines">
+        <section
+          className="module-surface space-y-4 p-4 sm:p-5"
+          aria-labelledby="order-step-title"
+          data-testid="order-step-lines"
+        >
           <h2 id="order-step-title" className="text-xl">
             {t('flow.lines')}
           </h2>
@@ -418,7 +422,11 @@ export function OrderForm({
       )}
 
       {step === 2 && (
-        <section className="space-y-4" aria-labelledby="order-step-title" data-testid="order-step-delivery">
+        <section
+          className="module-surface space-y-4 p-4 sm:p-5"
+          aria-labelledby="order-step-title"
+          data-testid="order-step-delivery"
+        >
           <h2 id="order-step-title" className="text-xl">
             {t('flow.delivery')}
           </h2>
@@ -536,7 +544,11 @@ export function OrderForm({
       )}
 
       {step === 3 && (
-        <section className="space-y-5" aria-labelledby="order-step-title" data-testid="order-step-summary">
+        <section
+          className="module-surface space-y-5 p-4 sm:p-5"
+          aria-labelledby="order-step-title"
+          data-testid="order-step-summary"
+        >
           <h2 id="order-step-title" className="text-xl">
             {t('flow.summary')}
           </h2>

@@ -15,6 +15,7 @@ export interface OrderRow {
   deliveredL: number;
   orderDate: string;
   deliveryDate: string;
+  unitPriceHtCentimes: number;
   totalTtcCentimes: number;
   coveredCentimes: number;
   /** What is past its due date and not covered, over the plan items. */
@@ -44,6 +45,7 @@ export async function listOrders(
       delivered_l: string;
       order_date: string;
       delivery_date: string;
+      unit: string;
       total: string;
       covered: string;
       overdue: string;
@@ -53,7 +55,7 @@ export async function listOrders(
       `select o.id, o.code, o.client_id, c.code as client_code, c.name as client_name, t.code as type_code, o.discharge_method, o.volume_l,
               coalesce((select sum(g.volume_l) from delivered_load g where g.order_id = o.id), 0)::text as delivered_l,
               to_char(o.order_date, 'YYYY-MM-DD') as order_date, to_char(o.delivery_date, 'YYYY-MM-DD') as delivery_date,
-              o.total_ttc_centimes::text as total,
+              o.unit_price_ht_centimes::text as unit, o.total_ttc_centimes::text as total,
               coalesce((select sum(a.amount_centimes) from allocation a join payment_plan_item i on i.id = a.payment_plan_item_id
                          where i.order_id = o.id), 0)::text as covered,
               coalesce((select sum(i.amount_centimes - coalesce((select sum(a.amount_centimes) from allocation a where a.payment_plan_item_id = i.id), 0))
@@ -84,6 +86,7 @@ export async function listOrders(
     deliveredL: Number(r.delivered_l),
     orderDate: r.order_date,
     deliveryDate: r.delivery_date,
+    unitPriceHtCentimes: Number(r.unit),
     totalTtcCentimes: Number(r.total),
     coveredCentimes: Number(r.covered),
     overdueCentimes: Number(r.cancelled ? 0 : r.overdue),
@@ -94,7 +97,6 @@ export async function listOrders(
 
 export interface OrderDetail {
   order: OrderRow & {
-    unitPriceHtCentimes: number;
     vatRateBp: number;
     totalHtCentimes: number;
     totalVatCentimes: number;

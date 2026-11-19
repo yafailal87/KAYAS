@@ -26,9 +26,9 @@ export const ERASE_PENDING_KEY = 'kayas_erase_pending';
 /** R15B-02: set when this phone signed out and the server has not confirmed it (it holds no data; a wipe does not remove it). */
 export const SIGNED_OUT_KEY = 'bb_field_signed_out';
 
-// The service worker keeps only the app shell and static files (bb-field-v2). Anything from the API, and every older cache version (the
+// The service worker keeps only the app shell and static files (bb-field-v3). Anything from the API, and every older cache version (the
 // first one kept the day), is erased; the shell stays so that the app still opens offline to its sign-in.
-const SHELL_CACHE = 'bb-field-v2';
+const SHELL_CACHE = 'bb-field-v3';
 async function wipeCaches(): Promise<void> {
   try {
     if (typeof caches === 'undefined') return;

@@ -50,11 +50,11 @@ export async function ForecastChart({
   const basePath = days.map((d, i) => `${i === 0 ? 'M' : 'L'}${i * W + W / 2},${y(d.base)}`).join(' ');
 
   return (
-    <figure className="space-y-3" data-testid="forecast-chart">
+    <figure className="operational-forecast space-y-3" data-testid="forecast-chart">
       <figcaption className="flex flex-wrap items-center gap-x-6 gap-y-1 text-sm">
         <span className="inline-flex items-center gap-2">
           <svg width="14" height="14" aria-hidden="true">
-            <rect width="14" height="14" fill="var(--color-ok)" />
+            <rect width="14" height="14" rx="3" fill="var(--chart-green, var(--color-ok))" />
           </svg>
           {t('forecast.above')}
         </span>
@@ -156,7 +156,8 @@ export async function ForecastChart({
                     y={barTop}
                     width={W * 0.5}
                     height={barH}
-                    fill={d.base >= 0 ? 'var(--color-ok)' : 'url(#hatch)'}
+                    fill={d.base >= 0 ? 'var(--chart-green, var(--color-ok))' : 'url(#hatch)'}
+                    rx={3}
                     stroke={d.base >= 0 ? 'none' : 'var(--color-status-late)'}
                     strokeWidth="1.5"
                     vectorEffect="non-scaling-stroke"

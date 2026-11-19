@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { LogoutButton } from '@/modules/platform-security/ui/logout-button';
 import { LanguageSwitch } from './language-switch';
@@ -10,6 +11,7 @@ export function UserMenu({
   roleLabel,
   menuLabel,
   languageLabel,
+  financeEnrolLabel,
   darija,
   locale,
 }: {
@@ -17,6 +19,7 @@ export function UserMenu({
   roleLabel: string;
   menuLabel: string;
   languageLabel: string;
+  financeEnrolLabel?: string;
   /** Darija is offered once its module flag is on (or when the account already uses it). */
   darija: boolean;
   locale: string;
@@ -61,6 +64,15 @@ export function UserMenu({
             <span className="block text-xs text-muted">{roleLabel}</span>
           </p>
           <LanguageSwitch locale={locale} label={languageLabel} darija={darija} />
+          {financeEnrolLabel && (
+            <Link
+              href={`/${locale}/enrol`}
+              className="block px-2 py-2 text-sm underline"
+              onClick={() => setOpen(false)}
+            >
+              {financeEnrolLabel}
+            </Link>
+          )}
           <LogoutButton locale={locale} />
         </div>
       )}

@@ -5,11 +5,10 @@ import { listPlants } from '@/modules/master-data';
 import { getStockLevels, listStockAdjustments } from '@/modules/operations';
 import { CountForm } from '@/modules/operations/ui/count-form';
 import { formatStockQty } from '@/modules/operations/ui/format';
-import { ThresholdForm } from '@/modules/operations/ui/threshold-form';
 import { can } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { EmptyState, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
-import { countAction, thresholdAction } from './actions';
+import { buttonClass, EmptyState, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
+import { countAction } from './actions';
 
 /** Stock of every component, summed from its movements, with its status against the low threshold. Quantities only. */
 export default async function StockPage({
@@ -31,11 +30,27 @@ export default async function StockPage({
   const canCount = can(user.role, 'stock.count');
   const adjustments = await listStockAdjustments(getPool('app'), user);
   const t = await getTranslations('operations.stock');
+  const settings = await getTranslations('configuration');
+  const settingsHref = `/${locale}/configuration/stock${picked ? `?plant=${picked.id}` : ''}`;
   // The extra column only appears while something has arrived and is usable but not documented yet (§16.7).
   const anyPending = levels.some((l) => l.arrivedPending > 0);
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader
+        title={t('title')}
+        description={t('intro')}
+        actions={
+          canSet && (
+            <Link
+              href={settingsHref}
+              className={buttonClass('secondary')}
+              data-testid="stock-threshold-settings"
+            >
+              {settings('stockThresholds')}
+            </Link>
+          )
+        }
+      />
       {plants.length > 0 && (
         <nav aria-label={t('plants')} className="mb-4 flex flex-wrap gap-2" data-testid="stock-plants">
           {[{ id: null, label: t('plantTotal') }, ...plants.map((p) => ({ id: p.id, label: p.name }))].map(
@@ -65,7 +80,6 @@ export default async function StockPage({
               {anyPending && <Th numeric>{t('usable')}</Th>}
               <Th numeric>{t('threshold')}</Th>
               <Th>{t('status')}</Th>
-              {canSet && (plants.length === 0 || picked) && <Th>{t('setThreshold')}</Th>}
               {canCount && (plants.length === 0 || picked) && <Th>{t('count')}</Th>}
             </tr>
           </thead>
@@ -95,16 +109,6 @@ export default async function StockPage({
                       {t(`statuses.${l.status}`)}
                     </StatusPill>
                   </Td>
-                  {canSet && (plants.length === 0 || picked) && (
-                    <Td>
-                      <ThresholdForm
-                        componentId={l.componentId}
-                        baseUnit={l.baseUnit}
-                        plantId={picked?.id}
-                        save={thresholdAction}
-                      />
-                    </Td>
-                  )}
                   {canCount && (plants.length === 0 || picked) && (
                     <Td>
                       <CountForm
