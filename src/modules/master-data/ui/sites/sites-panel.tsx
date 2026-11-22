@@ -11,6 +11,7 @@ export interface SiteRow {
   id: string;
   label: string;
   address: string;
+  contact?: string;
   zoneId: string;
 }
 
@@ -21,10 +22,14 @@ export function SitesPanel({
   clientId,
   sites,
   zones,
+  compact = false,
+  editable = true,
 }: {
   clientId: string;
   sites: SiteRow[];
   zones: { id: string; name: string }[];
+  compact?: boolean;
+  editable?: boolean;
 }) {
   const t = useTranslations('masterData.sites');
   const router = useRouter();
@@ -42,6 +47,7 @@ export function SitesPanel({
     const result = await action({
       label: String(data.get('label') ?? ''),
       address: String(data.get('address') ?? ''),
+      contact: String(data.get('contact') ?? ''),
       zoneId: String(data.get('zoneId') ?? ''),
     });
     if (result.ok) {
@@ -72,6 +78,10 @@ export function SitesPanel({
         <input name="address" defaultValue={site?.address} maxLength={500} className={input} />
       </label>
       <label className="block">
+        <span className="field-label">{t('contact')}</span>
+        <input name="contact" defaultValue={site?.contact} maxLength={160} className={input} />
+      </label>
+      <label className="block">
         <span className="field-label">{t('zone')}</span>
         <select name="zoneId" defaultValue={site?.zoneId ?? ''} className={input}>
           <option value="">—</option>
@@ -92,72 +102,83 @@ export function SitesPanel({
       <h2 className="text-xl">{t('title')}</h2>
       <div className="mt-3 space-y-3">
         <Notice message={message} testId="site-message" />
-        {open === 'new' ? (
-          <form
-            onSubmit={(e) => void submit('new', e, (value) => createSiteAction(clientId, value))}
-            className="form-band grid gap-3 sm:grid-cols-3"
-            data-testid="site-new"
-          >
-            {fields()}
-            <div className="flex items-end gap-3">
-              <button type="submit" className="btn btn-primary btn-sm">
-                {t('add')}
-              </button>
-              <CancelButton onClick={() => setOpen(null)} />
-            </div>
-            <Notice message={message} id="new" testId="site-message" />
-          </form>
+        {editable &&
+          (open === 'new' ? (
+            <form
+              onSubmit={(e) => void submit('new', e, (value) => createSiteAction(clientId, value))}
+              className="form-band grid gap-3 sm:grid-cols-3"
+              data-testid="site-new"
+            >
+              {fields()}
+              <div className="flex items-end gap-3">
+                <button type="submit" className="btn btn-primary btn-sm">
+                  {t('add')}
+                </button>
+                <CancelButton onClick={() => setOpen(null)} />
+              </div>
+              <Notice message={message} id="new" testId="site-message" />
+            </form>
+          ) : (
+            <AddButton label={t('add')} onClick={() => setOpen('new')} testId="site-add" />
+          ))}
+        {compact && sites.length === 0 ? (
+          <p className="client-record-empty">{t('empty')}</p>
         ) : (
-          <AddButton label={t('add')} onClick={() => setOpen('new')} testId="site-add" />
-        )}
-        <Table>
-          <thead>
-            <tr>
-              <Th>{t('label')}</Th>
-              <Th>{t('address')}</Th>
-              <Th>{t('zone')}</Th>
-              <ActionsTh />
-            </tr>
-          </thead>
-          <tbody>
-            {sites.map((site) => (
-              <tr key={site.id} data-testid={`site-${site.label}`}>
-                {open === site.id ? (
-                  <FormRow columns={4}>
-                    <form
-                      onSubmit={(e) => void submit(site.id, e, (value) => updateSiteAction(site.id, value))}
-                      className="grid gap-3 py-2 sm:grid-cols-3"
-                    >
-                      {fields(site)}
-                      <div className="flex items-end gap-3">
-                        <button type="submit" className="btn btn-primary btn-sm">
-                          {t('save')}
-                        </button>
-                        <CancelButton onClick={() => setOpen(null)} />
-                      </div>
-                      <Notice message={message} id={site.id} testId="site-message" />
-                    </form>
-                  </FormRow>
-                ) : (
-                  <>
-                    <td className="font-medium">
-                      <bdi>{site.label}</bdi>
-                    </td>
-                    <td>
-                      <bdi>{site.address}</bdi>
-                    </td>
-                    <td>
-                      <bdi>{zoneName.get(site.zoneId) ?? ''}</bdi>
-                    </td>
-                    <td className="text-end">
-                      <EditButton onClick={() => setOpen(site.id)} testId="site-edit" />
-                    </td>
-                  </>
-                )}
+          <Table>
+            <thead>
+              <tr>
+                <Th>{t('label')}</Th>
+                <Th>{t('address')}</Th>
+                <Th>{t('contact')}</Th>
+                <Th>{t('zone')}</Th>
+                {editable && <ActionsTh />}
               </tr>
-            ))}
-          </tbody>
-        </Table>
+            </thead>
+            <tbody>
+              {sites.map((site) => (
+                <tr key={site.id} data-testid={`site-${site.label}`}>
+                  {editable && open === site.id ? (
+                    <FormRow columns={5}>
+                      <form
+                        onSubmit={(e) => void submit(site.id, e, (value) => updateSiteAction(site.id, value))}
+                        className="grid gap-3 py-2 sm:grid-cols-3"
+                      >
+                        {fields(site)}
+                        <div className="flex items-end gap-3">
+                          <button type="submit" className="btn btn-primary btn-sm">
+                            {t('save')}
+                          </button>
+                          <CancelButton onClick={() => setOpen(null)} />
+                        </div>
+                        <Notice message={message} id={site.id} testId="site-message" />
+                      </form>
+                    </FormRow>
+                  ) : (
+                    <>
+                      <td className="font-medium">
+                        <bdi>{site.label}</bdi>
+                      </td>
+                      <td>
+                        <bdi>{site.address}</bdi>
+                      </td>
+                      <td>
+                        <bdi>{site.contact}</bdi>
+                      </td>
+                      <td>
+                        <bdi>{zoneName.get(site.zoneId) ?? ''}</bdi>
+                      </td>
+                      {editable && (
+                        <td className="text-end">
+                          <EditButton onClick={() => setOpen(site.id)} testId="site-edit" />
+                        </td>
+                      )}
+                    </>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )}
       </div>
     </section>
   );

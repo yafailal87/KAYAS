@@ -5,25 +5,15 @@ import { type FormEvent, useEffect, useRef, useState } from 'react';
 import { DraftCard } from './draft-card';
 import { isolate } from './isolate';
 import { ResultView } from './result-view';
-import { type Card, SUGGESTION_COUNT, type TurnResponse } from './types';
+import type { Card, TurnResponse } from './types';
 
 type Entry =
   | { kind: 'user'; text: string }
   | { kind: 'assistant'; turn: TurnResponse }
   | { kind: 'error'; text: string };
 
-const pilotSuggestions: Record<string, readonly string[]> = {
-  owner: ['owner.s1', 'owner.s2', 'office.s1'],
-  office: ['owner.s1', 'office.s1'],
-  office_sales: ['owner.s1', 'office.s1'],
-  plant: ['owner.s1', 'plant.s2'],
-  plant_manager: ['owner.s1', 'plant.s2'],
-};
-
 /**
- * The assistant panel can be opened from every screen in the user's language,
- * with the questions that suit their role. Each answer shows the tools it used and, on demand, exactly what was sent to the AI;
- * a draft is a card the person confirms. The conversation lives in this page's memory only: closing the tab forgets it.
+ * The conversation lives in this page's memory only.
  */
 export function AssistantPanel({
   role,
@@ -67,9 +57,14 @@ export function AssistantPanel({
   );
   const waiting = Object.values(cards).filter((c) => c.status === 'pending' && !shownIds.has(c.id));
 
-  async function ask(question: string) {
-    const q = question.trim();
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const field = input.current;
+    if (!field) return;
+    const q = field.value.trim();
     if (!q || pending) return;
+    field.value = '';
+    field.focus({ preventScroll: true });
     setPending(true);
     const history = entries.flatMap((e, i) => {
       const next = entries[i + 1];
@@ -101,18 +96,6 @@ export function AssistantPanel({
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const q = input.current?.value ?? '';
-    if (input.current) input.current.value = '';
-    void ask(q);
-  }
-
-  const suggestions = (
-    readOnly
-      ? (pilotSuggestions[role] ?? [])
-      : Array.from({ length: SUGGESTION_COUNT[role] ?? 0 }, (_, i) => `${role}.s${i + 1}`)
-  ).map((key) => t(`suggestions.${key}` as never));
   const update = (card: Card) => setCards((prev) => ({ ...prev, [card.id]: card }));
 
   if (!open) return null;
@@ -121,41 +104,19 @@ export function AssistantPanel({
     <div
       id="assistant-panel"
       data-testid="assistant-panel"
-      className="assistant-window-content flex h-full min-h-0 flex-col bg-surface text-ink"
+      className="assistant-window-content flex min-h-0 flex-1 flex-col bg-surface text-ink"
     >
-      <p className="border-b border-rule px-4 py-2 text-xs text-muted">
-        {t(readOnly ? 'readOnlyNotice' : 'notice')}
-      </p>
       {budget >= 80 && role === 'owner' && (
-        <p className="border-b border-rule px-4 py-2 text-xs" data-testid="assistant-budget">
+        <p className="shrink-0 border-b border-rule px-3 py-2 text-xs" data-testid="assistant-budget">
           {t('budget80', { percent: budget })}
         </p>
       )}
       <div
         ref={log}
-        className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3"
+        className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-2"
         aria-live="polite"
         data-testid="assistant-log"
       >
-        {entries.length === 0 && suggestions.length > 0 && (
-          <div>
-            <p className="mb-2 text-sm font-medium">{t('suggestionsTitle')}</p>
-            <ul className="space-y-1.5">
-              {suggestions.map((s, i) => (
-                <li key={i}>
-                  <button
-                    type="button"
-                    className="btn btn-secondary btn-sm w-full whitespace-normal text-start"
-                    onClick={() => void ask(s)}
-                    data-testid={`assistant-suggestion-${i + 1}`}
-                  >
-                    {s}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
         {waiting.map((c) => (
           <DraftCard key={c.id} card={c} onChange={update} />
         ))}
@@ -163,7 +124,7 @@ export function AssistantPanel({
           e.kind === 'user' ? (
             <div
               key={i}
-              className="assistant-question ms-8 bg-forest px-3 py-2 text-sm text-white"
+              className="assistant-question ms-auto w-fit max-w-[85%] bg-forest px-3 py-2 text-sm text-white"
               data-testid="assistant-question"
             >
               <p dir="auto">{e.text}</p>
@@ -173,7 +134,7 @@ export function AssistantPanel({
               {e.text}
             </p>
           ) : (
-            <TurnView key={i} turn={e.turn} cards={cards} onCard={update} />
+            <TurnView key={i} turn={e.turn} cards={cards} onCard={update} showDiagnostics={!readOnly} />
           ),
         )}
         {pending && (
@@ -182,7 +143,7 @@ export function AssistantPanel({
           </p>
         )}
       </div>
-      <form onSubmit={submit} className="flex gap-2 border-t border-rule p-3">
+      <form onSubmit={submit} className="flex shrink-0 items-center gap-2 border-t border-rule px-3 py-2">
         <input
           ref={input}
           name="question"
@@ -196,7 +157,12 @@ export function AssistantPanel({
           data-floating-focus
           data-testid="assistant-input"
         />
-        <button type="submit" className="btn btn-primary" disabled={pending} data-testid="assistant-send">
+        <button
+          type="submit"
+          className="btn btn-primary btn-sm"
+          disabled={pending}
+          data-testid="assistant-send"
+        >
           {t('send')}
         </button>
       </form>
@@ -208,10 +174,12 @@ function TurnView({
   turn,
   cards,
   onCard,
+  showDiagnostics,
 }: {
   turn: TurnResponse;
   cards: Record<string, Card>;
   onCard: (c: Card) => void;
+  showDiagnostics: boolean;
 }) {
   const t = useTranslations('assistant');
   return (
@@ -240,7 +208,7 @@ function TurnView({
           ))}
         </div>
       ) : null}
-      {turn.chips.length > 0 && (
+      {showDiagnostics && turn.chips.length > 0 && (
         <div>
           <p className="text-xs text-muted">{t('chips.title')}</p>
           <ul className="mt-1 flex flex-wrap gap-1.5">
@@ -262,32 +230,34 @@ function TurnView({
       {turn.proposals.map((p) => (
         <DraftCard key={p.id} card={cards[p.id] ?? p} onChange={onCard} />
       ))}
-      <details data-testid="assistant-sent">
-        <summary className="cursor-pointer text-xs font-medium underline">{t('sent.summary')}</summary>
-        {turn.sent ? (
-          <div className="mt-2 space-y-2">
-            <p className="text-xs text-muted">{t('sent.intro')}</p>
-            <p className="text-xs font-medium">{t('sent.system')}</p>
-            <pre
-              dir="ltr"
-              className="max-h-40 overflow-auto whitespace-pre-wrap bg-surface p-2 text-xs"
-              data-testid="assistant-sent-system"
-            >
-              {turn.sent.system}
-            </pre>
-            <p className="text-xs font-medium">{t('sent.messages')}</p>
-            <pre
-              dir="ltr"
-              className="max-h-60 overflow-auto whitespace-pre-wrap bg-surface p-2 text-xs"
-              data-testid="assistant-sent-payload"
-            >
-              {JSON.stringify(turn.sent.messages, null, 2)}
-            </pre>
-          </div>
-        ) : (
-          <p className="mt-2 text-xs text-muted">{t('sent.none')}</p>
-        )}
-      </details>
+      {showDiagnostics && (
+        <details data-testid="assistant-sent">
+          <summary className="cursor-pointer text-xs font-medium underline">{t('sent.summary')}</summary>
+          {turn.sent ? (
+            <div className="mt-2 space-y-2">
+              <p className="text-xs text-muted">{t('sent.intro')}</p>
+              <p className="text-xs font-medium">{t('sent.system')}</p>
+              <pre
+                dir="ltr"
+                className="max-h-40 overflow-auto whitespace-pre-wrap bg-surface p-2 text-xs"
+                data-testid="assistant-sent-system"
+              >
+                {turn.sent.system}
+              </pre>
+              <p className="text-xs font-medium">{t('sent.messages')}</p>
+              <pre
+                dir="ltr"
+                className="max-h-60 overflow-auto whitespace-pre-wrap bg-surface p-2 text-xs"
+                data-testid="assistant-sent-payload"
+              >
+                {JSON.stringify(turn.sent.messages, null, 2)}
+              </pre>
+            </div>
+          ) : (
+            <p className="mt-2 text-xs text-muted">{t('sent.none')}</p>
+          )}
+        </details>
+      )}
     </div>
   );
 }

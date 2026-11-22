@@ -18,6 +18,7 @@ test('the owner gives a client a price override with a reason, in French', async
   await create.locator('button[type=submit]').click();
   await expect(create.getByTestId('client-message')).toHaveText('Enregistré.');
   await page.getByTestId(`client-${name}`).getByRole('link', { name }).click();
+  await page.getByTestId('client-tab-prices').click();
 
   const form = page.getByTestId('override-new');
   const b25 = await form.locator('option', { hasText: /^B25 / }).getAttribute('value');
@@ -39,6 +40,7 @@ test('office sees no price panel (DECISIONS 81)', async ({ browser }) => {
     await loginAndEnrol(other, 'fr', user.email);
     await goNav(other, 'clients-link');
     await other.getByTestId(`client-${name}`).getByRole('link', { name }).click();
+    await expect(other.getByTestId('client-tab-prices')).toHaveCount(0);
     await expect(other.getByTestId('overrides')).toHaveCount(0);
     await expect(other.locator('body')).not.toContainText('Accord cadre chantier Martil');
     await expect(other.locator('body')).not.toContainText('MAD');
@@ -57,6 +59,7 @@ test('the overrides panel renders right-to-left in Arabic', async ({ page }) => 
   await expect(create.getByTestId('client-message')).toHaveText('تم الحفظ.');
   await page.getByTestId(`client-${arabic}`).getByRole('link', { name: arabic }).click();
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+  await page.getByTestId('client-tab-prices').click();
   await expect(page.getByTestId('overrides')).toBeVisible();
   await page.setViewportSize({ width: 375, height: 800 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);

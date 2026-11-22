@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { clientLoginDestination } from '@/i18n/client-paths';
 import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
+import { Brand } from '@/ui';
 import { PublicFrame } from '../../shell/public-frame';
 import { LoginFlow } from '@/modules/platform-security/ui/login-flow';
 
@@ -23,13 +24,18 @@ export default async function LoginPage({
   if (state.kind === 'authenticated') redirect(destination ?? `/${locale}`);
   if (state.kind === 'needs_enrolment') redirect(`/${locale}/enrol`);
   const t = await getTranslations('auth.login');
+  if (localDemo) {
+    return (
+      <main className="local-sign-in">
+        <Brand />
+        <LocalAutoSignIn locale={locale} destination={destination} label={t('title')} />
+      </main>
+    );
+  }
+
   return (
     <PublicFrame locale={locale} title={t('title')}>
-      {localDemo ? (
-        <LocalAutoSignIn locale={locale} destination={destination} />
-      ) : (
-        <LoginFlow locale={locale} />
-      )}
+      <LoginFlow locale={locale} />
     </PublicFrame>
   );
 }

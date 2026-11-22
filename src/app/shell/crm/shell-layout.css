@@ -2,6 +2,7 @@
   .workspace-main {
     --shell-gutter: clamp(12px, 1.5vw, 24px);
     --dock-width: 56px;
+    --dock-cap-overhang: 37px;
     padding-inline: var(--shell-gutter);
   }
 
@@ -76,17 +77,87 @@
     flex: none;
   }
 
-  .topbar .crm-user :is(select, [data-testid='user-menu']) {
+  .topbar .crm-user [data-testid='user-menu'] {
     border-radius: 999px;
   }
 
-  .topbar .crm-user select {
+  .demo-role-switch {
+    position: relative;
     inline-size: 7rem;
-    max-inline-size: 100%;
+  }
+
+  .demo-role-input {
     min-block-size: 34px;
-    padding-inline-start: 0.55rem;
+    padding-inline: 0.6rem 1.35rem;
+    border-radius: 999px;
     font-size: 12px;
     text-overflow: ellipsis;
+  }
+
+  .demo-role-input[aria-expanded='false']::placeholder {
+    color: var(--color-ink);
+  }
+
+  .demo-role-chevron {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline-end: 0.5rem;
+    color: var(--muted);
+    transform: translateY(-50%);
+    pointer-events: none;
+  }
+
+  :is(.demo-role-popover, .demo-role-error) {
+    position: absolute;
+    z-index: 5;
+    inset-block-start: calc(100% + 0.375rem);
+    inset-inline-end: 0;
+    inline-size: min(16rem, calc(100vw - 5rem));
+    padding: 0.25rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+    background: var(--surface);
+    box-shadow: 0 0.5rem 1.25rem color-mix(in srgb, var(--text) 12%, transparent);
+    font-size: 0.8125rem;
+  }
+
+  .demo-role-popover ul {
+    max-block-size: min(50dvh, 18rem);
+    margin: 0;
+    padding: 0;
+    overflow: auto;
+    list-style: none;
+  }
+
+  .demo-role-popover li {
+    display: flex;
+    align-items: center;
+    min-block-size: 2.25rem;
+    padding: 0.375rem 0.625rem;
+    border-radius: 0.375rem;
+    cursor: pointer;
+  }
+
+  .demo-role-popover li[aria-selected='true'] {
+    color: var(--crm-accent);
+    font-weight: 500;
+  }
+
+  .demo-role-popover li:is(:hover, [data-active='true']) {
+    background: var(--crm-accent-tint);
+  }
+
+  :is(.demo-role-popover p, .demo-role-error) {
+    padding: 0.5rem 0.625rem;
+    color: var(--muted);
+  }
+
+  .demo-role-error {
+    color: var(--color-danger);
+  }
+
+  .demo-role-input[aria-expanded='true'] ~ .demo-role-error {
+    display: none;
   }
 
   .workspace-main > .crm-main {
@@ -124,7 +195,7 @@
     position: absolute;
     inset-inline-end: 0;
     inline-size: 100%;
-    block-size: 38px;
+    block-size: calc(var(--dock-cap-overhang) + 1px);
     background: var(--crm-accent);
     clip-path: path('M56 0 C56 10 42 13 27 20 C10 27 0 31 0 38 H56 Z');
     pointer-events: none;
@@ -233,8 +304,12 @@
       margin-block-start: 10px;
     }
 
-    .topbar .crm-user :is(select, [data-testid='user-menu']) {
+    .topbar .crm-user :is(.demo-role-input, [data-testid='user-menu']) {
       min-inline-size: 44px;
+      min-block-size: 44px;
+    }
+
+    .demo-role-popover li {
       min-block-size: 44px;
     }
 
@@ -291,6 +366,10 @@
 
     .topbar .topbar-title {
       font-size: 12px;
+    }
+
+    .demo-role-switch {
+      inline-size: min(32vw, 7rem);
     }
 
     .topbar .global-search {

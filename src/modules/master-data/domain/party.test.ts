@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseClientInput } from './client';
+import { parseClientContactMutation, parseClientInput } from './client';
 import { normalizeIce, normalizeName } from './party';
 
 describe('normalizeIce', () => {
@@ -22,6 +22,13 @@ describe('normalizeName', () => {
 });
 
 describe('parseClientInput (AC-MD-01)', () => {
+  it('validates the optional principal email and limits billing addresses to companies', () => {
+    expect(
+      parseClientInput({ name: 'A', kind: 'company', billingEmail: ' a@example.test ', billingAddress: '' }),
+    ).toMatchObject({ ok: true, value: { billingEmail: 'a@example.test', billingAddress: '' } });
+    expect(parseClientInput({ name: 'A', kind: 'company', billingEmail: 'not an email' }).ok).toBe(false);
+    expect(parseClientInput({ name: 'A', kind: 'person', billingAddress: 'Adresse' }).ok).toBe(false);
+  });
   it('needs only a name and a kind; payment terms default to 60 days', () => {
     expect(parseClientInput({ name: ' Chantier  Martil ', kind: 'person' })).toMatchObject({
       ok: true,
@@ -48,5 +55,19 @@ describe('parseClientInput (AC-MD-01)', () => {
     expect(parseClientInput({ name: 'A', kind: 'other' }).ok).toBe(false);
     expect(parseClientInput({ name: 'A', kind: 'person', paymentTermsDays: 121 }).ok).toBe(false);
     expect(parseClientInput({ name: '', kind: 'person' }).ok).toBe(false);
+  });
+});
+
+describe('parseClientContactMutation', () => {
+  it('accepts a name alone and requires a valid contact id for changes to an existing entry', () => {
+    expect(
+      parseClientContactMutation({ operation: 'add', values: { name: '  Contact  chantier  ' } }),
+    ).toMatchObject({ ok: true, value: { values: { name: 'Contact chantier' } } });
+    expect(
+      parseClientContactMutation({ operation: 'edit', id: 'invalid', values: { name: 'Contact' } }).ok,
+    ).toBe(false);
+    expect(
+      parseClientContactMutation({ operation: 'remove', id: '019aad29-c000-7000-8000-000000000001' }).ok,
+    ).toBe(true);
   });
 });

@@ -28,6 +28,10 @@ test('an app_admin creates a client from a name alone, is blocked on a duplicate
   const edit = record.getByTestId('client-edit');
   await edit.locator('select[name=kind]').selectOption('company');
   await edit.locator('input[name=ice]').fill(ice);
+  await record.getByTestId('client-tab-sites').click();
+  await expect(record.getByTestId('sites')).toBeVisible();
+  await record.getByTestId('client-tab-details').click();
+  await expect(edit.locator('input[name=ice]')).toHaveValue(ice);
   await edit.locator('button[type=submit]').click();
   await expect(edit.getByTestId('client-message')).toHaveText('Enregistré.');
 
@@ -49,6 +53,7 @@ test('an app_admin creates a client from a name alone, is blocked on a duplicate
   // A site is added to the first client from its page.
   await page.goto('/fr/master-data/clients');
   await page.getByTestId(`client-${name}`).getByRole('link', { name }).click();
+  await record.getByTestId('client-tab-sites').click();
   await page.getByTestId('site-add').click();
   const site = page.getByTestId('site-new');
   await site.locator('input[name=label]').fill('Chantier Martil');

@@ -3,9 +3,15 @@ import { err, ok, type Result } from '@/lib/result';
 import { uuidv7 } from '@/lib/uuidv7';
 import { realClock } from '@/modules/clock';
 import type { SessionUser } from '@/modules/platform-security';
-import { type Client, parseClientInput } from '../domain/client';
+import {
+  type Client,
+  type ClientContact,
+  type ClientProfile,
+  parseClientContactMutation,
+  parseClientInput,
+} from '../domain/client';
 import { normalizeIce, normalizeName } from '../domain/party';
-import { defaultFieldCipher, type FieldCipher } from './field-cipher';
+import { defaultFieldCipher, type FieldCipher, updateSealedField } from './field-cipher';
 import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
 
 export type ClientError = 'INVALID' | 'DUPLICATE_ICE' | 'NOT_FOUND';
@@ -37,8 +43,20 @@ interface ClientRow {
   status: Client['status'];
 }
 
+interface ClientProfileRow extends ClientRow {
+  billing_email_enc: string | null;
+  billing_address_enc: string | null;
+  additional_contacts_enc: string | null;
+}
+
 const COLUMNS = `id, code, name, kind, ice, ice_override_reason, phone_enc, contact_name, default_zone_id,
   payment_terms_days, notes, status`;
+const BILLING_COLUMNS = 'billing_email_enc, billing_address_enc';
+
+function openContacts(cipher: FieldCipher, sealed: string | null): ClientContact[] {
+  const contacts = cipher.open(sealed);
+  return contacts === null ? [] : (JSON.parse(contacts) as ClientContact[]);
+}
 
 const toClient = (row: ClientRow, cipher: FieldCipher): Client => ({
   id: row.id,
@@ -85,13 +103,24 @@ export async function getClient(
   actor: SessionUser,
   id: string,
   { cipher = defaultFieldCipher() }: ClientDeps = {},
-): Promise<Client | null> {
+): Promise<ClientProfile | null> {
   await require(appPool, actor, 'parties.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
-      tx.query<ClientRow>(`select ${COLUMNS} from client where id = $1`, [id]),
+      tx.query<ClientProfileRow>(
+        `select ${COLUMNS}, ${BILLING_COLUMNS}, additional_contacts_enc from client where id = $1`,
+        [id],
+      ),
     );
-    return rows[0] ? toClient(rows[0], cipher) : null;
+    const row = rows[0];
+    return row
+      ? {
+          ...toClient(row, cipher),
+          billingEmail: cipher.open(row.billing_email_enc),
+          billingAddress: cipher.open(row.billing_address_enc),
+          additionalContacts: openContacts(cipher, row.additional_contacts_enc),
+        }
+      : null;
   } catch (error) {
     if (isMalformedId(error)) return null;
     throw error;
@@ -166,8 +195,8 @@ export async function createClient(
       const { rows: seq } = await tx.query<{ code: string }>(`select public.next_code('CLT', 3) as code`);
       const { rows } = await tx.query<ClientRow>(
         `insert into client (id, code, name, kind, ice, ice_override_reason, phone_enc, contact_name,
-                             default_zone_id, payment_terms_days, notes)
-         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) returning ${COLUMNS}`,
+                             default_zone_id, payment_terms_days, notes, ${BILLING_COLUMNS})
+         values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) returning ${COLUMNS}`,
         [
           uuidv7(realClock.now()),
           seq[0]!.code,
@@ -180,6 +209,8 @@ export async function createClient(
           value.defaultZoneId ?? null,
           value.paymentTermsDays,
           value.notes ?? null,
+          cipher.seal(value.billingEmail || null),
+          cipher.seal(value.billingAddress || null),
         ],
       );
       return ok({ client: toClient(rows[0]!, cipher), similar });
@@ -207,8 +238,8 @@ export async function updateClient(
   if (value.iceOverrideReason !== undefined) await require(appPool, actor, 'parties.ice_override');
   try {
     return await inRequest(appPool, actor, async (tx) => {
-      const { rows: current } = await tx.query<ClientRow>(
-        `select ${COLUMNS} from client where id = $1 for update`,
+      const { rows: current } = await tx.query<Omit<ClientProfileRow, 'additional_contacts_enc'>>(
+        `select ${COLUMNS}, ${BILLING_COLUMNS} from client where id = $1 for update`,
         [id],
       );
       const before = current[0];
@@ -226,12 +257,18 @@ export async function updateClient(
         await require(appPool, actor, 'parties.ice_override');
 
       // Keep the stored ciphertext when the phone did not change, so an unrelated edit leaves no phone trace.
-      const phone = value.phone ?? null;
-      const phoneEnc = phone === cipher.open(before.phone_enc) ? before.phone_enc : cipher.seal(phone);
+      const phoneEnc = updateSealedField(cipher, before.phone_enc, value.phone ?? '');
+      const billingEmailEnc = updateSealedField(cipher, before.billing_email_enc, value.billingEmail);
+      const billingAddressEnc = updateSealedField(
+        cipher,
+        before.billing_address_enc,
+        value.kind === 'company' ? value.billingAddress : '',
+      );
       const similar = await similarClients(tx, value.name, id);
       const { rows } = await tx.query<ClientRow>(
         `update client set name = $2, kind = $3, ice = $4, ice_override_reason = $5, phone_enc = $6,
-                contact_name = $7, default_zone_id = $8, payment_terms_days = $9, notes = $10
+                contact_name = $7, default_zone_id = $8, payment_terms_days = $9, notes = $10,
+                billing_email_enc = $11, billing_address_enc = $12
           where id = $1 returning ${COLUMNS}`,
         [
           id,
@@ -244,6 +281,8 @@ export async function updateClient(
           value.defaultZoneId ?? null,
           value.paymentTermsDays,
           value.notes ?? null,
+          billingEmailEnc,
+          billingAddressEnc,
         ],
       );
       return ok({ client: toClient(rows[0]!, cipher), similar });
@@ -253,6 +292,50 @@ export async function updateClient(
     const code = (error as { code?: string }).code;
     // not a zone, malformed id, or a kind/ICE combination the table refuses
     if (code === '23503' || code === '23514') return err('INVALID');
+    if (isMalformedId(error)) return err('NOT_FOUND');
+    throw error;
+  }
+}
+
+/** Contact edits serialize on the client row and preserve any other contact changed since the form was rendered. */
+export async function mutateClientContact(
+  appPool: pg.Pool,
+  actor: SessionUser,
+  clientId: string,
+  input: unknown,
+  { cipher = defaultFieldCipher() }: ClientDeps = {},
+): Promise<Result<true, 'INVALID' | 'NOT_FOUND' | 'ARCHIVED'>> {
+  await require(appPool, actor, 'parties.write');
+  const parsed = parseClientContactMutation(input);
+  if (!parsed.ok) return parsed;
+  const mutation = parsed.value;
+  try {
+    return await inRequest(appPool, actor, async (tx) => {
+      const { rows } = await tx.query<Pick<ClientProfileRow, 'status' | 'additional_contacts_enc'>>(
+        `select status, additional_contacts_enc from client where id = $1 for update`,
+        [clientId],
+      );
+      const client = rows[0];
+      if (!client) return err('NOT_FOUND' as const);
+      if (client.status === 'archived') return err('ARCHIVED' as const);
+      const contacts = openContacts(cipher, client.additional_contacts_enc);
+      const index =
+        mutation.operation === 'add' ? contacts.length : contacts.findIndex(({ id }) => id === mutation.id);
+      if (index < 0) return err('NOT_FOUND' as const);
+      if (mutation.operation === 'remove') {
+        contacts.splice(index, 1);
+      } else {
+        const { name, role, phone, email } = mutation.values;
+        const id = mutation.operation === 'edit' ? mutation.id : uuidv7(realClock.now());
+        contacts[index] = { id, name, role: role ?? null, phone: phone ?? null, email: email || null };
+      }
+      const payload = contacts.length ? JSON.stringify(contacts) : '';
+      const sealed = updateSealedField(cipher, client.additional_contacts_enc, payload);
+      if (sealed !== client.additional_contacts_enc)
+        await tx.query(`update client set additional_contacts_enc = $2 where id = $1`, [clientId, sealed]);
+      return ok(true as const);
+    });
+  } catch (error) {
     if (isMalformedId(error)) return err('NOT_FOUND');
     throw error;
   }

@@ -41,6 +41,11 @@
     "descriptor": "Béton prêt à l’emploi",
     "tagline": "Pilote — données fictives uniquement",
     "userMenu": "Menu utilisateur",
+    "roleSearch": {
+      "search": "Rechercher un rôle",
+      "empty": "Aucun rôle correspondant.",
+      "error": "Le changement de rôle a échoué."
+    },
     "quickAccess": "Accès rapides",
     "dismiss": "Fermer",
     "nav": {
@@ -342,6 +347,12 @@
       "kindCompany": "Société",
       "kindPerson": "Particulier",
       "moreDetails": "Plus de détails",
+      "recordTabs": {
+        "label": "Fiche client",
+        "general": "Détails",
+        "operations": "Commandes et livraisons",
+        "prices": "Tarifs"
+      },
       "ice": "ICE (15 chiffres)",
       "phone": "Téléphone",
       "contactName": "Contact",
@@ -373,10 +384,75 @@
         "aliasAdded": "Nom alternatif ajouté.",
         "termsSaved": "Conditions enregistrées.",
         "refused": "Refusé (nom déjà utilisé, ou droits insuffisants)."
+      },
+      "billingEmail": "E-mail principal",
+      "billingAddress": "Adresse professionnelle de facturation",
+      "summary": {
+        "unbilled": "BL à facturer",
+        "nextDelivery": "Prochaine livraison"
+      },
+      "contacts": {
+        "title": "Contacts complémentaires",
+        "empty": "Aucun contact complémentaire.",
+        "add": "Ajouter un contact",
+        "edit": "Modifier",
+        "remove": "Retirer",
+        "save": "Enregistrer",
+        "cancel": "Annuler",
+        "name": "Nom",
+        "role": "Fonction",
+        "phone": "Téléphone",
+        "email": "E-mail",
+        "saved": "Contacts mis à jour.",
+        "error": "Impossible de modifier ce contact.",
+        "invalid": "Vérifiez le nom et les coordonnées.",
+        "confirmRemove": "Confirmer le retrait"
+      },
+      "operations": {
+        "clientPo": "BC client",
+        "orderDate": "Date de commande",
+        "pendingOrder": "À livrer",
+        "partiallyDelivered": "Livraison partielle",
+        "deliveredOrder": "Livrée",
+        "deliveriesTitle": "Bons de livraison"
+      },
+      "finance": {
+        "title": "Factures et paiements",
+        "remaining": "Reste à payer",
+        "overdue": "Dont en retard",
+        "payments": "Paiements reçus",
+        "cleared": "Encaissé",
+        "pending": "En cours d’encaissement",
+        "noPayments": "Aucun paiement enregistré.",
+        "noInvoices": "Aucune facture ni aucun avoir.",
+        "nextDueDate": "Prochaine échéance"
+      },
+      "documents": {
+        "title": "Documents",
+        "kind": "Type de document",
+        "purchaseOrder": "BC client",
+        "allSites": "Tous les chantiers",
+        "reference": "Référence",
+        "date": "Date",
+        "signedScan": "BL signé"
+      },
+      "followUp": {
+        "title": "Suivi",
+        "actions": "À suivre",
+        "noActions": "Aucune action à signaler.",
+        "reviewIncidents": "{count, plural, one {Traiter # incident} other {Traiter # incidents}}",
+        "reviewOverdue": "Vérifier les échéances en retard",
+        "reviewBilling": "{count, plural, one {Consulter # BL à facturer} other {Consulter # BL à facturer}}",
+        "notes": "Notes internes",
+        "noNotes": "Aucune note interne.",
+        "history": "Incidents et relances",
+        "noHistory": "Aucun événement enregistré."
       }
     },
     "sites": {
+      "contact": "Contact sur chantier",
       "title": "Chantiers",
+      "empty": "Aucun chantier pour ce client.",
       "label": "Nom du chantier",
       "address": "Adresse",
       "zone": "Zone",
@@ -2899,46 +2975,12 @@
     "open": "Assistant",
     "title": "Assistant",
     "close": "Fermer",
-    "notice": "Les réponses viennent des outils de l'application, avec vos droits. L'assistant ne calcule rien, et rien n'est enregistré sans votre confirmation.",
-    "readOnlyNotice": "Lecture seule. Les réponses suivent les droits de ce compte.",
     "placeholder": "Posez votre question…",
     "questionLabel": "Votre question",
     "send": "Envoyer",
     "thinking": "Je cherche…",
     "you": "Vous",
     "assistantName": "Assistant",
-    "suggestionsTitle": "Questions fréquentes",
-    "suggestions": {
-      "owner": {
-        "s1": "Qu'est-ce qui est sorti aujourd'hui ?",
-        "s2": "Combien de jours de couverture en ciment ?",
-        "s3": "Qu'est-ce qu'il reste à facturer ?",
-        "s4": "Quelles factures sont impayées ?",
-        "s5": "Quelle est la prévision de la semaine ?"
-      },
-      "partner": {
-        "s1": "Quels camions chargent aujourd'hui ?",
-        "s2": "Quel est le prochain chargement ?",
-        "s3": "Où en est la consommation du mois ?"
-      },
-      "office": {
-        "s1": "Quels BL ne sont pas encore facturés ?",
-        "s2": "Où est mon camion ?",
-        "s3": "Retrouve le document BL-2026-00001",
-        "s4": "Quelles sont les factures impayées ?"
-      },
-      "plant": {
-        "s1": "Quel est le prochain chargement ?",
-        "s2": "Où en est le silo de ciment ?",
-        "s3": "Quels camions chargent aujourd'hui ?",
-        "s4": "Enregistre un retour de béton sur un BL"
-      },
-      "support": {
-        "s1": "Quelles factures sont ouvertes ?",
-        "s2": "Quelle est la prévision de la semaine ?",
-        "s3": "Qu'est-ce qui est sorti aujourd'hui ?"
-      }
-    },
     "refusal": {
       "disabled": "L'assistant est coupé pour le moment. Tous les écrans fonctionnent normalement.",
       "rate_limited": "Vous avez posé trop de questions en peu de temps. Réessayez dans quelques minutes.",

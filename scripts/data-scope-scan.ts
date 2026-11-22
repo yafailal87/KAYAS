@@ -40,6 +40,8 @@ const KINDS: [string, RegExp][] = [
 export const ALLOW: Record<string, string> = {
   'client.address':
     'a client COMPANY address (business identifier); a natural person client is not stored by address, see client_site',
+  'client.billing_address_enc':
+    'sealed company billing address; the client table rejects it for natural persons',
   'supplier.address': 'a supplier COMPANY address (business identifier)',
   'plant.address': 'the plant (company site) address',
   'company_profile.address': 'the company legal address (document footer)',

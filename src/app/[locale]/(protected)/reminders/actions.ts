@@ -15,5 +15,7 @@ export async function logReminderAction(
   const result = await logClientReminder(getPool('app'), allowed.user, input);
   if (!result.ok) return result;
   revalidatePath('/[locale]/reminders', 'page');
+  revalidatePath('/[locale]/clients', 'page');
+  revalidatePath('/[locale]/clients/[id]', 'page');
   return { ok: true };
 }

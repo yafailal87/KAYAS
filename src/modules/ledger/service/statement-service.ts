@@ -131,18 +131,26 @@ export async function loadParties(
         number: string;
         total: string;
         date: string;
+        due: string;
         credit: boolean;
         cancelled: boolean;
       }>(
         `select i.id, i.client_id, i.number, i.total_ttc_centimes::text as total, to_char(i.invoice_date, 'YYYY-MM-DD') as date,
+                to_char(i.due_date, 'YYYY-MM-DD') as due,
                 (i.credit_note_of is not null) as credit,
                 exists (select 1 from invoice c where c.credit_note_of = i.id) as cancelled
            from invoice i where i.client_id = any($1)`,
         [ids],
       );
-      const payments = await loadInvoicePayments(tx);
+      const payments = invoices.rows.length
+        ? await loadInvoicePayments(
+            tx,
+            invoices.rows.map(({ id }) => id),
+          )
+        : null;
       // An invoice documents what the order already booked: shown in the commercial section, never added to the balance.
       for (const i of invoices.rows) {
+        const payment = payments?.get(i.id);
         data.get(i.client_id)?.lines.push({
           id: `invoice-${i.id}`,
           section: 'commercial',
@@ -152,7 +160,8 @@ export async function loadParties(
           status: i.cancelled ? 'cancelled' : 'booked',
           amountCentimes: centimes(Number(i.total)),
           counted: false,
-          ...(payments.get(i.id) ? { payment: payments.get(i.id)?.state } : {}),
+          ...(payment ? { payment: payment.state } : {}),
+          ...(!i.credit ? { invoiceTerms: { dueDate: i.due, paidCentimes: payment?.paidCentimes } } : {}),
         });
       }
       // The avoirs for concrete refused after it was billed: commercial lines that count (they lower what the client owes).

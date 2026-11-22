@@ -31,6 +31,7 @@ for (const locale of ['fr', 'ar'] as const) {
     // The client page, with its sites panel holding a long label and a long address (T4), and the seeded override.
     await page.goto(`/${locale}/master-data/clients`);
     await page.getByRole('link', { name: 'Entreprise Atlas BTP (fictif)' }).click();
+    await page.getByTestId('client-tab-sites').click();
     await expect(page.getByTestId('sites')).toBeVisible();
     const label = `Chantier ${'très-long-'.repeat(6)}${Date.now()}`;
     await page.getByTestId('site-add').click();

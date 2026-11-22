@@ -53,3 +53,51 @@
     font-weight: 600;
   }
 }
+
+.local-sign-in {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  min-block-size: 100dvh;
+  padding: 1rem;
+  background: var(--kayas-chalk);
+  color: var(--kayas-graphite);
+  font-family: var(--kayas-app-font);
+}
+
+.local-sign-in-progress {
+  position: relative;
+  overflow: hidden;
+  inline-size: min(100%, 14rem);
+  block-size: 0.25rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--kayas-forest) 12%, var(--kayas-chalk));
+}
+
+.local-sign-in-progress::before {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  inline-size: 40%;
+  border-radius: inherit;
+  background: var(--kayas-forest);
+  content: '';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .local-sign-in-progress::before {
+    animation: local-sign-in-progress 1.3s ease-in-out infinite;
+  }
+}
+
+@keyframes local-sign-in-progress {
+  from {
+    inset-inline-start: -40%;
+  }
+
+  to {
+    inset-inline-start: 100%;
+  }
+}

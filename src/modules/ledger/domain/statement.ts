@@ -41,6 +41,8 @@ export interface StatementLine {
   counted: boolean;
   /** A live invoice only: paid, partly paid or unpaid, derived from what the order's payments cover. */
   payment?: 'unpaid' | 'partial' | 'paid';
+  /** Client invoice only. The payment allocation is present where the actor can read balances. */
+  invoiceTerms?: { dueDate: string; paidCentimes?: Centimes };
 }
 
 /** An open payment-plan item, to tell what is still due from what is late. */

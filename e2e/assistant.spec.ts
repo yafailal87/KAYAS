@@ -91,7 +91,7 @@ async function confirm(page: Page, key: string) {
   }
 }
 
-test('plant: the button floats, the questions suit the role, the answer shows its tools and what was sent', async ({
+test('plant: the button floats, the input is ready, the answer shows its tools and what was sent', async ({
   page,
 }) => {
   const problems = watch(page);
@@ -101,7 +101,8 @@ test('plant: the button floats, the questions suit the role, the answer shows it
   await expect(page.locator('.workspace-dock')).toHaveCSS('position', 'fixed');
   await launcher.click();
   await expect(page.getByTestId('assistant-panel')).toBeVisible();
-  await expect(page.locator('[data-testid^=assistant-suggestion-]')).toHaveCount(4);
+  await expect(page.getByTestId('assistant-input')).toBeFocused();
+  await expect(page.getByTestId('assistant-log')).toBeEmpty();
   const block = await ask(page, 'Quel est le prochain chargement ?');
   await expect(block.getByTestId('assistant-answer')).toContainText(/chargement/i);
   await expect(block.getByTestId('assistant-chip').first()).toHaveAttribute('data-tool', 'next_load');
@@ -177,7 +178,6 @@ test('owner: the figures are the stored ones, the draft shows the invoice as the
   const owner = await realSessionUser(env.DATABASE_URL_MIGRATOR, 'owner');
   const queue = (await getInvoiceQueue(app, owner)).find((c) => c.clientCode === ownerClient.code)!;
   await page.getByTestId('assistant-open').click();
-  await expect(page.locator('[data-testid^=assistant-suggestion-]')).toHaveCount(5);
   const listed = await ask(page, `Qu'est-ce qu'il reste à facturer pour ${ownerClient.code} ?`);
   await expect(listed.getByTestId('assistant-answer')).toContainText(
     `${formatCentimes(queue.money!.ttcCentimes)} MAD`,
@@ -225,11 +225,8 @@ test('office in Arabic: right to left, Darija understood, codes isolated, 375 an
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByTestId('assistant-open').click();
   await expect(page.getByTestId('assistant-panel')).toBeVisible();
-  await expect(page.getByTestId('assistant-suggestion-1')).toContainText('السندات');
   expect(await noOverflow(page)).toBe(true);
-  await page.getByTestId('assistant-suggestion-3').click();
-  const block = page.getByTestId('assistant-answer-block').last();
-  await expect(block).toBeVisible();
+  const block = await ask(page, 'قلب لي على الوثيقة BL-2026-00001');
   await expect(block.getByTestId('assistant-chip').first()).toBeVisible();
   // A Darija question about what is not invoiced yet; a code in the answer is its own left-to-right island.
   await page.getByTestId('assistant-input').fill('أي السندات ما تفوترش بعد؟');

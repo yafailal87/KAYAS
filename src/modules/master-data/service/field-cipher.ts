@@ -7,6 +7,12 @@ export interface FieldCipher {
   open(sealed: string | null): string | null;
 }
 
+/** Preserve both omitted values and the existing ciphertext for no-op edits. An explicit blank clears it. */
+export function updateSealedField(cipher: FieldCipher, previous: string | null, value: string | undefined) {
+  if (value === undefined || (value || null) === cipher.open(previous)) return previous;
+  return cipher.seal(value || null);
+}
+
 export function fieldCipherFrom(keyring: Keyring): FieldCipher {
   return {
     seal: (plain) => (plain === null ? null : keyring.encrypt(plain)),

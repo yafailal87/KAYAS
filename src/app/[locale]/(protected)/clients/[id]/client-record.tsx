@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
+import type { ReactNode } from 'react';
+import { getRequestClock } from '@/app/request-clock';
 import { clientsHref } from '@/i18n/client-paths';
 import { getPool } from '@/lib/db/pools';
 import {
@@ -10,24 +12,35 @@ import {
   listSites,
   listZones,
 } from '@/modules/master-data';
-import { getClientTerms, listClientAliases } from '@/modules/ledger';
+import { getClientTerms, listClientAliases, listClientReminders, mayOpen } from '@/modules/ledger';
 import { ClientSalesPanel } from '@/modules/ledger/ui/clients/client-sales-panel';
 import { ClientDetail } from '@/modules/master-data/ui/clients/client-detail';
+import { ClientContactsPanel } from '@/modules/master-data/ui/clients/client-contacts-panel';
 import { OverridesPanel } from '@/modules/master-data/ui/selling-prices/overrides-panel';
 import { SitesPanel } from '@/modules/master-data/ui/sites/sites-panel';
 import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { PageHeader, RecordDialog } from '@/ui';
+import { Money, PageHeader, RecordDialog } from '@/ui';
+import type { SearchParams } from '@/ui/list-model';
+import { loadClientDocuments } from './client-document-data';
+import { ClientDocumentsPanel } from './client-documents';
+import { ClientFinancePanel, loadClientFinance } from './client-finance';
+import { ClientFollowUp } from './client-follow-up';
+import { loadClientOperations } from './client-operations-data';
+import { ClientDeliveriesPanel, ClientOrdersPanel } from './client-operations';
+import { ClientRecordTabs } from './client-record-tabs';
 import { addAliasAction, setTermsAction } from './sales-actions';
 
 export async function ClientRecord({
   locale,
   id,
   closeHref,
+  query = {},
 }: {
   locale: string;
   id: string;
   closeHref?: string;
+  query?: SearchParams;
 }) {
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'parties.read');
@@ -42,12 +55,14 @@ export async function ClientRecord({
     showOverrides ? listSellingPrices(getPool('app'), user, { clientId: id }) : Promise.resolve([]),
   ]);
   if (!client) notFound();
+  const pool = getPool('app');
+  const canEdit = can(user.role, 'parties.write') && client.status === 'active';
   const [aliases, terms] = await Promise.all([
     can(user.role, 'parties.write') ? listClientAliases(getPool('app'), user, id) : Promise.resolve([]),
     getClientTerms(getPool('app'), user, id),
   ]);
   const typeCode = new Map(types.map((type) => [type.id, type.code]));
-  const t = await getTranslations('masterData.clients');
+  const t = await getTranslations('masterData');
   const tStatements = await getTranslations('ledger.statements');
   const title = (
     <>
@@ -66,11 +81,11 @@ export async function ClientRecord({
       {tStatements('link')}
     </Link>
   );
-  const body = (
+  const details = (
     <>
       {client.iceOverrideReason && (
         <p className="mt-2 text-sm text-muted" data-testid="client-override-reason">
-          {t('overrideNote', { reason: client.iceOverrideReason })}
+          {t('clients.overrideNote', { reason: client.iceOverrideReason })}
         </p>
       )}
       <ClientDetail
@@ -81,6 +96,8 @@ export async function ClientRecord({
           ice: client.ice ?? '',
           phone: client.phone ?? '',
           contactName: client.contactName ?? '',
+          billingEmail: client.billingEmail ?? '',
+          billingAddress: client.billingAddress ?? '',
           defaultZoneId: client.defaultZoneId ?? '',
           paymentTermsDays: client.paymentTermsDays,
           notes: client.notes ?? '',
@@ -89,59 +106,230 @@ export async function ClientRecord({
         zones={zones.map(({ id: zoneId, name }) => ({ id: zoneId, name }))}
         canOverride={can(user.role, 'parties.ice_override')}
         canArchive={can(user.role, 'parties.archive')}
+        compact={!!closeHref}
+        canEdit={canEdit}
       />
-      <SitesPanel
-        clientId={client.id}
-        sites={sites.map((s) => ({
-          id: s.id,
-          label: s.label,
-          address: s.address ?? '',
-          zoneId: s.zoneId ?? '',
-        }))}
-        zones={zones.map(({ id: zoneId, name }) => ({ id: zoneId, name }))}
-      />
-      {can(user.role, 'parties.write') && terms && (
-        <ClientSalesPanel
-          clientId={client.id}
-          aliases={aliases.map((a) => a.alias)}
-          terms={terms}
-          canEditTerms={can(user.role, 'client_terms.write')}
-          addAlias={addAliasAction}
-          setTerms={setTermsAction}
-        />
-      )}
-      {showOverrides && (
-        <OverridesPanel
-          clientId={client.id}
-          overrides={prices.map((p) => ({
-            id: p.id,
-            typeCode: typeCode.get(p.concreteTypeId) ?? '—',
-            priceHtPerM3Centimes: p.priceHtPerM3Centimes,
-            effectiveFrom: p.effectiveFrom,
-            reason: p.reason ?? '',
-          }))}
-          types={types}
-          editable={can(user.role, 'client_price_override.write') && client.status === 'active'}
-        />
-      )}
+      <ClientContactsPanel clientId={client.id} contacts={client.additionalContacts} editable={canEdit} />
     </>
   );
+  const sitesPanel = (
+    <SitesPanel
+      clientId={client.id}
+      sites={sites.map((s) => ({
+        id: s.id,
+        label: s.label,
+        address: s.address ?? '',
+        contact: s.contact ?? '',
+        zoneId: s.zoneId ?? '',
+      }))}
+      zones={zones.map(({ id: zoneId, name }) => ({ id: zoneId, name }))}
+      compact={!!closeHref}
+      editable={canEdit}
+    />
+  );
+  const salesPanel = can(user.role, 'parties.write') && terms && (
+    <ClientSalesPanel
+      clientId={client.id}
+      aliases={aliases.map((a) => a.alias)}
+      terms={terms}
+      canEditTerms={can(user.role, 'client_terms.write')}
+      addAlias={addAliasAction}
+      setTerms={setTermsAction}
+    />
+  );
+  const overridesPanel = showOverrides && (
+    <OverridesPanel
+      clientId={client.id}
+      overrides={prices.map((p) => ({
+        id: p.id,
+        typeCode: typeCode.get(p.concreteTypeId) ?? '—',
+        priceHtPerM3Centimes: p.priceHtPerM3Centimes,
+        effectiveFrom: p.effectiveFrom,
+        reason: p.reason ?? '',
+      }))}
+      types={types}
+      editable={can(user.role, 'client_price_override.write') && client.status === 'active'}
+    />
+  );
   if (closeHref) {
-    const labels = await getTranslations('recordList');
+    const today = (await getRequestClock()).today();
+    const showDocuments = can(user.role, 'documents.read');
+    const [operations, finance, documents, reminders, labels] = await Promise.all([
+      loadClientOperations(pool, user, { clientId: id, today }),
+      loadClientFinance(user, id),
+      loadClientDocuments(pool, user, locale, id, new Map(sites.map((s) => [s.id, s.label]))),
+      can(user.role, 'reminders.read') ? listClientReminders(pool, user, id) : null,
+      getTranslations('recordList'),
+    ]);
+    if (showDocuments) {
+      if (mayOpen(user.role, 'bl')) {
+        for (const delivery of operations.deliveries ?? []) {
+          documents.push({
+            key: `bl-${delivery.id}`,
+            kind: 'bl',
+            number: delivery.blNo,
+            date: delivery.loadDate,
+            sites: delivery.siteLabel ? [delivery.siteLabel] : [],
+            href: `/${locale}/documents/bl/${delivery.id}`,
+            scanHref: delivery.hasScan ? `/${locale}/deliveries/${delivery.id}/scan` : undefined,
+          });
+        }
+      }
+      for (const order of operations.orders ?? []) {
+        if (!order.clientPo) continue;
+        documents.push({
+          key: `purchase-order-${order.id}`,
+          kind: 'purchaseOrder',
+          number: order.clientPo,
+          date: order.orderDate,
+          sites: order.siteLabel ? [order.siteLabel] : [],
+          href: operations.orderDetailAllowed ? `/${locale}/orders/${order.id}` : undefined,
+        });
+      }
+      documents.sort(
+        (a, b) => (b.date ?? '').localeCompare(a.date ?? '') || b.number.localeCompare(a.number),
+      );
+    }
+    const summaryItems: { id: string; label: string; value: ReactNode; attention?: boolean }[] = [];
+    if (finance?.remainingCentimes != null && finance.overdueCentimes != null) {
+      summaryItems.push(
+        {
+          id: 'remaining',
+          label: t('clients.finance.remaining'),
+          value: <Money centimes={finance.remainingCentimes} />,
+        },
+        {
+          id: 'overdue',
+          label: t('clients.finance.overdue'),
+          value: <Money centimes={finance.overdueCentimes} />,
+          attention: finance.overdueCentimes > 0,
+        },
+      );
+    }
+    if (operations.unbilledBlCount !== null) {
+      summaryItems.push({
+        id: 'unbilled',
+        label: t('clients.summary.unbilled'),
+        value: operations.unbilledBlCount,
+      });
+    }
+    if (operations.orders !== null) {
+      summaryItems.push({
+        id: 'next-delivery',
+        label: t('clients.summary.nextDelivery'),
+        value: <bdi dir="ltr">{operations.nextDeliveryDate ?? '—'}</bdi>,
+      });
+    }
+    const path = clientsHref(locale);
+    const showOperations = operations.orders !== null || operations.deliveries !== null;
     return (
       <RecordDialog
-        title={title}
-        closeHref={closeHref}
-        actions={
+        className="client-record-dialog"
+        title={
           <>
-            {statement}
-            <Link href={clientsHref(locale, id)} className="text-sm underline" prefetch={false}>
-              {labels('openFullPage')}
-            </Link>
+            <bdi className="client-record-code" dir="ltr">
+              {client.code}
+            </bdi>
+            <bdi>{client.name}</bdi>
           </>
         }
+        closeHref={closeHref}
       >
-        {body}
+        <ClientRecordTabs
+          label={t('clients.recordTabs.label')}
+          initialTab={typeof query.tab === 'string' ? query.tab : 'details'}
+          summary={
+            summaryItems.length > 0 && (
+              <dl className="client-record-summary">
+                {summaryItems.map(({ id: key, label, value, attention }) => (
+                  <div
+                    key={key}
+                    data-attention={attention || undefined}
+                    data-testid={`client-summary-${key}`}
+                  >
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )
+          }
+          tabs={[
+            { id: 'details', label: t('clients.recordTabs.general'), content: details },
+            { id: 'sites', label: t('sites.title'), content: sitesPanel },
+            ...(showOperations
+              ? [
+                  {
+                    id: 'operations',
+                    label: t('clients.recordTabs.operations'),
+                    content: (
+                      <div className="client-record-sections">
+                        <ClientOrdersPanel
+                          locale={locale}
+                          rows={operations.orders}
+                          path={path}
+                          query={query}
+                          canOpenOrder={operations.orderDetailAllowed}
+                        />
+                        <ClientDeliveriesPanel
+                          locale={locale}
+                          rows={operations.deliveries}
+                          path={path}
+                          query={query}
+                        />
+                      </div>
+                    ),
+                  },
+                ]
+              : []),
+            ...(finance
+              ? [
+                  {
+                    id: 'finance',
+                    label: t('clients.finance.title'),
+                    content: <ClientFinancePanel locale={locale} clientId={id} finance={finance} />,
+                  },
+                ]
+              : []),
+            ...(showDocuments
+              ? [
+                  {
+                    id: 'documents',
+                    label: t('clients.documents.title'),
+                    content: <ClientDocumentsPanel documents={documents} />,
+                  },
+                ]
+              : []),
+            {
+              id: 'follow-up',
+              label: t('clients.followUp.title'),
+              content: (
+                <ClientFollowUp
+                  locale={locale}
+                  clientId={id}
+                  clientCode={client.code}
+                  notes={client.notes}
+                  operations={operations}
+                  finance={finance}
+                  reminders={reminders}
+                  canLogReminder={can(user.role, 'reminders.write')}
+                />
+              ),
+            },
+            ...(salesPanel ? [{ id: 'sales', label: t('clients.sales.terms'), content: salesPanel }] : []),
+            ...(overridesPanel
+              ? [{ id: 'prices', label: t('clients.recordTabs.prices'), content: overridesPanel }]
+              : []),
+          ]}
+          links={
+            <>
+              {statement}
+              <Link href={clientsHref(locale, id)} className="text-sm underline" prefetch={false}>
+                {labels('openFullPage')}
+              </Link>
+            </>
+          }
+        />
       </RecordDialog>
     );
   }
@@ -149,12 +337,15 @@ export async function ClientRecord({
     <div>
       <div className="mb-2 flex flex-wrap gap-4">
         <Link href={clientsHref(locale)} className="text-sm text-muted underline">
-          {t('back')}
+          {t('clients.back')}
         </Link>
         {statement}
       </div>
       <PageHeader title={title} />
-      {body}
+      {details}
+      {sitesPanel}
+      {salesPanel}
+      {overridesPanel}
     </div>
   );
 }

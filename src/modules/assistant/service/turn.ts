@@ -8,6 +8,7 @@ import { isChosenAmountQuestion } from '../domain/chosen-amount';
 import { prepareForModel, toDataBlock } from '../domain/data-block';
 import { displayResult, isPlainText } from '../domain/display';
 import { type LeakIndex, scanForLeaks } from '../domain/leak-scan';
+import { normalizeWord } from '../domain/normalize';
 import { allowedFrom, checkNumbers } from '../domain/numbers-check';
 import { MAX_RESULT_CHARS_PER_TURN, MAX_TOOL_CALLS_PER_TURN, type Outcome } from '../domain/outcome';
 import { Pseudonymizer } from '../domain/pseudonymizer';
@@ -88,6 +89,8 @@ const MAX_DRAFTS_PER_TURN = 3;
 const MAX_ROUNDS = 10;
 const MAX_HISTORY = 10;
 const MAX_HISTORY_CHARS = 600;
+
+const GREETING = /^(?:hello|hi|hey|bonjour|bonsoir|salut|مرحبا|اهلا|سلام|السلام\s+عليكم)\s*[!.?…؟]*$/u;
 
 const empty = (over: Partial<TurnResult>): TurnResult => ({
   interactionId: '',
@@ -179,6 +182,23 @@ export async function runTurn(deps: TurnDeps, actor: SessionUser, input: TurnInp
       refusal: refusalOf[gate.refusal] ?? 'unavailable',
       budgetPercent: gate.budgetPercent,
     });
+  }
+
+  if (deps.readOnly && GREETING.test(normalizeWord(input.question.trim()))) {
+    const answer =
+      baseLocale(actor.locale) === 'ar'
+        ? 'مرحبًا! كيف يمكنني مساعدتك؟'
+        : 'Bonjour ! Comment puis-je vous aider ?';
+    await store({
+      provider: 'none',
+      maskedQuestion: '',
+      output: answer,
+      outcome: 'ok',
+      toolCalls: [],
+      tokensIn: 0,
+      tokensOut: 0,
+    });
+    return empty({ interactionId, answer, budgetPercent: gate.budgetPercent });
   }
 
   const ps = new Pseudonymizer(await visibleEntities({ appPool: deps.appPool, actor }));

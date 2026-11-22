@@ -21,7 +21,7 @@
 }
 
 .floating-window[data-layout='chat'] {
-  block-size: min(26rem, var(--floating-limit));
+  inline-size: min(22rem, calc(100vw - var(--floating-end) - 12px));
 }
 
 .floating-window[open] {
@@ -128,6 +128,36 @@
   transform: scaleX(-1);
 }
 
+.floating-window[data-layout='chat'] .floating-window-content {
+  display: flex;
+  flex-direction: column;
+  padding: 0;
+  overflow: hidden;
+}
+
+.floating-window[data-layout='chat'] .floating-window-title {
+  padding-block: 6px;
+  font-size: 0.875rem;
+}
+
+@media (pointer: fine) {
+  .floating-window[data-layout='chat'] :is(.floating-window-title, .floating-window-close) {
+    min-block-size: 36px;
+    block-size: 36px;
+  }
+
+  .floating-window[data-layout='chat'] .floating-window-resize {
+    block-size: 20px;
+  }
+}
+
+@media (min-width: 851px) {
+  .floating-window:not([data-positioned='true']) {
+    block-size: min(calc(var(--dock-block-size) + 2 * var(--dock-cap-overhang)), var(--floating-limit));
+    max-block-size: var(--floating-limit);
+  }
+}
+
 @media (max-width: 850px) {
   .floating-window:not([data-positioned='true']) {
     --floating-end: 12px;
@@ -135,6 +165,11 @@
     --floating-limit: calc(100dvh - var(--floating-bottom) - 12px);
     inset-block: auto var(--floating-bottom);
     margin: 0;
+  }
+
+  .floating-window[data-layout='chat']:not([data-positioned='true']) {
+    min-block-size: min(180px, var(--floating-limit));
+    max-block-size: min(20rem, var(--floating-limit));
   }
 }
 

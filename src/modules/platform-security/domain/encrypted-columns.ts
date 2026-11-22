@@ -24,8 +24,36 @@ export const ENCRYPTED_COLUMNS = [
   // system actor (pool 'system'), which may update only these columns.
   { table: 'client', column: 'phone_enc', idColumn: 'id', keyring: 'FIELD_ENCRYPTION_KEYS', pool: 'system' },
   {
+    table: 'client',
+    column: 'billing_email_enc',
+    idColumn: 'id',
+    keyring: 'FIELD_ENCRYPTION_KEYS',
+    pool: 'system',
+  },
+  {
+    table: 'client',
+    column: 'billing_address_enc',
+    idColumn: 'id',
+    keyring: 'FIELD_ENCRYPTION_KEYS',
+    pool: 'system',
+  },
+  {
+    table: 'client',
+    column: 'additional_contacts_enc',
+    idColumn: 'id',
+    keyring: 'FIELD_ENCRYPTION_KEYS',
+    pool: 'system',
+  },
+  {
     table: 'client_site',
     column: 'address_enc',
+    idColumn: 'id',
+    keyring: 'FIELD_ENCRYPTION_KEYS',
+    pool: 'system',
+  },
+  {
+    table: 'client_site',
+    column: 'contact_enc',
     idColumn: 'id',
     keyring: 'FIELD_ENCRYPTION_KEYS',
     pool: 'system',

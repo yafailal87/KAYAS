@@ -15,11 +15,3 @@ export interface TurnResponse {
   proposals: Card[];
   budgetPercent: number;
 }
-
-export const SUGGESTION_COUNT: Record<string, number> = {
-  owner: 5,
-  partner: 3,
-  office: 4,
-  plant: 4,
-  support: 3,
-};

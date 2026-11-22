@@ -4,7 +4,7 @@ import { uuidv7 } from '@/lib/uuidv7';
 import { realClock } from '@/modules/clock';
 import type { SessionUser } from '@/modules/platform-security';
 import { type ClientSite, parseSiteInput } from '../domain/site';
-import { defaultFieldCipher, type FieldCipher } from './field-cipher';
+import { defaultFieldCipher, type FieldCipher, updateSealedField } from './field-cipher';
 import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
 
 export type SiteError = 'INVALID' | 'DUPLICATE_LABEL' | 'NOT_FOUND';
@@ -18,16 +18,18 @@ interface SiteRow {
   client_id: string;
   label: string;
   address_enc: string | null;
+  contact_enc: string | null;
   zone_id: string | null;
 }
 
-const COLUMNS = 'id, client_id, label, address_enc, zone_id';
+const COLUMNS = 'id, client_id, label, address_enc, contact_enc, zone_id';
 
 const toSite = (row: SiteRow, cipher: FieldCipher): ClientSite => ({
   id: row.id,
   clientId: row.client_id,
   label: row.label,
   address: cipher.open(row.address_enc),
+  contact: cipher.open(row.contact_enc),
   zoneId: row.zone_id,
 });
 
@@ -86,7 +88,7 @@ export async function createSite(
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<SiteRow>(
-        `insert into client_site (id, client_id, label, address_enc, zone_id) values ($1, $2, $3, $4, $5)
+        `insert into client_site (id, client_id, label, address_enc, zone_id, contact_enc) values ($1, $2, $3, $4, $5, $6)
          returning ${COLUMNS}`,
         [
           uuidv7(realClock.now()),
@@ -94,6 +96,7 @@ export async function createSite(
           parsed.value.label,
           cipher.seal(parsed.value.address ?? null),
           parsed.value.zoneId ?? null,
+          cipher.seal(parsed.value.contact || null),
         ],
       ),
     );
@@ -121,12 +124,11 @@ export async function updateSite(
       );
       if (!current[0]) return err('NOT_FOUND' as const);
       // An unchanged address keeps its ciphertext, so an unrelated edit leaves no trace of it in the audit log.
-      const address = parsed.value.address ?? null;
-      const sealed =
-        address === cipher.open(current[0].address_enc) ? current[0].address_enc : cipher.seal(address);
+      const address = updateSealedField(cipher, current[0].address_enc, parsed.value.address ?? '');
+      const contact = updateSealedField(cipher, current[0].contact_enc, parsed.value.contact);
       const { rows } = await tx.query<SiteRow>(
-        `update client_site set label = $2, address_enc = $3, zone_id = $4 where id = $1 returning ${COLUMNS}`,
-        [id, parsed.value.label, sealed, parsed.value.zoneId ?? null],
+        `update client_site set label = $2, address_enc = $3, zone_id = $4, contact_enc = $5 where id = $1 returning ${COLUMNS}`,
+        [id, parsed.value.label, address, parsed.value.zoneId ?? null, contact],
       );
       return ok(toSite(rows[0]!, cipher));
     });

@@ -22,7 +22,7 @@ function adjustFrame(frame: Frame, operation: Operation, dx: number, dy: number,
   const right = left + availableWidth;
   const bottom = top + availableHeight;
   const width = clamp(frame.width, Math.min(minimumWidth, availableWidth), availableWidth);
-  const height = clamp(frame.height, Math.min(minimumHeight, availableHeight), availableHeight);
+  const height = clamp(frame.height, 1, availableHeight);
   const x = clamp(frame.x, left, right - width);
   const y = clamp(frame.y, top, bottom - height);
 

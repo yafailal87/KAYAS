@@ -1,6 +1,16 @@
 'use client';
 
-import { createContext, lazy, Suspense, type ReactNode, useCallback, useContext, useState } from 'react';
+import {
+  createContext,
+  lazy,
+  Suspense,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import type { NavGroup } from '../nav-model';
 import type { DockPreviewKind } from './dock-preview';
 import { FloatingWindow } from './floating-window';
@@ -87,6 +97,25 @@ export function WorkspaceDock({
 }) {
   const [selection, setSelection] = useState<DockSelection | null>(null);
   const [assistantOpened, setAssistantOpened] = useState(false);
+  const dockRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const dock = dockRef.current;
+    const workspace = dock?.parentElement;
+    if (!dock || !workspace) return;
+
+    const measureDock = () => {
+      workspace.style.setProperty('--dock-block-size', `${dock.getBoundingClientRect().height}px`);
+    };
+    measureDock();
+    const observer = new ResizeObserver(measureDock);
+    observer.observe(dock, { box: 'border-box' });
+    return () => {
+      observer.disconnect();
+      workspace.style.removeProperty('--dock-block-size');
+    };
+  }, []);
+
   const links = groups.flatMap((group) => group.links);
   const quickLinks = [
     {
@@ -110,7 +139,7 @@ export function WorkspaceDock({
 
   return (
     <>
-      <aside className="workspace-dock" aria-label={label}>
+      <aside ref={dockRef} className="workspace-dock" aria-label={label}>
         {quickLinks.map(({ kind, icon, link }) =>
           link ? (
             <button

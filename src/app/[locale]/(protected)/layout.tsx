@@ -88,7 +88,18 @@ export default async function ProtectedLayout({
       }
       userMenu={
         <Fragment key="account-controls">
-          {demoRoles.options.length > 0 && <LocalRoleSwitch key="demo-role" locale={locale} {...demoRoles} />}
+          {demoRoles.options.length > 0 && (
+            <LocalRoleSwitch
+              key="demo-role"
+              locale={locale}
+              {...demoRoles}
+              searchLabels={{
+                search: t('shell.roleSearch.search'),
+                empty: t('shell.roleSearch.empty'),
+                error: t('shell.roleSearch.error'),
+              }}
+            />
+          )}
           <UserMenu
             key="account"
             name={state.user.name}

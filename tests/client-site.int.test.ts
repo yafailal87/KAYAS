@@ -108,6 +108,36 @@ describe('client sites (master-data T4)', () => {
     expect(await sealed()).toBe(before);
   });
 
+  it('stores the site contact separately and preserves it when an older caller edits the site', async () => {
+    const created = await createSite(
+      app,
+      users.office,
+      client.id,
+      { label: unique(), contact: 'Chef de chantier' },
+      deps,
+    );
+    if (!created.ok) throw new Error(created.error);
+    expect(created.value).toMatchObject({ contact: 'Chef de chantier', address: null });
+    const { rows } = await inCtx(users.owner, (tx) =>
+      tx.query<{ contact_enc: string }>('select contact_enc from client_site where id = $1', [
+        created.value.id,
+      ]),
+    );
+    expect(rows[0]?.contact_enc).toMatch(/^f1\./);
+    expect(
+      await updateSite(app, users.office, created.value.id, { label: created.value.label }, deps),
+    ).toMatchObject({ ok: true, value: { contact: 'Chef de chantier' } });
+    expect(
+      await updateSite(
+        app,
+        users.office,
+        created.value.id,
+        { label: created.value.label, contact: '' },
+        deps,
+      ),
+    ).toMatchObject({ ok: true, value: { contact: null } });
+  });
+
   it('crypto:rotate covers the address column', async () => {
     const spec = ENCRYPTED_COLUMNS.find((c) => c.table === 'client_site' && c.column === 'address_enc')!;
     expect(spec).toMatchObject({ keyring: 'FIELD_ENCRYPTION_KEYS', pool: 'system' });

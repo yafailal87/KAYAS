@@ -7,6 +7,7 @@ import {
   archiveClient,
   createClient,
   findClientByIce,
+  mutateClientContact,
   updateClient,
   type ClientError,
   type ClientRef,
@@ -72,6 +73,21 @@ export async function archiveClientAction(
 ): Promise<{ ok: true } | { ok: false; error: 'UNAUTHENTICATED' | 'FORBIDDEN' | 'NOT_FOUND' }> {
   if (typeof id !== 'string') return { ok: false, error: 'NOT_FOUND' };
   const outcome = await guarded('parties.archive', (user) => archiveClient(getPool('app'), user, id));
+  if (!outcome.ok) return { ok: false, error: outcome.reason };
+  return outcome.value.ok ? { ok: true } : { ok: false, error: outcome.value.error };
+}
+
+// @permission parties.write (office roles, managers): uses the shared client row rules and audit trigger.
+export async function mutateClientContactAction(
+  clientId: unknown,
+  input: unknown,
+): Promise<
+  { ok: true } | { ok: false; error: 'UNAUTHENTICATED' | 'FORBIDDEN' | 'INVALID' | 'NOT_FOUND' | 'ARCHIVED' }
+> {
+  if (typeof clientId !== 'string') return { ok: false, error: 'NOT_FOUND' };
+  const outcome = await guarded('parties.write', (user) =>
+    mutateClientContact(getPool('app'), user, clientId, input),
+  );
   if (!outcome.ok) return { ok: false, error: outcome.reason };
   return outcome.value.ok ? { ok: true } : { ok: false, error: outcome.value.error };
 }

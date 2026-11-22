@@ -1,7 +1,13 @@
 // Public surface of master-data. Other modules import only from here.
 export { parseZoneInput, type Zone, type ZoneInput } from './domain/zone';
 export { createZone, listZones, updateZone, type ZoneError } from './service/zone-service';
-export { parseClientInput, type Client, type ClientInput } from './domain/client';
+export {
+  parseClientInput,
+  type Client,
+  type ClientContact,
+  type ClientInput,
+  type ClientProfile,
+} from './domain/client';
 export { normalizeIce, normalizeName } from './domain/party';
 export {
   archiveClient,
@@ -10,6 +16,7 @@ export {
   getClient,
   listClients,
   listSelectableClients,
+  mutateClientContact,
   updateClient,
   type ClientError,
   type ClientRef,

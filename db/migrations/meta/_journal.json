@@ -1247,6 +1247,27 @@
       "when": 1795448292023,
       "tag": "0254_twin_seed_marker",
       "breakpoints": true
+    },
+    {
+      "idx": 255,
+      "version": "7",
+      "when": 1795448352023,
+      "tag": "0255_client_contact_details",
+      "breakpoints": true
+    },
+    {
+      "idx": 256,
+      "version": "7",
+      "when": 1795448412023,
+      "tag": "0256_client_invoice_documents",
+      "breakpoints": true
+    },
+    {
+      "idx": 257,
+      "version": "7",
+      "when": 1795448472023,
+      "tag": "0257_client_order_operations",
+      "breakpoints": true
     }
   ]
 }

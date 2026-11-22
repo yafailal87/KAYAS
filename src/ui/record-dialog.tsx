@@ -10,10 +10,12 @@ export function RecordDialog({
   closeHref,
   onClose,
   actions,
+  className,
 }: {
   title: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
+  className?: string;
 } & ({ closeHref: string; onClose?: never } | { closeHref?: never; onClose: () => void })) {
   const router = useRouter();
   const t = useTranslations('recordList');
@@ -48,7 +50,7 @@ export function RecordDialog({
   return (
     <dialog
       ref={dialog}
-      className="record-dialog"
+      className={className ? `record-dialog ${className}` : 'record-dialog'}
       aria-labelledby={titleId}
       onCancel={(event) => {
         event.preventDefault();

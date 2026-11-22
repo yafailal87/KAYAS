@@ -815,12 +815,6 @@
     .global-search {
       min-width: 34px;
     }
-    .crm-user select {
-      max-inline-size: min(28vw, 8rem);
-      padding-inline: 0.5rem 1.25rem;
-      font-size: 0.75rem;
-      text-overflow: ellipsis;
-    }
   }
 }
 @scope (.crm-dashboard) {

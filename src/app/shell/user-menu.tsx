@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { LogoutButton } from '@/modules/platform-security/ui/logout-button';
+import { Icon } from './crm/icons';
 import { LanguageSwitch } from './language-switch';
 
 /** Name and role at the end of the top bar; the menu holds the account actions. Closes on Escape and outside click. */
@@ -53,8 +54,8 @@ export function UserMenu({
           <span className="block text-sm font-medium">{name}</span>
           <span className="block text-xs text-white/70">{roleLabel}</span>
         </span>
-        <span className="grid size-8 place-items-center bg-craie text-sm font-bold text-graphite">
-          {[...name.trim()][0] ?? '?'}
+        <span className="grid size-8 place-items-center bg-craie text-graphite">
+          <Icon name="user" size={17} />
         </span>
       </button>
       {open && (

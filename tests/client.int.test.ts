@@ -6,8 +6,10 @@ import {
   archiveClient,
   createClient,
   fieldCipherFrom,
+  getClient,
   listClients,
   listSelectableClients,
+  mutateClientContact,
   updateClient,
   type Client,
 } from '../src/modules/master-data';
@@ -128,6 +130,110 @@ describe('creating clients (AC-MD-01)', () => {
       ok: true,
       value: { similar: [expect.objectContaining({ id: first.id })] },
     });
+  });
+});
+
+describe('client profile contact details', () => {
+  it('seals billing details and preserves them for older callers that omit them', async () => {
+    const client = await create(users.office, {
+      name: uniqueName(),
+      kind: 'company',
+      billingEmail: 'factures@example.test',
+      billingAddress: 'Siège commercial, bureau 4',
+    });
+    const before = await getClient(app, users.office, client.id, deps);
+    expect(before).toMatchObject({
+      billingEmail: 'factures@example.test',
+      billingAddress: 'Siège commercial, bureau 4',
+    });
+    expect((await events(client.id))[0]?.after).toMatchObject({
+      billing_email_enc: expect.stringMatching(/^f1\./),
+      billing_address_enc: expect.stringMatching(/^f1\./),
+    });
+    await updateClient(app, users.office, client.id, { name: client.name, kind: 'company' }, deps);
+    expect(await getClient(app, users.office, client.id, deps)).toMatchObject({
+      billingEmail: before?.billingEmail,
+      billingAddress: before?.billingAddress,
+    });
+    expect(
+      await updateClient(
+        app,
+        users.office,
+        client.id,
+        {
+          name: client.name,
+          kind: 'person',
+          billingAddress: 'Adresse du domicile',
+        },
+        deps,
+      ),
+    ).toEqual({ ok: false, error: 'INVALID' });
+    await updateClient(
+      app,
+      users.office,
+      client.id,
+      { name: client.name, kind: 'person', billingEmail: '' },
+      deps,
+    );
+    expect(await getClient(app, users.office, client.id, deps)).toMatchObject({
+      billingEmail: null,
+      billingAddress: null,
+    });
+  });
+
+  it('preserves concurrent contact additions, audits them sealed and stops changes after archival', async () => {
+    const client = await create(users.office, { name: uniqueName(), kind: 'company' });
+    const add = (name: string) =>
+      mutateClientContact(
+        app,
+        users.office,
+        client.id,
+        {
+          operation: 'add',
+          values: { name, role: 'Contact commercial', email: 'contact@example.test' },
+        },
+        deps,
+      );
+    expect(await Promise.all([add('Contact A'), add('Contact B')])).toEqual([
+      { ok: true, value: true },
+      { ok: true, value: true },
+    ]);
+    const saved = await getClient(app, users.office, client.id, deps);
+    expect(saved?.additionalContacts.map(({ name }) => name).sort()).toEqual(['Contact A', 'Contact B']);
+    expect((await events(client.id)).at(-1)?.after).toMatchObject({
+      additional_contacts_enc: expect.stringMatching(/^f1\./),
+    });
+    const first = saved!.additionalContacts.find(({ name }) => name === 'Contact A')!;
+    expect(
+      await mutateClientContact(
+        app,
+        users.office,
+        client.id,
+        {
+          operation: 'edit',
+          id: first.id,
+          values: { name: 'Contact A corrigé' },
+        },
+        deps,
+      ),
+    ).toEqual({ ok: true, value: true });
+    expect(
+      await mutateClientContact(
+        app,
+        users.office,
+        client.id,
+        {
+          operation: 'remove',
+          id: first.id,
+        },
+        deps,
+      ),
+    ).toEqual({ ok: true, value: true });
+    expect((await getClient(app, users.office, client.id, deps))?.additionalContacts).toMatchObject([
+      { name: 'Contact B' },
+    ]);
+    await archiveClient(app, users.owner, client.id);
+    expect(await add('Contact C')).toEqual({ ok: false, error: 'ARCHIVED' });
   });
 });
 

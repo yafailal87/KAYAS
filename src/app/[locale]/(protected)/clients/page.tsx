@@ -18,6 +18,9 @@ export default async function ClientsPage({
 }) {
   const { locale } = await params;
   const q = await searchParams;
+  const listQuery = Object.fromEntries(
+    Object.entries(q).filter(([key]) => key !== 'tab' && !key.startsWith('clientOps')),
+  );
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'parties.read');
   const [clients, zones] = await Promise.all([
@@ -48,12 +51,18 @@ export default async function ClientsPage({
         clients={clients.map(({ id, code, name, kind, status }) => ({ id, code, name, kind, status }))}
         zones={zones.map(({ id, name }) => ({ id, name }))}
         path={path}
-        q={q}
+        q={listQuery}
         canCreate={can(user.role, 'parties.write')}
         canOverride={can(user.role, 'parties.ice_override')}
       />
       {selected && (
-        <ClientRecord key={selected.id} locale={locale} id={selected.id} closeHref={recordHref(path, q)} />
+        <ClientRecord
+          key={selected.id}
+          locale={locale}
+          id={selected.id}
+          closeHref={recordHref(path, listQuery)}
+          query={q}
+        />
       )}
     </div>
   );
