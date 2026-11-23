@@ -1,7 +1,19 @@
 import { readFileSync } from 'node:fs';
+import { NextIntlClientProvider } from 'next-intl';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { Button, EmptyState, Money, PageHeader, StatusPill, Table, Td, Th } from './index';
+import {
+  Button,
+  CreateButton,
+  EmptyState,
+  ListSearch,
+  Money,
+  PageHeader,
+  StatusPill,
+  Table,
+  Td,
+  Th,
+} from './index';
 
 describe('design tokens', () => {
   const tokensCss = readFileSync('src/app/tokens.css', 'utf8');
@@ -83,6 +95,45 @@ describe('design tokens', () => {
 });
 
 describe('kit', () => {
+  it('uses a plus icon with an accessible name for both creation entry points', () => {
+    const button = renderToStaticMarkup(<CreateButton label="Nouveau client" aria-expanded={false} />);
+    expect(button).toContain('type="button"');
+    expect(button).toContain('aria-label="Nouveau client"');
+    expect(button).toContain('<svg aria-hidden="true"');
+    expect(button).not.toContain('>Nouveau client<');
+
+    const filter = renderToStaticMarkup(
+      <NextIntlClientProvider
+        locale="fr"
+        timeZone="Africa/Casablanca"
+        messages={{
+          list: { filters: 'Filtres', search: 'Recherche', apply: 'Filtrer', reset: 'Réinitialiser' },
+        }}
+      >
+        <PageHeader
+          title="Commandes"
+          actions={
+            <ListSearch
+              query="Atlas"
+              resetHref="/fr/orders"
+              actions={<CreateButton label="Nouvelle commande" href="/fr/orders/new" />}
+            >
+              <input name="state" type="hidden" value="open" />
+            </ListSearch>
+          }
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(filter).toContain('role="search"');
+    expect(filter).toContain('value="Atlas"');
+    expect(filter).toContain('name="state"');
+    expect(filter).toContain('class="input module-search-input"');
+    expect(filter).not.toContain('form-band');
+    expect(filter).toMatch(/aria-label="Filtrer"[^>]*><svg/);
+    expect(filter).toContain('aria-label="Nouvelle commande"');
+    expect(filter).toContain('href="/fr/orders/new"');
+  });
+
   it('Button defaults to type="button" and carries the variant class', () => {
     expect(renderToStaticMarkup(<Button>ok</Button>)).toContain('type="button"');
     expect(
@@ -125,8 +176,16 @@ describe('kit', () => {
     );
   });
 
-  it('PageHeader renders the one h1; EmptyState a title and description', () => {
-    expect(renderToStaticMarkup(<PageHeader title="Clients" description="d" />)).toContain('<h1');
+  it('PageHeader renders one compact heading and keeps its actions', () => {
+    const header = renderToStaticMarkup(<PageHeader title="Clients" actions={<Button>Ajouter</Button>} />);
+    expect(header.match(/<h1\b/g)).toHaveLength(1);
+    expect(header).toContain('text-lg');
+    expect(header).toContain('Clients');
+    expect(header).toContain('Ajouter');
+    expect(header).not.toContain('<p');
+  });
+
+  it('EmptyState renders its title and description', () => {
     const empty = renderToStaticMarkup(<EmptyState title="Rien" description="Bientôt" />);
     expect(empty).toContain('Rien');
     expect(empty).toContain('Bientôt');

@@ -29,7 +29,7 @@ export default async function AccountingPage({
   const t = await getTranslations('ledger.accounting');
   return (
     <div className="space-y-8">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <form method="get" className="form-band flex flex-wrap items-end gap-3" data-testid="accounting-period">
         <label className="block">
           <span className="field-label">{t('from')}</span>

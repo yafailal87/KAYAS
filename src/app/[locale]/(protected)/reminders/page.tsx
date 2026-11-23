@@ -70,7 +70,7 @@ export default async function RemindersPage({
   );
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <FilterBar
         label={tl('filters')}
         applyLabel={tl('apply')}

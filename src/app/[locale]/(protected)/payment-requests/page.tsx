@@ -13,13 +13,16 @@ import { listSuppliers } from '@/modules/master-data';
 import { can, recordMoneyView } from '@/modules/platform-security';
 import { requireAnyPagePermission } from '@/modules/platform-security/next';
 import {
+  CreateButton,
   EmptyState,
-  FilterBar,
+  ListSearch,
   Money,
   PageHeader,
   paginate,
   Pagination,
   parseSort,
+  RecordDialog,
+  recordHref,
   SortTh,
   sortRows,
   StatusChips,
@@ -50,7 +53,7 @@ export default async function PaymentRequestsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const { locale } = await params;
-  const q = await searchParams;
+  const { record, ...q } = await searchParams;
   setRequestLocale(locale);
   const user = await requireAnyPagePermission(locale, ['payments.prepare', 'payments.decide']);
   const pool = getPool('app');
@@ -85,15 +88,30 @@ export default async function PaymentRequestsPage({
   );
   return (
     <div>
-      <PageHeader title={t('title')} description={prepares ? t('intro') : t('introValidator')} />
-      {prepares && (
-        <PaymentRequestForm
-          suppliers={suppliers
-            .filter((s) => s.status === 'active')
-            .map((s) => ({ id: s.id, code: s.code, name: s.name }))}
-          prepare={preparePaymentAction}
-        />
-      )}
+      <PageHeader
+        title={t('title')}
+        actions={
+          <ListSearch
+            query={first(q.q)}
+            resetHref={path}
+            data-testid="pr-filters"
+            actions={
+              prepares && (
+                <CreateButton
+                  href={recordHref(path, q, 'new')}
+                  label={t('prepare')}
+                  scroll={false}
+                  prefetch={false}
+                  aria-haspopup="dialog"
+                  data-testid="pr-add"
+                />
+              )
+            }
+          >
+            {state && <input type="hidden" name="state" value={state} />}
+          </ListSearch>
+        }
+      />
       {prepares && (
         <section aria-labelledby="pr-j1" data-testid="pr-j1">
           <h2 id="pr-j1" className="mb-3 text-xl">
@@ -154,19 +172,6 @@ export default async function PaymentRequestsPage({
           )}
         </section>
       )}
-      <FilterBar
-        label={tl('filters')}
-        applyLabel={tl('apply')}
-        resetLabel={tl('reset')}
-        resetHref={path}
-        data-testid="pr-filters"
-      >
-        <label className="block sm:col-span-2">
-          <span className="field-label">{tl('search')}</span>
-          <input type="search" name="q" defaultValue={first(q.q)} className="input mt-1" />
-        </label>
-        {state && <input type="hidden" name="state" value={state} />}
-      </FilterBar>
       <StatusChips
         label={tl('status')}
         path={path}
@@ -250,6 +255,16 @@ export default async function PaymentRequestsPage({
           range: tl('range', { from: page.from, to: page.to, total: page.total }),
         }}
       />
+      {prepares && record === 'new' && (
+        <RecordDialog title={t('prepare')} closeHref={recordHref(path, q)}>
+          <PaymentRequestForm
+            suppliers={suppliers
+              .filter((s) => s.status === 'active')
+              .map((s) => ({ id: s.id, code: s.code, name: s.name }))}
+            prepare={preparePaymentAction}
+          />
+        </RecordDialog>
+      )}
     </div>
   );
 }

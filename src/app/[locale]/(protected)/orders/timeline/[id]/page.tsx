@@ -21,7 +21,7 @@ export default async function OrderTimelinePage({
   const fmt = (iso: string) => iso.replace('T', ' ').slice(0, 19);
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {entries.length === 0 ? (
         <EmptyState title={t('none')} />
       ) : (

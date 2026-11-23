@@ -31,7 +31,7 @@ export default async function TransfersPage({ params }: { params: Promise<{ loca
   const write = can(user.role, 'transfers.write');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {write && (
         <form
           action={sendTransferAction}

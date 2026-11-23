@@ -1,3 +1,7 @@
+html:has(.crm-shell) {
+  scrollbar-gutter: stable;
+}
+
 @scope (.crm-shell) {
   .workspace-main {
     --shell-gutter: clamp(12px, 1.5vw, 24px);
@@ -36,9 +40,12 @@
     min-inline-size: 0;
   }
 
-  .topbar .topbar-title {
-    display: block;
-    font-size: 14px;
+  .topbar-welcome {
+    min-inline-size: 0;
+    overflow: hidden;
+    color: var(--crm-accent);
+    font: 500 14px/1.25 var(--font-sans);
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -364,8 +371,9 @@
       scroll-margin-block-start: 10rem;
     }
 
-    .topbar .topbar-title {
+    .topbar-welcome {
       font-size: 12px;
+      white-space: normal;
     }
 
     .demo-role-switch {

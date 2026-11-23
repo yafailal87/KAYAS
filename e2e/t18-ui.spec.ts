@@ -46,6 +46,8 @@ async function phoneShell(page: Page, locale: string) {
   await expect(categories.last()).toBeInViewport();
   await expect(page.locator('.workspace-dock')).toBeVisible();
   await expect(page.getByTestId('top-navigation-search-button')).toBeVisible();
+  await expect(page.getByTestId('shell-home-logo')).toBeVisible();
+  await expect(page.getByTestId('shell-welcome')).toBeVisible();
   await expect(page.getByTestId('user-menu')).toBeVisible();
   expect(await noSideways(page)).toBe(true);
 }
@@ -58,6 +60,7 @@ test('owner: the 5-second home, the shell, the order flow in Arabic (RTL), the l
   await page.setViewportSize(DESKTOP);
   // the order flow, three steps, French
   await page.goto('/fr/orders/new');
+  await expect(page.getByTestId('shell-welcome')).toHaveText('Bienvenue, Zouheir');
   await expect(page.getByTestId('order-step-lines')).toBeVisible();
   await shot(page, 'order-flow-1-fr');
   await page.getByTestId('order-next').click();
@@ -101,7 +104,10 @@ test('owner: the 5-second home, the shell, the order flow in Arabic (RTL), the l
   // lists: filters row, chips, sort, pagination, reset
   await page.setViewportSize(DESKTOP);
   await page.goto('/fr/orders');
-  await expect(page.getByTestId('orders-filters')).toBeVisible();
+  await expect(page.locator('.page-header').getByTestId('orders-filters')).toBeVisible();
+  await expect(
+    page.locator('.page-header:has([data-testid="orders-filters"]) + [data-testid="module-summary"]'),
+  ).toBeVisible();
   await expect(page.getByTestId('status-chips')).toBeVisible();
   await page.goto('/fr/orders?sort=code&dir=desc&state=open');
   await expect(page.getByTestId('sort-code')).toBeVisible();
@@ -118,6 +124,7 @@ test('owner: the 5-second home, the shell, the order flow in Arabic (RTL), the l
 
   // Arabic: right to left, no sideways scroll on a phone, numbers left-to-right
   await page.goto('/ar/orders/new');
+  await expect(page.getByTestId('shell-welcome')).toHaveText('مرحباً، زهير');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
   await shot(page, 'order-flow-1-ar');
   await page.setViewportSize(PHONE);

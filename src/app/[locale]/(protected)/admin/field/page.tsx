@@ -19,7 +19,7 @@ export default async function FieldAdminPage({ params }: { params: Promise<{ loc
   const t = await getTranslations('field.admin');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <FieldAdmin
         accounts={accounts}
         actions={{ create: createFieldAccountAction, setPin: setPinAction, revoke: revokeDeviceAction }}

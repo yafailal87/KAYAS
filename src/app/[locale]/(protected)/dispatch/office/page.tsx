@@ -30,7 +30,7 @@ export default async function OfficeDispatchPage({
   const tStep = await getTranslations('operations.trips.step');
   return (
     <div className="space-y-6">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <form
         method="get"
         className="form-band flex flex-wrap items-end gap-2"

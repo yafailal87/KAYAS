@@ -34,7 +34,6 @@ export default async function DocumentRequestsPage({ params }: { params: Promise
     <div>
       <PageHeader
         title={t('documentRequests.title')}
-        description={t('documentRequests.intro')}
         actions={
           canConfigure && (
             <Link

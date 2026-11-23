@@ -36,7 +36,7 @@ export default async function OrderChainPage({
   const list = await getTranslations('list');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {rows.length === 0 ? (
         <EmptyState title={t('none')} data-testid="chain-none" />
       ) : (

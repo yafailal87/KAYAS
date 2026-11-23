@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
-import { Button, StatusPill, Table, Td, Th } from '@/ui';
+import { Button, CreateButton, StatusPill, Table, Td, Th } from '@/ui';
 import { createPlantAction, setPlantPhoneAction, updatePlantAction, type PlantActionResult } from './actions';
 
 export interface PlantRow {
@@ -82,9 +82,7 @@ export function PlantsManager({
             <span className="field-label">{t('name')}</span>
             <input name="name" maxLength={80} required className="input mt-1 w-56" />
           </label>
-          <Button type="submit" data-testid="plant-add">
-            {t('add')}
-          </Button>
+          <CreateButton type="submit" label={t('add')} data-testid="plant-add" />
         </form>
       )}
       <Table data-testid="plants-list">

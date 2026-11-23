@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { Brand } from '@/ui/brand';
 import { findCurrent } from './drawer-model';
@@ -17,6 +17,7 @@ import './crm/shell-layout.css';
 
 interface ShellLabels {
   brand: string;
+  welcome: string;
   navigationSearch: string;
   noMatch: string;
   search: string;
@@ -38,7 +39,6 @@ export function AppShell({
   notifications,
   assistant,
   locale,
-  dashboardTitle,
   children,
 }: {
   groups: NavGroup[];
@@ -50,13 +50,9 @@ export function AppShell({
   notifications?: ReactNode;
   assistant?: DockAssistant;
   locale: string;
-  dashboardTitle?: string;
   children: ReactNode;
 }) {
   const pathname = usePathname();
-  const query = useSearchParams();
-  const showDashboardTitle =
-    dashboardTitle && pathname === homeHref && !query.get('h') && query.get('view') !== 'operations';
   const active = findCurrent(groups, pathname);
   const search = useRef<HTMLInputElement>(null);
 
@@ -95,7 +91,9 @@ export function AppShell({
               >
                 <Brand variant="symbol" tone="white" width={32} />
               </Link>
-              {showDashboardTitle && <h1 className="topbar-title">{dashboardTitle}</h1>}
+              <p className="topbar-welcome" data-testid="shell-welcome">
+                {labels.welcome}
+              </p>
             </div>
             <div className="topbar-controls">
               <form className="search global-search" action={searchHref} method="get" role="search">

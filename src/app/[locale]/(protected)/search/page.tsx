@@ -24,7 +24,7 @@ export default async function SearchPage({
   const result = q.trim() === '' ? null : await searchDocuments(getPool('app'), user, q);
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <form method="get" role="search" className="mt-4 flex max-w-xl gap-2" data-testid="search-page-form">
         <input
           name="q"

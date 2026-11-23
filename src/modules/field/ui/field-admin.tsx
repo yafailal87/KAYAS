@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { StepUpDialog } from '@/modules/platform-security/ui/step-up-dialog';
-import { Button, StatusPill, Table, Td, Th } from '@/ui';
+import { Button, CreateButton, StatusPill, Table, Td, Th } from '@/ui';
 import type { FieldAccount } from '../service/auth';
 
 type Result = { ok: true } | { ok: false; error: string };
@@ -65,14 +65,11 @@ export function FieldAdmin({
                 {a.hasAccount ? (
                   <StatusPill status="paid">{t('yes')}</StatusPill>
                 ) : (
-                  <Button
-                    type="button"
-                    small
+                  <CreateButton
+                    label={`${t('create')} · ${a.name}`}
                     onClick={() => void run(() => actions.create(a.driverId))}
                     data-testid={`field-create-${a.code}`}
-                  >
-                    {t('create')}
-                  </Button>
+                  />
                 )}
               </Td>
               <Td>

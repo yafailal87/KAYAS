@@ -45,7 +45,7 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ local
     variances.find((v) => v.confirmationId === confirmationId && v.lineId === lineId);
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {purchases.length === 0 ? (
         <EmptyState title={t('none')} data-testid="receipts-none" />
       ) : (

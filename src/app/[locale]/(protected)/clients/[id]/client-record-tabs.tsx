@@ -75,7 +75,7 @@ export function ClientRecordTabs({
             </button>
           ))}
         </div>
-        <div className="client-record-links">{links}</div>
+        {links && <div className="client-record-links">{links}</div>}
       </div>
       {tabs.map((tab, index) => (
         <div

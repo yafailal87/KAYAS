@@ -2,10 +2,12 @@ import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listSupplierInvoices } from '@/modules/ledger';
-import { recordMoneyView } from '@/modules/platform-security';
+import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
+  CreateButton,
   EmptyState,
+  ListSearch,
   ModuleSummary,
   Money,
   PageHeader,
@@ -36,17 +38,39 @@ export default async function SupplierInvoicesPage({
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:supplier-invoices');
   const invoices = await listSupplierInvoices(pool, user);
-  const t = await getTranslations('ledger.supplierInvoices');
-  const tl = await getTranslations('recordList');
+  const [t, tl, list] = await Promise.all([
+    getTranslations('ledger.supplierInvoices'),
+    getTranslations('recordList'),
+    getTranslations('list'),
+  ]);
   const path = `/${locale}/supplier-invoices`;
   const selected = invoices.find((record) => record.id === query.record);
   const approved = invoices.filter((invoice) => invoice.state === 'approved').length;
   const rejected = invoices.filter((invoice) => invoice.state === 'rejected').length;
-  const page = paginate(invoices, query);
-  const list = await getTranslations('list');
+  const search = (Array.isArray(query.q) ? query.q[0] : query.q)?.trim().slice(0, 100) ?? '';
+  const needle = search.toLowerCase();
+  const filtered = invoices.filter((invoice) =>
+    [invoice.code, invoice.supplierInvoiceNo, invoice.supplierName, invoice.purchaseCode].some((value) =>
+      value.toLowerCase().includes(needle),
+    ),
+  );
+  const page = paginate(filtered, query);
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <ListSearch
+            query={search}
+            resetHref={path}
+            actions={
+              can(user.role, 'supplier_invoices.write') && (
+                <CreateButton href={`${path}/new`} label={t('newTitle')} />
+              )
+            }
+          />
+        }
+      />
       <ModuleSummary
         items={[
           { label: tl('total'), value: invoices.length, icon: 'records' },
@@ -57,6 +81,8 @@ export default async function SupplierInvoicesPage({
       />
       {invoices.length === 0 ? (
         <EmptyState title={t('none')} data-testid="si-none" />
+      ) : page.total === 0 ? (
+        <EmptyState title={list('noMatch')} />
       ) : (
         <Table data-testid="si-list">
           <thead>

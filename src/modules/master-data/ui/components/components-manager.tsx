@@ -258,14 +258,11 @@ export function ComponentsManager({
                       <Notice message={message} id={`unit-${c.id}`} testId="component-message" />
                     </form>
                   ) : (
-                    <button
-                      type="button"
+                    <AddButton
+                      label={t('addUnit')}
                       onClick={() => setOpen(`unit-${c.id}`)}
-                      className="btn btn-ghost btn-sm"
-                      data-testid={`unit-add-${c.code}`}
-                    >
-                      {t('addUnit')}
-                    </button>
+                      testId={`unit-add-${c.code}`}
+                    />
                   ))}
               </td>
             </tr>

@@ -12,7 +12,8 @@ import {
 import { can } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Button, PageHeader } from '@/ui';
-import { answerSurveyAction, closeSurveyAction, createSurveyAction } from './actions';
+import { answerSurveyAction, closeSurveyAction } from './actions';
+import { CreateSurveyForm } from './create-survey-form';
 
 /** Field surveys (R10, §11): the owner asks a role a few questions about what it does in the app; the role answers; results come back as counts. */
 export default async function SurveysPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -28,7 +29,11 @@ export default async function SurveysPage({ params }: { params: Promise<{ locale
   for (const s of all) results.set(s.id, await getSurveyResults(pool, user, s.id));
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      {can(user.role, 'surveys.manage') ? (
+        <CreateSurveyForm audiences={SURVEY_AUDIENCES} />
+      ) : (
+        <PageHeader title={t('title')} />
+      )}
       {mine.map((s) => (
         <form
           key={s.id}
@@ -58,27 +63,6 @@ export default async function SurveysPage({ params }: { params: Promise<{ locale
           <Button type="submit">{t('send')}</Button>
         </form>
       ))}
-      {can(user.role, 'surveys.manage') && (
-        <form action={createSurveyAction} className="mt-6 space-y-2 text-sm" data-testid="survey-create">
-          <h2 className="text-lg font-semibold">{t('create')}</h2>
-          <input name="title" placeholder={t('titleField')} required className="w-80" />
-          <select name="audience">
-            {SURVEY_AUDIENCES.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-          <textarea
-            name="questions"
-            rows={4}
-            required
-            placeholder={t('questionsHint')}
-            className="block w-full max-w-xl"
-          />
-          <Button type="submit">{t('createButton')}</Button>
-        </form>
-      )}
       <ul className="mt-6 space-y-3">
         {all.map((s) => (
           <li key={s.id} className="rounded border p-3 text-sm" data-testid={`result-${s.id}`}>

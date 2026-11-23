@@ -45,7 +45,14 @@ export default async function DayClosePage({ params }: { params: Promise<{ local
   const canForce = user.role === 'owner' || user.role === 'app_admin';
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro', { date: today })} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <time className="num text-xs text-muted" dateTime={today} dir="ltr">
+            {today}
+          </time>
+        }
+      />
       <div className="mt-4 space-y-4">
         {plants.map((p, index) => {
           const status = statuses[index]!;

@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
+import { subCentimes } from '@/lib/money';
 import { getClientStatement, type InstrumentView } from '@/modules/ledger';
 import { can, inRequest, recordMoneyView, type SessionUser } from '@/modules/platform-security';
 import { ModuleSummary, Money, StatusPill, Table, Td, Th, type PillStatus } from '@/ui';
@@ -208,7 +209,9 @@ export async function ClientFinancePanel({
                     {row.invoiceTerms?.paidCentimes === undefined ? (
                       '—'
                     ) : (
-                      <Money centimes={Math.max(0, row.amountCentimes - row.invoiceTerms.paidCentimes)} />
+                      <Money
+                        centimes={Math.max(0, subCentimes(row.amountCentimes, row.invoiceTerms.paidCentimes))}
+                      />
                     )}
                   </Td>
                   <Td>

@@ -31,7 +31,7 @@ export default async function PumpsPage({
   const t = await getTranslations('pumps');
   return (
     <div className="space-y-6">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <form method="get" className="form-band flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="field-label">{t('date')}</span>

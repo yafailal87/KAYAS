@@ -39,10 +39,18 @@ export default async function TripsPage({
     listDeliveryExceptions(pool, user, { from: addDaysIso(date, -7), to: date }),
     getTranslations('operations.trips'),
   ]);
-  if (!trips.ok) return <PageHeader title={t('title')} description={t('errors.INVALID')} />;
+  if (!trips.ok)
+    return (
+      <div>
+        <PageHeader title={t('title')} />
+        <p className="text-sm text-danger" role="alert">
+          {t('errors.INVALID')}
+        </p>
+      </div>
+    );
   return (
     <div className="space-y-6">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <form method="get" className="form-band flex flex-wrap items-end gap-2">
         <label className="block">
           <span className="field-label">{t('date')}</span>

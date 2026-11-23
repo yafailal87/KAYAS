@@ -8,12 +8,10 @@ import { buttonClass, PageHeader } from '@/ui';
 
 export async function FinanceEnrolment({
   title,
-  description,
   locale,
   user,
 }: {
   title: string;
-  description?: string;
   locale: string;
   user: SessionUser;
 }) {
@@ -21,7 +19,7 @@ export async function FinanceEnrolment({
   const t = await getTranslations('training');
   return (
     <div>
-      <PageHeader title={title} description={description} />
+      <PageHeader title={title} />
       <div className="band">
         <Link href={`/${locale}/enrol`} className={buttonClass('primary')}>
           {t('enrolForFinance')}

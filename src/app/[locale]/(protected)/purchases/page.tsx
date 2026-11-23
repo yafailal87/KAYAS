@@ -2,10 +2,12 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { listPurchases } from '@/modules/ledger';
-import { recordMoneyView } from '@/modules/platform-security';
+import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
+  CreateButton,
   EmptyState,
+  ListSearch,
   ModuleSummary,
   Money,
   PageHeader,
@@ -37,17 +39,37 @@ export default async function PurchasesPage({
   await recordMoneyView(pool, user, 'screen:purchases');
   const [purchases, clock] = await Promise.all([listPurchases(pool, user), getRequestClock()]);
   const today = clock.today();
-  const t = await getTranslations('ledger.purchases');
-  const tl = await getTranslations('recordList');
+  const [t, tl, list] = await Promise.all([
+    getTranslations('ledger.purchases'),
+    getTranslations('recordList'),
+    getTranslations('list'),
+  ]);
   const path = `/${locale}/purchases`;
   const selected = purchases.find((record) => record.id === query.record);
   const received = purchases.filter((purchase) => purchase.received && !purchase.reversed).length;
   const cancelled = purchases.filter((purchase) => purchase.reversed).length;
-  const page = paginate(purchases, query);
-  const list = await getTranslations('list');
+  const search = (Array.isArray(query.q) ? query.q[0] : query.q)?.trim().slice(0, 100) ?? '';
+  const needle = search.toLowerCase();
+  const filtered = purchases.filter((purchase) =>
+    [purchase.code, purchase.supplierName, purchase.supplierInvoiceNo].some((value) =>
+      value?.toLowerCase().includes(needle),
+    ),
+  );
+  const page = paginate(filtered, query);
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <ListSearch
+            query={search}
+            resetHref={path}
+            actions={
+              can(user.role, 'purchases.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
+            }
+          />
+        }
+      />
       <ModuleSummary
         items={[
           { label: tl('total'), value: purchases.length, icon: 'records' },
@@ -58,6 +80,8 @@ export default async function PurchasesPage({
       />
       {purchases.length === 0 ? (
         <EmptyState title={t('none')} data-testid="purchases-none" />
+      ) : page.total === 0 ? (
+        <EmptyState title={list('noMatch')} />
       ) : (
         <Table data-testid="purchases-list">
           <thead>

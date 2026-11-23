@@ -14,7 +14,7 @@ export default async function CreditLimitsPage({ params }: { params: Promise<{ l
   const t = await getTranslations('creditLimits');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <ul className="mt-4 space-y-2" data-testid="credit-limits">
         {rows.map((r) => (
           <li

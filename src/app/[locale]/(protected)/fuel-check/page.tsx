@@ -71,7 +71,7 @@ export default async function FuelCheckPage({
   const assumed = rows.some((r) => r.thresholdIsAssumption);
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {assumed && (
         <p role="status" className="form-band mb-4 font-semibold" data-testid="fuel-check-assumed">
           {t('assumedThreshold')}

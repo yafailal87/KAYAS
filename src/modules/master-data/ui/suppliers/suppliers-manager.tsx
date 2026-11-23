@@ -3,10 +3,20 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState, useTransition } from 'react';
-import { Input, ModuleSummary, RecordDialog, RecordTrigger, Table, Td, Th } from '@/ui';
+import {
+  CreateButton,
+  Input,
+  ModuleSummary,
+  PageHeader,
+  RecordDialog,
+  RecordTrigger,
+  Table,
+  Td,
+  Th,
+} from '@/ui';
 import { normalizeName } from '../../domain/party';
 import { SUPPLIER_CATEGORIES, type SupplierCategory } from '../../domain/supplier';
-import { AddButton, CancelButton, EditButton, type Message, Notice } from '../read-mode';
+import { CancelButton, EditButton, type Message, Notice } from '../read-mode';
 import {
   archiveSupplierAction,
   createSupplierAction,
@@ -179,6 +189,29 @@ export function SuppliersManager({
   ];
   return (
     <div className="space-y-4">
+      <PageHeader
+        title={t('title')}
+        actions={
+          <div className="record-list-controls">
+            <Input
+              type="search"
+              className="module-search-input"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder={labels('search')}
+              aria-label={labels('search')}
+              data-testid="supplier-search"
+            />
+            {canWrite && open?.kind !== 'new' && (
+              <CreateButton
+                label={t('new')}
+                onClick={() => setOpen({ kind: 'new' })}
+                data-testid="supplier-add"
+              />
+            )}
+          </div>
+        }
+      />
       <ModuleSummary
         items={[
           { label: labels('total'), value: suppliers.length, icon: 'records' },
@@ -191,20 +224,6 @@ export function SuppliersManager({
           },
         ]}
       />
-      <div className="record-list-toolbar module-surface flex flex-wrap items-center justify-between gap-3 p-3">
-        <Input
-          type="search"
-          className="max-w-sm min-w-0 flex-1 basis-52"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          placeholder={labels('search')}
-          aria-label={labels('search')}
-          data-testid="supplier-search"
-        />
-        {canWrite && open?.kind !== 'new' && (
-          <AddButton label={t('add')} onClick={() => setOpen({ kind: 'new' })} testId="supplier-add" />
-        )}
-      </div>
       {!selected && <Notice message={message} testId="supplier-message" />}
       {open?.kind === 'new' && canWrite && (
         <section className="form-band">

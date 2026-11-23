@@ -42,7 +42,6 @@ export default async function StockPage({
     <div>
       <PageHeader
         title={t('title')}
-        description={t('intro')}
         actions={
           canSet && (
             <Link

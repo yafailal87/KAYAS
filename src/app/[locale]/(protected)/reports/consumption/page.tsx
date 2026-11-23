@@ -34,7 +34,15 @@ export default async function ConsumptionReportPage({
   const period: ReportPeriod = query.period === 'day' || query.period === 'month' ? query.period : 'week';
   const report = await getConsumptionReport(getPool('app'), user, { from, to, period });
   const t = await getTranslations('operations.report');
-  if (!report.ok) return <PageHeader title={t('title')} description={t('invalid')} />;
+  if (!report.ok)
+    return (
+      <div>
+        <PageHeader title={t('title')} />
+        <p className="text-sm text-danger" role="alert">
+          {t('invalid')}
+        </p>
+      </div>
+    );
   const r = report.value;
   const name = (id: string) => {
     const c = r.components.find((x) => x.id === id);
@@ -44,7 +52,7 @@ export default async function ConsumptionReportPage({
 
   return (
     <div className="space-y-10">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <form method="get" className="flex flex-wrap items-end gap-3" data-testid="report-form">
         <label className="block">
           <span className="field-label">{t('from')}</span>

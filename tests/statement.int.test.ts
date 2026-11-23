@@ -6,11 +6,13 @@ import {
   allocate,
   bounceInstrument,
   cancelOrder,
+  clearInstrument,
   depositInstruments,
   getClientStatement,
   getSupplierStatement,
   issueInstrument,
   listAccounts,
+  listClientDirectoryFinance,
   receiveInstrument,
 } from '../src/modules/ledger';
 import type { SessionUser } from '../src/modules/platform-security/auth/session-gate';
@@ -30,7 +32,10 @@ const env = testEnv();
 const app = new pg.Pool({ connectionString: env.DATABASE_URL_APP, max: 4 });
 afterAll(() => app.end());
 
-const users = {} as Record<'owner' | 'partner' | 'office' | 'plant' | 'support', SessionUser>;
+const users = {} as Record<
+  'owner' | 'partner' | 'office' | 'office_sales' | 'plant' | 'support',
+  SessionUser
+>;
 const marker = `stm${randomUUID().replace(/-/g, '').slice(0, 10)}`;
 const inCtx = <T>(user: SessionUser, fn: (tx: pg.PoolClient) => Promise<T>) =>
   withRlsContext(app, { userId: user.id, role: user.role, requestId: marker }, fn);
@@ -39,7 +44,7 @@ let master: OrderMaster;
 let bankId: string;
 
 beforeAll(async () => {
-  for (const role of ['owner', 'partner', 'office', 'plant', 'support'] as const) {
+  for (const role of ['owner', 'partner', 'office', 'office_sales', 'plant', 'support'] as const) {
     users[role] = await realSessionUser(env.DATABASE_URL_MIGRATOR, role);
   }
   master = await orderMaster(app, users.owner.id, marker);
@@ -127,6 +132,15 @@ describe('a client statement (AC-LED-19)', () => {
     ]);
     // Owes 50 000 + 936 000 (the cancelled order nets out) - 300 000 - 100 000; the bounced cheque does not count.
     expect(Number(s.closing)).toBe(586_000);
+    const directory = await listClientDirectoryFinance(app, users.office_sales, {
+      clientIds: [clientId],
+      today: TODAY,
+    });
+    expect(directory.get(clientId)).toEqual({
+      revenueHtCentimes: 0,
+      remainingCentimes: Number(s.closing),
+      hasOverduePayment: true,
+    });
     // Every row's balance is the sum of the counted lines up to it.
     const all = [...s.commercial, ...s.financial];
     expect(all.every((r) => Number.isInteger(Number(r.balanceAfter)))).toBe(true);
@@ -179,6 +193,70 @@ describe('a client statement (AC-LED-19)', () => {
   it('an unknown or malformed id has no statement', async () => {
     expect(await getClientStatement(app, users.owner, randomUUID(), {}, { today: TODAY })).toBeNull();
     expect(await getClientStatement(app, users.owner, 'nope', {}, { today: TODAY })).toBeNull();
+  });
+
+  it('reports overdue cheque and LCN dates only while the instrument is unpaid', async () => {
+    const openClient = await client();
+    const clearedClient = await client();
+    const lcn = await receiveInstrument(
+      app,
+      users.office_sales,
+      { ...cheque(openClient, 10_000, '2026-10-20'), method: 'lcn' },
+      { today: '2026-10-20', dueDate: TODAY },
+    );
+    const cleared = await receiveInstrument(
+      app,
+      users.office_sales,
+      cheque(clearedClient, 10_000, '2026-10-21'),
+      {
+        today: '2026-10-20',
+      },
+    );
+    if (!lcn.ok || !cleared.ok) throw new Error('setup');
+    expect(
+      (
+        await depositInstruments(app, users.owner, {
+          instrumentIds: [cleared.value.id],
+          accountId: bankId,
+          date: '2026-10-21',
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (
+        await clearInstrument(app, users.owner, {
+          instrumentId: cleared.value.id,
+          accountId: bankId,
+          date: '2026-10-22',
+        })
+      ).ok,
+    ).toBe(true);
+
+    const clientIds = [openClient, clearedClient, randomUUID()];
+    const dueToday = await listClientDirectoryFinance(app, users.office_sales, { clientIds, today: TODAY });
+    expect(dueToday.size).toBe(2);
+    expect(dueToday.get(openClient)).toEqual({
+      revenueHtCentimes: 0,
+      remainingCentimes: 0,
+      hasOverduePayment: false,
+    });
+    const nextDay = await listClientDirectoryFinance(app, users.office_sales, {
+      clientIds,
+      today: '2026-10-25',
+    });
+    expect(nextDay.get(openClient)).toEqual({
+      revenueHtCentimes: 0,
+      remainingCentimes: 0,
+      hasOverduePayment: true,
+    });
+    expect(nextDay.get(clearedClient)).toEqual({
+      revenueHtCentimes: 0,
+      remainingCentimes: 0,
+      hasOverduePayment: false,
+    });
+    expect(await listClientDirectoryFinance(app, users.office, { clientIds, today: TODAY })).toEqual(
+      new Map(),
+    );
   });
 });
 

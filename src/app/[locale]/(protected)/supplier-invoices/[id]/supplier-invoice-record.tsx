@@ -39,7 +39,6 @@ export async function SupplierInvoiceRecord({
       {t('title1')} <bdi dir="ltr">{i.code}</bdi>
     </>
   );
-  const description = t('detailIntro');
   const body = (
     <>
       <article className="card max-w-4xl space-y-6 p-6" data-testid="si-document">
@@ -257,7 +256,6 @@ export async function SupplierInvoiceRecord({
           </>
         }
       >
-        <p className="text-sm text-muted">{description}</p>
         <div className="space-y-8">{body}</div>
       </RecordDialog>
     );
@@ -265,7 +263,7 @@ export async function SupplierInvoiceRecord({
 
   return (
     <div className="space-y-8">
-      <PageHeader title={title} description={description} />
+      <PageHeader title={title} />
       {body}
     </div>
   );

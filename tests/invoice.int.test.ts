@@ -9,6 +9,8 @@ import {
   getInvoiceDocument,
   receiveInstrument,
   legalDeadlines,
+  listClientDirectoryFinance,
+  listInvoicePage,
   listInvoices,
 } from '../src/modules/ledger';
 import { createLoad, markDelivered } from '../src/modules/operations';
@@ -92,6 +94,24 @@ const idOfInvoice = async (number: string): Promise<string> =>
   ).rows[0]?.id as string;
 
 describe('createInvoice (AC-LED-08, 09, 15)', () => {
+  it('filters the full invoice register by number, client or order before pagination', async () => {
+    const { order } = await orderWithLoads([6000]);
+    const invoice = await createInvoice(app, users.owner, { orderCode: order.code }, { today: TODAY });
+    if (!invoice.ok) throw new Error(invoice.error);
+    const { id, number } = invoice.value;
+    const { client_name: clientName } = await row(id);
+
+    for (const search of [number.toLowerCase(), clientName, order.code.toLowerCase()]) {
+      const result = await listInvoicePage(app, users.owner, { search, page: '99' });
+      expect(result.page).toMatchObject({ total: 1, pages: 1, page: 1, from: 1, to: 1, rows: [{ id }] });
+      expect(result.credits).toBe(0);
+      expect(result.cancelled).toBe(0);
+    }
+    const missing = await listInvoicePage(app, users.owner, { search: '%_%', record: id });
+    expect(missing.page).toMatchObject({ total: 0, rows: [] });
+    expect(missing.selectedId).toBe(id);
+  });
+
   it('invoices the loads of an order: lines at the order price, name and ICE and VAT copied, deadline at month end, due +60', async () => {
     const { order, ice } = await orderWithLoads([6000, 4000]);
     const r = await createInvoice(app, users.office, { orderCode: order.code }, { today: TODAY });
@@ -266,7 +286,14 @@ describe('cancelInvoice: the credit note (AC-LED-08, AC-LED-03)', () => {
       error: 'CANNOT_CREDIT_CREDIT_NOTE',
     });
     const listed = await listInvoices(app, users.owner);
-    expect(listed.find((i) => i.id === inv.value.id)?.cancelled).toBe(true);
+    const original = listed.find((i) => i.id === inv.value.id);
+    if (!original) throw new Error('Missing original invoice');
+    expect(original.cancelled).toBe(true);
+    const directory = await listClientDirectoryFinance(app, users.owner, {
+      clientIds: [original.clientId],
+      today: TODAY,
+    });
+    expect(directory.get(original.clientId)?.revenueHtCentimes).toBe(0);
     expect(listed.find((i) => i.id === cn.value.id)).toMatchObject({
       creditNoteOf: inv.value.id,
       reason: 'Erreur de prix',

@@ -66,8 +66,8 @@ export async function OrderDetails({
     ) : undefined;
   const content = (
     <div className="space-y-8">
-      {closeHref && <p className="text-muted">{description}</p>}
       <Card>
+        <p className="mb-3 text-sm text-muted">{description}</p>
         <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2" data-testid="order-head">
           <div>
             <dt className="field-label">{t('volume')}</dt>
@@ -287,7 +287,7 @@ export async function OrderDetails({
   }
   return (
     <div>
-      <PageHeader title={title} description={description} actions={actions} />
+      <PageHeader title={title} actions={actions} />
       {content}
     </div>
   );

@@ -44,7 +44,7 @@ export default async function HistoryStagingPage({
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('staging.title')} description={t('staging.intro')} />
+      <PageHeader title={t('staging.title')} />
       <nav className="flex flex-wrap gap-2" data-testid="history-tabs">
         {TABS.map((x) => (
           <a

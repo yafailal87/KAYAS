@@ -6,9 +6,10 @@ import { DepositBatch } from '@/modules/ledger/ui/instruments/deposit-batch';
 import { InstrumentActions } from '@/modules/ledger/ui/instruments/instrument-actions';
 import { InstrumentAllocate } from '@/modules/ledger/ui/instruments/instrument-allocate';
 import { InstrumentsTable } from '@/modules/ledger/ui/instruments/instruments-table';
+import { normalizeName } from '@/modules/master-data/domain/party';
 import { can, recordMoneyView } from '@/modules/platform-security';
 import { requireAnyPagePermission } from '@/modules/platform-security/next';
-import { PageHeader } from '@/ui';
+import { CreateButton, EmptyState, ListSearch, PageHeader } from '@/ui';
 import {
   allocateToInvoiceAction,
   bounceAction,
@@ -20,7 +21,13 @@ import {
 } from './actions';
 
 /** The instruments with their state, early and post-dated badges and the regularization countdown. Owner and support. */
-export default async function InstrumentsPage({ params }: { params: Promise<{ locale: string }> }) {
+export default async function InstrumentsPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ locale: string }>;
+  searchParams: Promise<{ q?: string | string[] }>;
+}) {
   const { locale } = await params;
   setRequestLocale(locale);
   const user = await requireAnyPagePermission(locale, [
@@ -31,14 +38,24 @@ export default async function InstrumentsPage({ params }: { params: Promise<{ lo
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:instruments');
   const editable = can(user.role, 'instruments.manage');
-  const [instruments, clock, accounts, openInvoices] = await Promise.all([
+  const [instruments, clock, accounts, openInvoices, paramsQuery, t, list, payments] = await Promise.all([
     listInstruments(pool, user),
     getRequestClock(),
     editable ? listMoneyAccounts(pool, user) : Promise.resolve([]),
     editable ? listOpenInvoices(pool, user) : Promise.resolve([]),
+    searchParams,
+    getTranslations('ledger.instruments'),
+    getTranslations('list'),
+    getTranslations('ledger.payments'),
   ]);
   const today = clock.today();
-  const t = await getTranslations('ledger.instruments');
+  const query = (Array.isArray(paramsQuery.q) ? paramsQuery.q[0] : paramsQuery.q)?.trim().slice(0, 120) ?? '';
+  const search = normalizeName(query);
+  const visible = search
+    ? instruments.filter((row) =>
+        [row.partyName, row.number ?? ''].some((text) => normalizeName(text).includes(search)),
+      )
+    : instruments;
   const usedAsCover = new Set(
     instruments.flatMap((i) => i.events.map((e) => e.coveringInstrumentId).filter(Boolean)),
   );
@@ -54,7 +71,26 @@ export default async function InstrumentsPage({ params }: { params: Promise<{ lo
 
   return (
     <div>
-      <PageHeader title={t('title')} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <ListSearch
+            query={query}
+            maxLength={120}
+            resetHref={`/${locale}/instruments`}
+            actions={
+              can(user.role, 'instruments.write') && (
+                <CreateButton
+                  label={payments('title')}
+                  href={`/${locale}/payments/new`}
+                  data-testid="payment-add"
+                />
+              )
+            }
+            data-testid="instruments-filters"
+          />
+        }
+      />
       {editable && (
         <DepositBatch
           today={today}
@@ -75,58 +111,62 @@ export default async function InstrumentsPage({ params }: { params: Promise<{ lo
             }))}
         />
       )}
-      <InstrumentsTable
-        today={today}
-        rows={instruments.map((i) => {
-          const bounced = i.events.find((e) => e.event === 'bounced');
-          return {
-            ...i,
-            daysLeft:
-              i.state === 'bounced' && bounced?.regularizationDeadline
-                ? daysBetween(today, bounced.regularizationDeadline)
-                : null,
-            deadline: bounced?.regularizationDeadline ?? null,
-            earlyEvent: i.events.some((e) => e.early),
-          };
-        })}
-        actions={
-          editable
-            ? (row) => (
-                <>
-                  <InstrumentAllocate
-                    row={row}
-                    allocate={allocateToInvoiceAction}
-                    invoices={openInvoices.map((i) => ({
-                      id: i.invoiceId,
-                      number: i.number,
-                      dueDate: i.dueDate,
-                      openCentimes: i.openCentimes,
-                      clientId: i.clientId,
-                    }))}
-                  />
-                  <InstrumentActions
-                    row={row}
-                    today={today}
-                    accounts={accountOptions}
-                    actions={actions}
-                    covers={instruments
-                      .filter(
-                        (c) =>
-                          row.state === 'bounced' &&
-                          c.direction === 'in' &&
-                          c.partyId === row.partyId &&
-                          c.id !== row.id &&
-                          c.amountCentimes >= row.amountCentimes &&
-                          ['received', 'deposited', 'cleared'].includes(c.state) &&
-                          !usedAsCover.has(c.id),
-                      )
-                      .map((c) => ({ id: c.id, label: `${c.number ?? c.method} · ${c.receivedDate}` }))}
-                  />
-                </>
-              )
-            : undefined
-        }
-      />
+      {search && visible.length === 0 ? (
+        <EmptyState title={list('noMatch')} />
+      ) : (
+        <InstrumentsTable
+          today={today}
+          rows={visible.map((i) => {
+            const bounced = i.events.find((e) => e.event === 'bounced');
+            return {
+              ...i,
+              daysLeft:
+                i.state === 'bounced' && bounced?.regularizationDeadline
+                  ? daysBetween(today, bounced.regularizationDeadline)
+                  : null,
+              deadline: bounced?.regularizationDeadline ?? null,
+              earlyEvent: i.events.some((e) => e.early),
+            };
+          })}
+          actions={
+            editable
+              ? (row) => (
+                  <>
+                    <InstrumentAllocate
+                      row={row}
+                      allocate={allocateToInvoiceAction}
+                      invoices={openInvoices.map((i) => ({
+                        id: i.invoiceId,
+                        number: i.number,
+                        dueDate: i.dueDate,
+                        openCentimes: i.openCentimes,
+                        clientId: i.clientId,
+                      }))}
+                    />
+                    <InstrumentActions
+                      row={row}
+                      today={today}
+                      accounts={accountOptions}
+                      actions={actions}
+                      covers={instruments
+                        .filter(
+                          (c) =>
+                            row.state === 'bounced' &&
+                            c.direction === 'in' &&
+                            c.partyId === row.partyId &&
+                            c.id !== row.id &&
+                            c.amountCentimes >= row.amountCentimes &&
+                            ['received', 'deposited', 'cleared'].includes(c.state) &&
+                            !usedAsCover.has(c.id),
+                        )
+                        .map((c) => ({ id: c.id, label: `${c.number ?? c.method} · ${c.receivedDate}` }))}
+                    />
+                  </>
+                )
+              : undefined
+          }
+        />
+      )}
     </div>
   );
 }

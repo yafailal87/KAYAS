@@ -19,7 +19,7 @@ export default async function NotificationsPage({ params }: { params: Promise<{ 
   const t = await getTranslations('notifications');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <div className="mt-4 flex flex-wrap gap-3">
         <form action={markAllReadAction}>
           <button type="submit" className="btn" data-testid="notifications-read-all">

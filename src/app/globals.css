@@ -211,6 +211,20 @@
     padding-inline: 0.75rem;
   }
 
+  .btn.create-button {
+    --create-button-size: 2.375rem;
+    flex: none;
+    inline-size: var(--create-button-size);
+    min-block-size: var(--create-button-size);
+    padding: 0;
+  }
+
+  @media (pointer: coarse) {
+    .btn.create-button {
+      --create-button-size: 2.75rem;
+    }
+  }
+
   .input {
     display: block;
     inline-size: 100%;

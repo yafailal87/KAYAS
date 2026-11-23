@@ -203,9 +203,11 @@ export { type AgingParty, type AgingReport, agingSides, agingToCsv, getAging } f
 export { type ForecastView, getCashForecast } from './service/forecast-service';
 export {
   type AccountRow,
+  type ClientDirectoryFinance,
   getClientStatement,
   getSupplierStatement,
   listAccounts,
+  listClientDirectoryFinance,
   type PartyKind,
   type PartyStatement,
 } from './service/statement-service';

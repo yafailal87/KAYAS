@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useState } from 'react';
+import { CreateButton } from '@/ui';
 import { Icon } from './icons';
 import { dashboardLabels, formatDate, formatNumber, periods, type Period } from './presentation';
 import { exportDashboardOrders } from './dashboard-actions';
@@ -574,12 +575,6 @@ export function CrmDashboard({
                 }}
               />
             </label>
-            {canCreate && (
-              <Link className="control new-order" href={`/${locale}/orders/new`}>
-                <Icon name="plus" size={15} />
-                {t.newOrder}
-              </Link>
-            )}
             <Menu label={t.filters}>
               <button
                 onClick={() => {
@@ -615,6 +610,7 @@ export function CrmDashboard({
                 {t.selected}
               </button>
             </Menu>
+            {canCreate && <CreateButton label={t.newOrder} href={`/${locale}/orders/new`} />}
           </div>
         </PanelTitle>
         <div className="table-scroll">

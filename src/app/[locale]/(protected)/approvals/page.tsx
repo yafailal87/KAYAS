@@ -26,7 +26,7 @@ export default async function ApprovalsPage({ params }: { params: Promise<{ loca
   const t = await getTranslations('ledger.approvals');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {can(user.role, 'approvals.decide') ? (
         <ApprovalsInbox
           cards={cards}

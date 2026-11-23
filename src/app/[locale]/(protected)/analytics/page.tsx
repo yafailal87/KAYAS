@@ -31,7 +31,15 @@ export default async function AnalyticsPage({
   const result = await getVolumeAnalytics(getPool('app'), user, { from, to, period, dimension });
   const t = await getTranslations('operations.analytics');
   const th = await getTranslations('historyImport');
-  if (!result.ok) return <PageHeader title={t('title')} description={t('invalid')} />;
+  if (!result.ok)
+    return (
+      <div>
+        <PageHeader title={t('title')} />
+        <p className="text-sm text-danger" role="alert">
+          {t('invalid')}
+        </p>
+      </div>
+    );
   const r = result.value;
   const amountOf = (period: string, key: string) =>
     r.amounts?.find((a) => a.period === period && a.key === key)?.amountHtCentimes;
@@ -39,7 +47,7 @@ export default async function AnalyticsPage({
 
   return (
     <div className="space-y-8">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {can(user.role, 'history.read') && (
         <p className="text-sm">
           <a href={`/${locale}/history`} className="underline" data-testid="analytics-history-link">

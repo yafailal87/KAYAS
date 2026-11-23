@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
-import { Table } from '@/ui';
+import { CreateButton, PageHeader, Table } from '@/ui';
 import type { ManagedUser } from '../../service/user-admin';
 import { StepUpDialog } from '../step-up-dialog';
 import {
@@ -33,6 +33,7 @@ export function UsersAdmin({
   const router = useRouter();
   const [retry, setRetry] = useState<Pending | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
 
   async function run(action: Pending, success?: string) {
     setMessage(null);
@@ -49,64 +50,44 @@ export function UsersAdmin({
     event.preventDefault();
     const form = event.currentTarget;
     const data = Object.fromEntries(new FormData(form));
-    void run(() => createUserAction(data), t('created')).then(() => form.reset());
+    void run(async () => {
+      const result = await createUserAction(data);
+      if (result.ok) {
+        form.reset();
+        setShowCreate(false);
+      }
+      return result;
+    }, t('created'));
   }
 
   const input = 'input mt-1';
 
   return (
-    <div className="mt-6 space-y-8">
+    <div className="space-y-4">
+      <PageHeader
+        title={t('title')}
+        actions={
+          <CreateButton
+            label={t('createTitle')}
+            aria-controls="admin-create-user"
+            aria-expanded={showCreate}
+            onClick={() => setShowCreate((shown) => !shown)}
+            data-testid="user-add"
+          />
+        }
+      />
       {message && (
         <p role="status" className="text-sm" data-testid="admin-message">
           {message}
         </p>
       )}
-      <Table mobile="scroll" data-testid="users-table">
-        <thead>
-          <tr>
-            {(['name', 'email', 'role', 'status', 'twoFactor', 'actions'] as const).map((h) => (
-              <th key={h}>{t(h)}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {users.map((u) => (
-            <tr key={u.id} data-testid={`user-${u.email}`}>
-              <td>{u.name}</td>
-              <td dir="ltr">{u.email}</td>
-              <td>{t(`roles.${u.role}`)}</td>
-              <td data-testid="status">{u.status === 'active' ? t('active') : t('disabled')}</td>
-              <td data-testid="two-factor">{u.twoFactorEnabled ? t('enrolled') : t('notEnrolled')}</td>
-              <td className="space-x-2 whitespace-nowrap rtl:space-x-reverse">
-                {u.role !== 'owner' && (
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() =>
-                      void run(() => setUserStatusAction(u.id, u.status === 'active' ? 'disabled' : 'active'))
-                    }
-                  >
-                    {u.status === 'active' ? t('disable') : t('enable')}
-                  </button>
-                )}
-                {u.id !== selfId && u.twoFactorEnabled && (
-                  <button
-                    type="button"
-                    className="underline"
-                    onClick={() => {
-                      if (window.confirm(t('confirmReset'))) void run(() => resetTwoFactorAction(u.id));
-                    }}
-                  >
-                    {t('reset2fa')}
-                  </button>
-                )}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </Table>
-
-      <form onSubmit={create} className="module-surface max-w-lg space-y-3 p-4" data-testid="create-user">
+      <form
+        id="admin-create-user"
+        hidden={!showCreate}
+        onSubmit={create}
+        className="module-surface max-w-lg space-y-3 p-4"
+        data-testid="create-user"
+      >
         <h2 className="text-xl">{t('createTitle')}</h2>
         <label className="block">
           <span className="text-sm">{t('name')}</span>
@@ -164,6 +145,50 @@ export function UsersAdmin({
           {t('create')}
         </button>
       </form>
+      <Table mobile="scroll" data-testid="users-table">
+        <thead>
+          <tr>
+            {(['name', 'email', 'role', 'status', 'twoFactor', 'actions'] as const).map((h) => (
+              <th key={h}>{t(h)}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {users.map((u) => (
+            <tr key={u.id} data-testid={`user-${u.email}`}>
+              <td>{u.name}</td>
+              <td dir="ltr">{u.email}</td>
+              <td>{t(`roles.${u.role}`)}</td>
+              <td data-testid="status">{u.status === 'active' ? t('active') : t('disabled')}</td>
+              <td data-testid="two-factor">{u.twoFactorEnabled ? t('enrolled') : t('notEnrolled')}</td>
+              <td className="space-x-2 whitespace-nowrap rtl:space-x-reverse">
+                {u.role !== 'owner' && (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() =>
+                      void run(() => setUserStatusAction(u.id, u.status === 'active' ? 'disabled' : 'active'))
+                    }
+                  >
+                    {u.status === 'active' ? t('disable') : t('enable')}
+                  </button>
+                )}
+                {u.id !== selfId && u.twoFactorEnabled && (
+                  <button
+                    type="button"
+                    className="underline"
+                    onClick={() => {
+                      if (window.confirm(t('confirmReset'))) void run(() => resetTwoFactorAction(u.id));
+                    }}
+                  >
+                    {t('reset2fa')}
+                  </button>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
 
       {retry && (
         <StepUpDialog

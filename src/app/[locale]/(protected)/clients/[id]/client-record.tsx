@@ -154,12 +154,11 @@ export async function ClientRecord({
   if (closeHref) {
     const today = (await getRequestClock()).today();
     const showDocuments = can(user.role, 'documents.read');
-    const [operations, finance, documents, reminders, labels] = await Promise.all([
+    const [operations, finance, documents, reminders] = await Promise.all([
       loadClientOperations(pool, user, { clientId: id, today }),
       loadClientFinance(user, id),
       loadClientDocuments(pool, user, locale, id, new Map(sites.map((s) => [s.id, s.label]))),
       can(user.role, 'reminders.read') ? listClientReminders(pool, user, id) : null,
-      getTranslations('recordList'),
     ]);
     if (showDocuments) {
       if (mayOpen(user.role, 'bl')) {
@@ -321,14 +320,7 @@ export async function ClientRecord({
               ? [{ id: 'prices', label: t('clients.recordTabs.prices'), content: overridesPanel }]
               : []),
           ]}
-          links={
-            <>
-              {statement}
-              <Link href={clientsHref(locale, id)} className="text-sm underline" prefetch={false}>
-                {labels('openFullPage')}
-              </Link>
-            </>
-          }
+          links={statement}
         />
       </RecordDialog>
     );

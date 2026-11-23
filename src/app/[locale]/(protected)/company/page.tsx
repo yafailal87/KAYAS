@@ -22,7 +22,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ locale
   const t = await getTranslations('ledger.company');
   return (
     <div className="space-y-8">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <Card>
         {current ? (
           <div data-testid="company-current">

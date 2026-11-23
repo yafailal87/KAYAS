@@ -19,7 +19,7 @@ export default async function NewQuotePage({ params }: { params: Promise<{ local
   const t = await getTranslations('ledger.quotes');
   return (
     <div>
-      <PageHeader title={t('newTitle')} description={t('newIntro')} />
+      <PageHeader title={t('newTitle')} />
       <QuoteForm
         clients={clients.map((c) => ({ id: c.id, code: c.code, name: c.name }))}
         types={types.map((c) => ({ id: c.id, code: c.code, label: c.label }))}

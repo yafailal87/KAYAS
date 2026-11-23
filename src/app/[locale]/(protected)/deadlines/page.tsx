@@ -22,7 +22,7 @@ export default async function DeadlinesPage({ params }: { params: Promise<{ loca
   const by = (kind: DeadlineKind): Deadline[] => deadlines.filter((d) => d.kind === kind);
   return (
     <div className="space-y-10">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {KINDS.map((kind) => (
         <section key={kind} aria-labelledby={`h-${kind}`} data-testid={`deadlines-${kind}`}>
           <h2 id={`h-${kind}`} className="mb-1 text-xl">

@@ -34,7 +34,14 @@ export default async function ForecastPage({ params }: { params: Promise<{ local
   );
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro', { date: today })} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <time className="num text-xs text-muted" dateTime={today} dir="ltr">
+            {today}
+          </time>
+        }
+      />
       <Table data-testid="forecast-table">
         <thead>
           <tr>

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { cn } from './cn';
 import { buttonClass } from './button';
@@ -44,7 +45,7 @@ export function FilterBar({
       {...rest}
     >
       {children}
-      <div className="flex flex-wrap items-center gap-3 sm:col-span-2 lg:col-span-4">
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2 lg:col-span-4">
         <button type="submit" className={buttonClass('primary')} data-testid={applyTestId}>
           {applyLabel}
         </button>
@@ -52,6 +53,62 @@ export function FilterBar({
           {resetLabel}
         </Link>
       </div>
+    </form>
+  );
+}
+
+/** A compact URL-backed search for the module title row. */
+export function ListSearch({
+  query,
+  resetHref,
+  actions,
+  children,
+  inputTestId,
+  maxLength = 100,
+  ...rest
+}: {
+  query: string;
+  resetHref: string;
+  actions?: ReactNode;
+  children?: ReactNode;
+  inputTestId?: string;
+  maxLength?: number;
+  'data-testid'?: string;
+}) {
+  const t = useTranslations('list');
+  return (
+    <form method="get" role="search" aria-label={t('filters')} className="module-list-search" {...rest}>
+      <div className="module-search-field">
+        <input
+          className="input module-search-input"
+          type="search"
+          name="q"
+          defaultValue={query}
+          maxLength={maxLength}
+          aria-label={t('search')}
+          placeholder={t('search')}
+          data-testid={inputTestId}
+        />
+        <button type="submit" className="module-search-submit" aria-label={t('apply')} title={t('apply')}>
+          <svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none">
+            <circle cx="7" cy="7" r="4.25" stroke="currentColor" strokeWidth="1.4" />
+            <path d="m10.25 10.25 3 3" stroke="currentColor" strokeLinecap="round" strokeWidth="1.4" />
+          </svg>
+        </button>
+      </div>
+      {children}
+      {actions}
+      <Link href={resetHref} className="module-search-reset" aria-label={t('reset')} title={t('reset')}>
+        <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none">
+          <path
+            d="M3 7a5.25 5.25 0 1 1 1.1 4.5M3 3.5V7h3.5"
+            stroke="currentColor"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeWidth="1.4"
+          />
+        </svg>
+      </Link>
     </form>
   );
 }

@@ -15,7 +15,7 @@ export default async function PlantsPage({ params }: { params: Promise<{ locale:
   const t = await getTranslations('masterData.plants');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <PlantsManager plants={plants} editable={can(user.role, 'plants.write')} phones={phones} />
     </div>
   );

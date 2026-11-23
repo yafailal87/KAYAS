@@ -106,6 +106,77 @@
     max-inline-size: 23rem;
   }
 
+  .page-header {
+    --module-search-width: clamp(7rem, 14vw, 11rem);
+    --module-control-height: 2rem;
+  }
+
+  .page-header:has(.record-list-controls, .module-list-search) > h1 {
+    flex: 1 1 min-content;
+  }
+
+  :is(.record-list-controls, .module-list-search) {
+    display: flex;
+    align-items: center;
+    gap: 0.375rem;
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
+
+  .page-header .module-search-input {
+    inline-size: var(--module-search-width);
+    min-inline-size: 0;
+    max-inline-size: 100%;
+    min-block-size: var(--module-control-height);
+    padding-block: 0.25rem;
+    border-color: var(--color-rule);
+    background: transparent;
+    font-size: 0.8125rem;
+  }
+
+  .module-search-field {
+    position: relative;
+    min-inline-size: 0;
+  }
+
+  .module-search-field > .module-search-input {
+    padding-inline-start: var(--module-control-height);
+  }
+
+  :is(.module-search-submit, .module-search-reset) {
+    display: grid;
+    flex: none;
+    place-items: center;
+    inline-size: var(--module-control-height);
+    min-block-size: var(--module-control-height);
+    padding: 0;
+    border: 0;
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+
+  .module-search-submit {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 0;
+  }
+
+  :is(.module-search-submit, .module-search-reset):hover {
+    color: var(--crm-accent);
+  }
+
+  .page-header .btn.create-button {
+    --create-button-size: var(--module-control-height);
+  }
+
+  @media (pointer: coarse) {
+    .page-header {
+      --module-control-height: 2.75rem;
+    }
+  }
+
   .record-dialog {
     position: fixed;
     inset: 0;
@@ -249,37 +320,6 @@ body:has(.record-dialog[open]) {
 }
 
 @scope (.crm-main) to (.crm-dashboard) {
-  .page-header {
-    align-items: center;
-    gap: 1rem;
-    margin-block-end: 1.25rem;
-    padding-block: 0.75rem 1rem;
-    border-block-start: 0;
-    border-block-end: 1px solid var(--color-rule);
-    position: relative;
-  }
-
-  .page-header::before {
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-start: 0;
-    inline-size: 1.5rem;
-    block-size: 2px;
-    background-color: var(--kayas-lime, var(--color-citron));
-    content: '';
-  }
-
-  .page-header h1 {
-    color: var(--kayas-forest, var(--color-heading));
-    font-size: clamp(1.375rem, 1.2rem + 0.7vw, 1.875rem);
-    font-weight: 600;
-    line-height: 1.25;
-  }
-
-  .page-header p {
-    line-height: 1.5;
-  }
-
   :is(.panel, .module-surface, .card) {
     border: 1px solid var(--color-rule);
     border-radius: var(--radius);
@@ -436,17 +476,6 @@ body:has(.record-dialog[open]) {
     overflow-wrap: anywhere;
   }
 
-  @media (min-width: 48rem) {
-    .order-filters {
-      grid-template-columns: minmax(0, 24rem) auto;
-      justify-content: start;
-    }
-
-    .order-filters > :is(label, div) {
-      grid-column: auto;
-    }
-  }
-
   @media (max-width: 47.999rem) {
     .data-table[data-mobile='cards'] tbody tr:last-child {
       border-block-end: 0;
@@ -455,31 +484,27 @@ body:has(.record-dialog[open]) {
 }
 
 @scope (.clients-directory) {
-  .clients-toolbar {
+  .client-directory-filters {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 7px 12px;
+    gap: 0.375rem;
   }
 
-  .clients-toolbar .clients-query {
-    flex: 1 1 13rem;
-    inline-size: auto;
-    max-inline-size: 23rem;
-    min-block-size: 2.375rem;
-    font-size: 0.875rem;
-  }
-
-  .clients-count {
-    flex: 1 0 auto;
+  .client-directory-filters button {
+    min-block-size: var(--module-control-height);
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--color-rule);
+    border-radius: 0.5rem;
     color: var(--color-muted);
     font-size: 0.8125rem;
-    font-variant-numeric: tabular-nums;
+    cursor: pointer;
   }
 
-  .clients-toolbar .btn {
-    min-block-size: 2.375rem;
-    margin-inline-start: auto;
+  .client-directory-filters button:is(:hover, [aria-pressed='true']) {
+    border-color: var(--crm-accent);
+    background: var(--crm-accent-tint);
+    color: var(--crm-accent);
   }
 
   .client-table th,
@@ -487,13 +512,76 @@ body:has(.record-dialog[open]) {
     vertical-align: middle;
   }
 
-  .client-table th:nth-child(2) {
+  .client-table th:first-child {
     inline-size: 10rem;
   }
 
-  .client-table th:nth-child(3),
-  .client-table th:nth-child(4) {
+  .client-table th:nth-child(2),
+  .client-table th:last-child {
     inline-size: 9rem;
+  }
+
+  @media (min-width: 48rem) {
+    .client-table .is-num,
+    .client-table th.is-num .client-sort-button {
+      text-align: center;
+    }
+  }
+
+  @media (min-width: 64rem) {
+    .client-table:has(th.is-num) {
+      table-layout: fixed;
+
+      th:first-child {
+        inline-size: 12%;
+      }
+
+      th:nth-child(2) {
+        inline-size: 10%;
+      }
+
+      th:nth-child(3) {
+        inline-size: 30%;
+      }
+
+      th.is-num {
+        inline-size: 18%;
+      }
+
+      th.is-num:nth-last-child(2) {
+        inline-size: 16%;
+      }
+
+      th.is-num .client-sort-button {
+        white-space: normal;
+      }
+
+      :is(th, td):last-child {
+        inline-size: auto;
+        text-align: end;
+      }
+    }
+  }
+
+  .client-sort-button {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    cursor: pointer;
+  }
+
+  .client-sort-button svg {
+    color: var(--color-muted);
+  }
+
+  .client-table th[aria-sort] .client-sort-button svg,
+  .client-sort-button:hover {
+    color: var(--crm-accent);
+  }
+
+  .client-directory-sort {
+    max-inline-size: 13rem;
+    font-size: 0.8125rem;
   }
 
   .client-code {
@@ -526,18 +614,5 @@ body:has(.record-dialog[open]) {
   .client-state[data-state='active'] {
     background: var(--crm-accent-tint);
     color: var(--crm-accent);
-  }
-
-  @media (pointer: coarse) {
-    .clients-toolbar :is(.btn, .clients-query) {
-      min-block-size: 2.75rem;
-    }
-  }
-
-  @media (max-width: 47.999rem) {
-    .clients-toolbar .clients-query {
-      flex-basis: 100%;
-      max-inline-size: none;
-    }
   }
 }

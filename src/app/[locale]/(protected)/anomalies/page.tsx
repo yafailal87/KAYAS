@@ -20,7 +20,14 @@ export default async function AnomaliesPage({ params }: { params: Promise<{ loca
   const t = await getTranslations('anomalies');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro', { from, to })} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <span className="num text-xs text-muted" dir="ltr">
+            <time dateTime={from}>{from}</time> – <time dateTime={to}>{to}</time>
+          </span>
+        }
+      />
       <ul className="mt-4 space-y-2" data-testid="anomalies">
         {report.ok &&
           report.value.map((r) => (

@@ -49,7 +49,6 @@
 
   .crm-top-category[data-current='true'] {
     background: color-mix(in srgb, var(--surface) 12%, transparent);
-    font-weight: 600;
   }
 
   .crm-top-category[data-current='true']::after {

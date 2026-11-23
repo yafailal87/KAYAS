@@ -1,13 +1,5 @@
 import { expect, request, test } from '@playwright/test';
-import {
-  E2E_BASE_URL,
-  E2E_MD,
-  E2E_OFF_URL,
-  loginOwner,
-  loginAndEnrol,
-  logout,
-  navCategoryFor,
-} from './fixtures';
+import { E2E_BASE_URL, E2E_OFF_URL, loginOwner, logout, navCategoryFor } from './fixtures';
 test.describe.configure({ mode: 'serial' });
 const reference = 'salary-' + Math.random().toString(36).slice(2, 10);
 const configure = (page: import('@playwright/test').Page, enabled: boolean) =>
@@ -26,11 +18,13 @@ test('owner enables finance, records a fixed expense and downloads a real Excel 
   await expect(page.getByTestId('finance-tab-settings')).toHaveCount(0);
   await page.getByTestId('finance-configuration-shortcut').click();
   await expect(page).toHaveURL('/fr/configuration/finance');
-  for (const id of ['finance-category', 'finance-allocation', 'finance-policy']) {
-    const settingsForm = page.getByTestId(id);
-    await settingsForm.locator('..').locator('summary').click();
-    await expect(settingsForm).toBeVisible();
+  for (const id of ['finance-category', 'finance-allocation']) {
+    await page.getByTestId(`${id}-add`).click();
+    await expect(page.getByTestId(id)).toBeVisible();
   }
+  const policy = page.getByTestId('finance-policy');
+  await policy.locator('..').locator('summary').click();
+  await expect(policy).toBeVisible();
   await page.getByRole('main').getByRole('link', { name: 'Gestion financière' }).click();
   await expect(page.getByTestId('finance-report')).toBeVisible();
   await page.getByTestId('finance-tab-entries').click();

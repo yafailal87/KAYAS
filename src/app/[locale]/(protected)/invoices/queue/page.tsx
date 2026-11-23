@@ -34,7 +34,7 @@ export default async function InvoiceQueuePage({ params }: { params: Promise<{ l
   const banner = heldBanner(held);
   return (
     <div className="space-y-8">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {banner.kind === 'unavailable' && (
         <p
           role="status"

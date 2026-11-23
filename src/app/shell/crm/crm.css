@@ -618,11 +618,6 @@
     height: 30px;
     font-size: 12px;
   }
-  .new-order {
-    min-height: 30px;
-    font-size: 12px;
-    background: var(--surface);
-  }
   .table-scroll {
     overflow-x: auto;
     border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
@@ -878,7 +873,6 @@
     z-index: 3;
   }
   .dashboard-controls .control,
-  .new-order,
   .analysis-action {
     text-decoration: none;
   }
@@ -962,27 +956,6 @@ body:has([data-testid='training-banner']):has([data-testid='fake-data-banner']) 
   .kpi,
   .panel {
     margin-block-start: 0;
-  }
-}
-
-@scope (.crm-shell) {
-  .topbar-title {
-    min-width: 0;
-    overflow: hidden;
-    color: var(--crm-accent);
-    font: 500 16px/1.25 var(--font-sans);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  @media (max-width: 550px) {
-    .topbar-title {
-      display: -webkit-box;
-      flex: 0 1 auto;
-      -webkit-box-orient: vertical;
-      -webkit-line-clamp: 2;
-      font-size: 12px;
-      white-space: normal;
-    }
   }
 }
 

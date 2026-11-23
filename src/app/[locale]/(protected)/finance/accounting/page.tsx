@@ -23,15 +23,13 @@ export default async function AccountingPage({ params }: { params: Promise<{ loc
   )
     notFound();
   if (!state.user.twoFactorEnabled)
-    return (
-      <FinanceEnrolment title={l.export} description={l.accountingNote} locale={raw} user={state.user} />
-    );
+    return <FinanceEnrolment title={l.export} locale={raw} user={state.user} />;
   const clock = await getRequestClock(),
     today = clock.today(),
     period = periodRange(Number(today.slice(0, 4)), 'month', Number(today.slice(5, 7)));
   return (
     <div className="space-y-6">
-      <PageHeader title={l.export} description={l.accountingNote} />
+      <PageHeader title={l.export} />
       <form action={`/${locale}/finance/export`} className="finance-period flex flex-wrap items-end gap-3">
         <Field label={l.from}>
           <Input type="date" name="from" defaultValue={period.from} required />

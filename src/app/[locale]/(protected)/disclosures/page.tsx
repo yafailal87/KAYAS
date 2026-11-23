@@ -15,7 +15,7 @@ export default async function DisclosuresPage({ params }: { params: Promise<{ lo
   const t = await getTranslations('ledger.disclosure');
   return (
     <div>
-      <PageHeader title={t('pageTitle')} description={t('pageIntro')} />
+      <PageHeader title={t('pageTitle')} />
       <MyDisclosures items={items} request={requestDisclosureAction} view={viewDisclosureAction} />
     </div>
   );

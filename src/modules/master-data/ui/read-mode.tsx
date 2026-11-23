@@ -2,7 +2,7 @@
 
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { Th } from '@/ui';
+import { CreateButton, Th } from '@/ui';
 
 /** Outcome of the last save. A success shows above the table; a refusal stays inside the form that was open. */
 export interface Message {
@@ -51,11 +51,7 @@ export function AddButton({
   onClick: () => void;
   testId: string;
 }) {
-  return (
-    <button type="button" onClick={onClick} className="btn btn-primary btn-sm" data-testid={testId}>
-      {label}
-    </button>
-  );
+  return <CreateButton label={label} onClick={onClick} data-testid={testId} />;
 }
 
 /** The open row's form, spanning every column of its table row. */

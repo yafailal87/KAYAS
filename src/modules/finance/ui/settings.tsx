@@ -17,6 +17,7 @@ export function FinanceSettings({
         <Form
           id="finance-category"
           title={l.category}
+          createLabel={l.createCategory}
           l={l}
           build={(d) => ({
             action: 'category',
@@ -48,6 +49,7 @@ export function FinanceSettings({
         <Form
           id="finance-allocation"
           title={l.allocation}
+          createLabel={l.createAllocation}
           l={l}
           build={(d) => ({
             action: 'allocation',

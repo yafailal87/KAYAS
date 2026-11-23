@@ -38,6 +38,7 @@
   },
   "shell": {
     "title": "KAYAS",
+    "welcome": "مرحباً، زهير",
     "descriptor": "الخرسانة الجاهزة",
     "tagline": "نسخة تجريبية — بيانات وهمية فقط",
     "userMenu": "قائمة المستخدم",
@@ -340,6 +341,17 @@
       "name": "الاسم",
       "directorySearch": "البحث بالاسم أو الرمز…",
       "directoryCount": "عدد الزبائن: {count}",
+      "directoryFilters": {
+        "label": "تصفية الزبائن",
+        "ongoing": "قيد التعامل",
+        "dormant": "غير نشط",
+        "overdue": "تأخر الأداء"
+      },
+      "directorySort": {
+        "label": "ترتيب الزبائن",
+        "asc": "تصاعدي",
+        "desc": "تنازلي"
+      },
       "code": "رمز الزبون",
       "status": "الحالة",
       "activeBadge": "نشط",
@@ -418,6 +430,7 @@
       },
       "finance": {
         "title": "الفواتير والمدفوعات",
+        "revenue": "رقم المعاملات الإجمالي دون الضريبة",
         "remaining": "المبلغ المتبقي",
         "overdue": "منه المتأخر",
         "payments": "المدفوعات المستلمة",

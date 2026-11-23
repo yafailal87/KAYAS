@@ -26,7 +26,7 @@ export default async function ReordersPage({ params }: { params: Promise<{ local
     : [];
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {canCreate && <ReorderCreateForm components={options} create={createReorderAction} />}
       {requests.length === 0 ? (
         <EmptyState title={t('none')} data-testid="reorders-none" />

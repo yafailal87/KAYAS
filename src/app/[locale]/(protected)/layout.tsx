@@ -7,8 +7,6 @@ import { getEnv } from '@/lib/server-env';
 import { offersFinanceEnrolment } from '@/lib/training';
 import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { SecurityAlertBanner } from '@/modules/platform-security/ui/alerts/security-alert-banner';
-import { canSeeCrmDashboard } from '../../shell/crm/dashboard-access';
-import { dashboardLabels } from '../../shell/crm/presentation';
 import { AppShell } from '../../shell/app-shell';
 import { buildNav } from '../../shell/nav-model';
 import { SimBand } from '../../shell/sim-band';
@@ -50,13 +48,9 @@ export default async function ProtectedLayout({
     <AppShell
       groups={groups}
       locale={locale}
-      dashboardTitle={
-        !state.user.reenrolRequired && canSeeCrmDashboard(state.user)
-          ? dashboardLabels(locale).welcome
-          : undefined
-      }
       labels={{
         brand: t('shell.title'),
+        welcome: t('shell.welcome'),
         navigationSearch: t('shell.nav.search'),
         noMatch: t('shell.nav.noMatch'),
         search: t('shell.searchLabel'),

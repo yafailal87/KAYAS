@@ -46,6 +46,7 @@ export async function PurchaseRecord({
   const body = (
     <>
       <Card>
+        <p className="mb-3 text-sm text-muted">{description}</p>
         <dl className="grid gap-x-8 gap-y-2 sm:grid-cols-2" data-testid="purchase-head">
           <div>
             <dt className="field-label">{t('invoice')}</dt>
@@ -164,7 +165,6 @@ export async function PurchaseRecord({
           </>
         }
       >
-        <p className="text-sm text-muted">{description}</p>
         <div className="space-y-8">{body}</div>
       </RecordDialog>
     );
@@ -172,7 +172,7 @@ export async function PurchaseRecord({
 
   return (
     <div className="space-y-8">
-      <PageHeader title={title} description={description} actions={actions} />
+      <PageHeader title={title} actions={actions} />
       {body}
     </div>
   );

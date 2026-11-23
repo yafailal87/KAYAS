@@ -34,7 +34,7 @@ export default async function CostsPage({ params }: { params: Promise<{ locale: 
     );
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {assumed > 0 && (
         <p role="status" className="form-band mb-4 font-semibold" data-testid="costs-assumed">
           {t('banner', { count: assumed })}

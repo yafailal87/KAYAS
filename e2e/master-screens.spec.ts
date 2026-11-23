@@ -25,12 +25,52 @@ for (const locale of ['fr', 'ar'] as const) {
     for (const screen of SCREENS) {
       await page.goto(`/${locale}/master-data/${screen}`);
       await page.waitForLoadState('networkidle');
+      if (screen === 'clients' || screen === 'suppliers') {
+        const controls = page.locator('.page-header .record-list-controls');
+        const create = controls.getByTestId(screen === 'clients' ? 'client-add' : 'supplier-add');
+        await expect(controls.getByRole('searchbox')).toBeVisible();
+        await expect(create).toBeVisible();
+        await expect(create).toHaveAttribute('aria-label', /\S/);
+        await expect(create).toHaveText('');
+        await expect(
+          page.locator('.page-header:has(.record-list-controls) + [data-testid="module-summary"]'),
+        ).toBeVisible();
+      }
+      if (screen === 'clients') {
+        const header = page.locator('.page-header');
+        const ongoing = header.getByTestId('clients-filter-ongoing');
+        const dormant = header.getByTestId('clients-filter-dormant');
+        const overdue = header.getByTestId('clients-filter-overdue');
+        await expect(page.getByTestId('client-revenue').first()).toContainText('MAD');
+        await expect(page.getByTestId('client-remaining').first()).toContainText('MAD');
+        const revenueSort = page.getByTestId('client-sort-revenue');
+        await revenueSort.click();
+        await expect(revenueSort.locator('..')).toHaveAttribute('aria-sort', 'descending');
+        await revenueSort.click();
+        await expect(revenueSort.locator('..')).toHaveAttribute('aria-sort', 'ascending');
+        await ongoing.click();
+        await expect(ongoing).toHaveAttribute('aria-pressed', 'true');
+        await dormant.click();
+        await expect(ongoing).toHaveAttribute('aria-pressed', 'false');
+        await expect(dormant).toHaveAttribute('aria-pressed', 'true');
+        await overdue.click();
+        await expect(overdue).toHaveAttribute('aria-pressed', 'true');
+        await expect(dormant).toHaveAttribute('aria-pressed', 'true');
+        await dormant.click();
+        await overdue.click();
+      }
       await checkScreen(page, locale, screen);
     }
 
     // The client page, with its sites panel holding a long label and a long address (T4), and the seeded override.
     await page.goto(`/${locale}/master-data/clients`);
     await page.getByRole('link', { name: 'Entreprise Atlas BTP (fictif)' }).click();
+    await expect(
+      page.getByRole('dialog').getByRole('link', {
+        name: locale === 'fr' ? 'Ouvrir la fiche complète' : 'فتح السجل الكامل',
+        exact: true,
+      }),
+    ).toHaveCount(0);
     await page.getByTestId('client-tab-sites').click();
     await expect(page.getByTestId('sites')).toBeVisible();
     const label = `Chantier ${'très-long-'.repeat(6)}${Date.now()}`;

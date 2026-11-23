@@ -24,7 +24,7 @@ export default async function StockProjectionPage({ params }: { params: Promise<
   const showMoney = can(user.role, 'purchase_prices.read');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {view.risk.missingRecette.length > 0 && (
         <p className="mb-4 font-semibold" data-testid="stock-missing-recette">
           {t('missingRecette', { count: view.risk.missingRecette.length })}

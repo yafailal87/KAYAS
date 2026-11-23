@@ -3,10 +3,12 @@ import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { listQuotes, quoteIsOpen } from '@/modules/ledger';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { recordMoneyView } from '@/modules/platform-security';
+import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
+  CreateButton,
   EmptyState,
+  ListSearch,
   ModuleSummary,
   Money,
   PageHeader,
@@ -36,15 +38,34 @@ export default async function QuotesPage({
   await recordMoneyView(pool, user, 'screen:quotes');
   const [quotes, clock] = await Promise.all([listQuotes(pool, user), getRequestClock()]);
   const today = clock.today();
-  const t = await getTranslations('ledger.quotes');
-  const tl = await getTranslations('recordList');
+  const [t, tl, list] = await Promise.all([
+    getTranslations('ledger.quotes'),
+    getTranslations('recordList'),
+    getTranslations('list'),
+  ]);
   const path = `/${locale}/quotes`;
   const selected = quotes.find((record) => record.id === query.record);
   const open = quotes.filter((quote) => quoteIsOpen(quote, today)).length;
   const converted = quotes.filter((quote) => quote.convertedOrderCode).length;
+  const search = (Array.isArray(query.q) ? query.q[0] : query.q)?.trim().slice(0, 100) ?? '';
+  const needle = search.toLowerCase();
+  const filtered = quotes.filter((quote) =>
+    [quote.code, quote.clientName].some((value) => value.toLowerCase().includes(needle)),
+  );
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <ListSearch
+            query={search}
+            resetHref={path}
+            actions={
+              can(user.role, 'quotes.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
+            }
+          />
+        }
+      />
       <ModuleSummary
         items={[
           { label: tl('total'), value: quotes.length, icon: 'records' },
@@ -55,6 +76,8 @@ export default async function QuotesPage({
       />
       {quotes.length === 0 ? (
         <EmptyState title={t('none')} data-testid="quotes-none" />
+      ) : filtered.length === 0 ? (
+        <EmptyState title={list('noMatch')} />
       ) : (
         <Table data-testid="quotes-list">
           <thead>
@@ -69,7 +92,7 @@ export default async function QuotesPage({
             </tr>
           </thead>
           <tbody>
-            {quotes.map((q) => (
+            {filtered.map((q) => (
               <tr key={q.id} className="record-row" data-testid={`quote-${q.code}`}>
                 <Td>
                   <RecordTrigger href={recordHref(path, query, q.id)}>

@@ -23,7 +23,7 @@ export default async function DocumentsPage({
   const t = await getTranslations('library');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <nav className="mt-4 flex flex-wrap gap-2 text-sm" data-testid="library-kinds">
         <a href={`/${locale}/documents`} className="underline">
           {t('all')}

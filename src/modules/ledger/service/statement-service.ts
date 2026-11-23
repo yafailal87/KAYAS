@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { centimes } from '@/lib/money';
 import { BUSINESS_TIME_ZONE } from '@/modules/clock';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, recordMoneyView, require, type SessionUser } from '@/modules/platform-security';
 import { type OpenEntry, type OpeningItem, splitOpening } from '../domain/opening-items';
 import { loadInvoicePayments } from './invoice-service';
 import {
@@ -408,6 +408,85 @@ export function getSupplierStatement(
 function notFoundOnMalformed(error: unknown): null {
   if ((error as { code?: string }).code === '22P02') return null;
   throw error;
+}
+
+export interface ClientDirectoryFinance {
+  revenueHtCentimes: number;
+  remainingCentimes: number;
+  hasOverduePayment: boolean;
+}
+
+/** Aggregate invoiced revenue, statement balances and overdue instruments for the client directory. */
+export async function listClientDirectoryFinance(
+  appPool: pg.Pool,
+  actor: SessionUser,
+  { clientIds, today }: { clientIds: readonly string[]; today: string },
+): Promise<Map<string, ClientDirectoryFinance>> {
+  if (
+    clientIds.length === 0 ||
+    !can(actor.role, 'statements.client') ||
+    !can(actor.role, 'instruments.read_in')
+  )
+    return new Map();
+
+  await recordMoneyView(appPool, actor, 'screen:clients');
+  const { rows } = await inRequest(appPool, actor, (tx) =>
+    tx.query<{ id: string; revenue_ht: string; remaining: string; overdue_payment: boolean }>(
+      `with clients as (
+         select id from client where id = any($1::uuid[])
+       ), instruments as (
+         select i.client_id,
+                sum(i.amount_centimes) filter (where last.event = any($3::text[])) as counted,
+                bool_or(i.method in ('cheque', 'lcn')
+                        and coalesce(i.due_date, i.written_date) < $2::date
+                        and last.event in ('received', 'deposited', 'bounced', 'disputed')) as overdue
+           from payment_instrument i
+           join clients c on c.id = i.client_id
+           cross join lateral (
+             select e.event from instrument_event e where e.instrument_id = i.id order by e.seq desc limit 1
+           ) last
+          where i.direction = 'in'
+          group by i.client_id
+       ), orders as (
+         select o.client_id, sum(o.total_ttc_centimes) as total
+           from sales_order o join clients c on c.id = o.client_id
+          group by o.client_id
+       ), invoices as (
+         select i.client_id, sum(i.total_ht_centimes) as total_ht
+           from invoice i join clients c on c.id = i.client_id
+          group by i.client_id
+       ), credits as (
+         select a.client_id, sum(a.total_ttc_centimes) as total, sum(a.total_ht_centimes) as total_ht
+           from avoir a join clients c on c.id = a.client_id
+          group by a.client_id
+       ), opening as (
+         select b.client_id, b.amount_centimes
+           from opening_party_balance b join clients c on c.id = b.client_id
+           cross join ledger_opening
+       )
+       select c.id, (coalesce(f.total_ht, 0) - coalesce(a.total_ht, 0))::text as revenue_ht,
+              greatest(0, coalesce(o.total, 0) + coalesce(b.amount_centimes, 0)
+                             - coalesce(a.total, 0) - coalesce(i.counted, 0))::text as remaining,
+              coalesce(i.overdue, false) as overdue_payment
+         from clients c
+         left join orders o on o.client_id = c.id
+         left join invoices f on f.client_id = c.id
+         left join credits a on a.client_id = c.id
+         left join opening b on b.client_id = c.id
+         left join instruments i on i.client_id = c.id`,
+      [clientIds, today, COUNTED],
+    ),
+  );
+  return new Map(
+    rows.map(({ id, revenue_ht, remaining, overdue_payment }) => [
+      id,
+      {
+        revenueHtCentimes: centimes(Number(revenue_ht)),
+        remainingCentimes: centimes(Number(remaining)),
+        hasOverduePayment: overdue_payment,
+      },
+    ]),
+  );
 }
 
 export interface AccountRow {

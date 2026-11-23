@@ -16,7 +16,7 @@ export default async function EmergenciesPage({ params }: { params: Promise<{ lo
   const t = await getTranslations('field.board');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <EmergenciesBoard
         emergencies={emergencies}
         canInstruct={can(user.role, 'field.instruct')}

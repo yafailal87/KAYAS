@@ -39,7 +39,15 @@ export default async function FuelPage({
   const pool = getPool('app');
   const report = await getFuelReport(pool, user, { from, to });
   const t = await getTranslations('operations.fuel');
-  if (!report.ok) return <PageHeader title={t('title')} description={t('errors.INVALID')} />;
+  if (!report.ok)
+    return (
+      <div>
+        <PageHeader title={t('title')} />
+        <p className="text-sm text-danger" role="alert">
+          {t('errors.INVALID')}
+        </p>
+      </div>
+    );
   const r = report.value;
   const fills = await listFuelFills(pool, user);
   const canFill = can(user.role, 'fuel.write');
@@ -49,7 +57,7 @@ export default async function FuelPage({
 
   return (
     <div className="space-y-10">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <form method="get" className="form-band flex flex-wrap items-end gap-3" data-testid="fuel-range-form">
         <label className="block">
           <span className="field-label">{t('from')}</span>

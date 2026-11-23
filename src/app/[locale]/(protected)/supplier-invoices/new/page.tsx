@@ -18,7 +18,7 @@ export default async function NewSupplierInvoicePage({ params }: { params: Promi
   const t = await getTranslations('ledger.supplierInvoices');
   return (
     <div>
-      <PageHeader title={t('newTitle')} description={t('newIntro')} />
+      <PageHeader title={t('newTitle')} />
       <SupplierInvoiceForm
         components={components
           .filter((c) => c.status === 'active')

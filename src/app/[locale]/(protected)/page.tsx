@@ -46,6 +46,7 @@ export default async function HomePage({
     if (data)
       return (
         <>
+          <h1 className="sr-only">{t('shell.nav.dashboard')}</h1>
           <span className="sr-only" data-testid="signed-in-as">
             {t('auth.session.signedInAs', { name })}
           </span>
@@ -82,10 +83,10 @@ export default async function HomePage({
 
   return (
     <div>
-      <PageHeader
-        title={t('dashboard.title')}
-        description={<span data-testid="signed-in-as">{t('auth.session.signedInAs', { name })}</span>}
-      />
+      <PageHeader title={t('dashboard.title')} />
+      <span className="sr-only" data-testid="signed-in-as">
+        {t('auth.session.signedInAs', { name })}
+      </span>
       {reenrol && (
         <p
           role="status"

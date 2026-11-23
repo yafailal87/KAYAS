@@ -43,7 +43,7 @@ export default async function PumpCheckPage({
   const kindFilter = PUMP_CHECK_KINDS.find((k) => k === kindAsked) ?? '';
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <FilterBar
         label={tl('filters')}
         applyLabel={t('apply')}

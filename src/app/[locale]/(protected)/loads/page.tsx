@@ -57,7 +57,7 @@ export default async function LoadsPage({
 
   return (
     <div className="space-y-10">
-      <PageHeader title={t('loads.title')} description={t('loads.intro')} />
+      <PageHeader title={t('loads.title')} />
       <section aria-labelledby="due-title">
         <h2 id="due-title" className="mb-3 text-xl">
           {t('loads.dueTitle')}

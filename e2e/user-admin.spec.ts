@@ -19,6 +19,7 @@ test('the owner creates, disables, re-enables a user and resets another user’s
 
   // Create (sensitive, but the second factor is fresh right after login: no dialog).
   const email = `e2e-office-${Date.now()}@kayas.test`;
+  await page.getByRole('button', { name: 'Nouvel utilisateur' }).click();
   const form = page.getByTestId('create-user');
   await form.locator('input[name=name]').fill('Bureau E2E');
   await form.locator('input[name=email]').fill(email);

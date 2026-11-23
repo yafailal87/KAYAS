@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
+import { CreateButton } from '@/ui';
 import type { ClientContact } from '../../domain/client';
 import { mutateClientContactAction } from './actions';
 
@@ -63,14 +64,7 @@ export function ClientContactsPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-medium">{t('title')}</h3>
         {editable && !editor && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={pending}
-            onClick={() => openEditor('new')}
-          >
-            {t('add')}
-          </button>
+          <CreateButton label={t('add')} disabled={pending} onClick={() => openEditor('new')} />
         )}
       </div>
       {contacts.length === 0 && !editor && <p className="text-sm text-muted">{t('empty')}</p>}

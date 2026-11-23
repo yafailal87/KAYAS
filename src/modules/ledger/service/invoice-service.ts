@@ -334,11 +334,12 @@ export async function listInvoices(appPool: pg.Pool, actor: SessionUser): Promis
 export async function listInvoicePage(
   appPool: pg.Pool,
   actor: SessionUser,
-  query: { page?: string; record?: string },
+  query: { page?: string; record?: string; search?: string },
 ) {
   await require(appPool, actor, 'invoices.read');
   const asked = Number.parseInt(query.page ?? '1', 10);
   const requested = Number.isFinite(asked) ? Math.min(Math.max(asked, 1), 2_147_483_647) : 1;
+  const search = query.search?.trim().slice(0, 100) || null;
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{
       total: number;
@@ -349,25 +350,35 @@ export async function listInvoicePage(
       pages: number;
       invoice: InvoiceViewRow | null;
     }>(
-      `with summary as (
+      `with matching as not materialized (
+         select i.* from invoice i
+          where $4::text is null
+             or strpos(lower(i.number), lower($4::text)) > 0
+             or strpos(lower(i.client_name), lower($4::text)) > 0
+             or exists (
+               select 1 from invoice_line l join delivery d on d.id = l.delivery_id
+                          join sales_order o on o.id = d.order_id
+                where l.invoice_id = i.id and strpos(lower(o.code), lower($4::text)) > 0
+             )
+       ), summary as (
          select count(*)::integer as total,
                 count(i.credit_note_of)::integer as credits,
                 count(*) filter (where exists (select 1 from invoice c where c.credit_note_of = i.id))::integer as cancelled,
-                coalesce(bool_or(i.id::text = $3::text), false) as selected
-           from invoice i
+                exists (select 1 from invoice where id::text = $3::text) as selected
+           from matching i
        ), bounds as (
          select *, greatest(1, ceil(total::numeric / $2::integer)::integer) as pages from summary
        ), wanted as (
          select *, least($1::integer, pages) as page from bounds
        ), visible as (
-         select i.* from invoice i order by ${newestInvoices}
+         select i.* from matching i order by ${newestInvoices}
           limit $2::integer offset (select (page - 1) * $2::integer from wanted)
        )
        select wanted.*, row_to_json(i) as invoice
          from wanted
          left join lateral (select ${invoiceColumns} from visible i) i on true
         order by ${newestInvoices}`,
-      [requested, PAGE_SIZE, query.record ?? null],
+      [requested, PAGE_SIZE, query.record ?? null, search],
     );
     const info = rows[0]!;
     const visible = rows.flatMap(({ invoice }) => (invoice ? [invoice] : []));

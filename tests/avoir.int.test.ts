@@ -10,6 +10,7 @@ import {
   issueAvoir,
   listAvoirCandidates,
   listAvoirs,
+  listClientDirectoryFinance,
   listInvoices,
 } from '../src/modules/ledger';
 import { recordLoss } from '../src/modules/operations';
@@ -167,6 +168,11 @@ describe('the avoir of refused concrete (AC-INT-12)', () => {
       status: 'booked',
     });
     expect(Number(after.closing)).toBe(Number(before.closing) - 187_200);
+    const directory = await listClientDirectoryFinance(app, users.owner, {
+      clientIds: [r.clientId],
+      today: TODAY,
+    });
+    expect(directory.get(r.clientId)?.revenueHtCentimes).toBe(312_000);
     const invoice = (await listInvoices(app, users.owner)).find((i) => i.id === r.invoice);
     expect(invoice).toMatchObject({
       totalTtcCentimes: 561_600,

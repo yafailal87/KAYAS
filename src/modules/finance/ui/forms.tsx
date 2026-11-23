@@ -1,12 +1,13 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
-import { Button, Field, Input, Select } from '@/ui';
+import { Button, CreateButton, Field, Input, Select } from '@/ui';
 import type { financeLabels } from './labels';
 type Labels = (typeof financeLabels)['fr'] | (typeof financeLabels)['ar'];
 export const val = (d: FormData, k: string) => String(d.get(k) ?? '');
 export function Form({
   id,
   title,
+  createLabel,
   l,
   children,
   build,
@@ -15,6 +16,7 @@ export function Form({
 }: {
   id: string;
   title: string;
+  createLabel?: string;
   l: Labels;
   children: ReactNode;
   build: (d: FormData) => unknown;
@@ -22,6 +24,8 @@ export function Form({
   onResult?: (r: unknown) => void;
 }) {
   const router = useRouter(),
+    disclosureId = useId(),
+    [open, setOpen] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(''),
     [pending, setPending] = useState<unknown>(null),
@@ -76,9 +80,8 @@ export function Form({
       setBusy(false);
     }
   }
-  return (
-    <details className="finance-operation border border-rule bg-surface p-4">
-      <summary className="cursor-pointer font-semibold">{title}</summary>
+  const content = (
+    <>
       <form data-testid={id} onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
         {children}
         <Button type="submit" disabled={busy}>
@@ -112,6 +115,31 @@ export function Form({
           </Button>
         </form>
       )}
+    </>
+  );
+  if (createLabel) {
+    return (
+      <div className="finance-operation border border-rule bg-surface p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-medium">{title}</h2>
+          <CreateButton
+            label={createLabel}
+            onClick={() => setOpen((shown) => !shown)}
+            aria-controls={disclosureId}
+            aria-expanded={open}
+            data-testid={`${id}-add`}
+          />
+        </div>
+        <div id={disclosureId} hidden={!open}>
+          {content}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <details className="finance-operation border border-rule bg-surface p-4">
+      <summary className="cursor-pointer font-semibold">{title}</summary>
+      {content}
     </details>
   );
 }

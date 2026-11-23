@@ -143,7 +143,7 @@ export default async function MarginsPage({
   );
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       {d.total && d.total.assumedInputs > 0 && (
         <p role="status" className="form-band mb-4 font-semibold" data-testid="margins-assumed">
           {t('banner', { inputs: d.total.assumedInputs, bls: d.total.assumedBlCount })}

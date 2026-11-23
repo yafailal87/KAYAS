@@ -51,7 +51,15 @@ export default async function DispatchPage({
     getDispatchDay(pool, user, date, { today }),
     getTranslations('operations'),
   ]);
-  if (!day.ok) return <PageHeader title={t('dispatch.title')} description={t('dispatch.errors.INVALID')} />;
+  if (!day.ok)
+    return (
+      <div>
+        <PageHeader title={t('dispatch.title')} />
+        <p className="text-sm text-danger" role="alert">
+          {t('dispatch.errors.INVALID')}
+        </p>
+      </div>
+    );
   const canWrite = can(user.role, 'dispatch.write');
   const canDrivers = can(user.role, 'drivers.write');
   // T5: the timing of the day, for the roles that may read it (the database refuses every other role, and a plant manager sees his plant).
@@ -70,7 +78,7 @@ export default async function DispatchPage({
 
   return (
     <div className="space-y-10">
-      <PageHeader title={t('dispatch.title')} description={t('dispatch.intro')} />
+      <PageHeader title={t('dispatch.title')} />
       <form
         method="get"
         className="form-band flex flex-wrap items-end gap-2"

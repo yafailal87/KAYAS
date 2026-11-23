@@ -22,7 +22,6 @@ export default async function CancellationsPage({ params }: { params: Promise<{ 
     <div>
       <PageHeader
         title={t('cancellations.title')}
-        description={t('cancellations.intro')}
         actions={
           can(user.role, 'cancellations.policy') && (
             <Link

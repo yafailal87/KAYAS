@@ -41,7 +41,7 @@ export default async function HistoryPage({ params }: { params: Promise<{ locale
   }
   return (
     <div className="space-y-8" data-testid="history-page">
-      <PageHeader title={t('title')} description={t('badge')} />
+      <PageHeader title={t('title')} />
       <p className="rounded border border-dashed p-3 text-sm" data-testid="history-badge">
         {t('badge')}
       </p>

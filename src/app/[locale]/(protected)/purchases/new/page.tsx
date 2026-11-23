@@ -21,7 +21,7 @@ export default async function NewPurchasePage({ params }: { params: Promise<{ lo
   const t = await getTranslations('ledger.purchases');
   return (
     <div>
-      <PageHeader title={t('newTitle')} description={t('newIntro')} />
+      <PageHeader title={t('newTitle')} />
       <PurchaseForm
         suppliers={suppliers
           .filter((s) => s.status === 'active')

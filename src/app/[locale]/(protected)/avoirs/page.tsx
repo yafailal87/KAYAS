@@ -26,7 +26,7 @@ export default async function AvoirsPage({ params }: { params: Promise<{ locale:
   const tLoss = await getTranslations('operations.loss');
   return (
     <div className="space-y-10">
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <section aria-labelledby="avoir-todo">
         <h2 id="avoir-todo" className="mb-3 text-xl">
           {t('toCredit')}

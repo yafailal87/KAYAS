@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { loadWorkingClientIds } from '../src/app/[locale]/(protected)/clients/client-activity-data';
 import { withRlsContext } from '../src/lib/db/rls-context';
 import { allocate, cancelOrder, createInvoice, getOrderChain } from '../src/modules/ledger';
 import { saveDispatch } from '../src/modules/operations';
@@ -118,6 +119,50 @@ describe('the six stages of an order (AC-INT-16)', () => {
       paidState: null,
       loadedL: 0,
     });
+  });
+});
+
+describe('client directory activity', () => {
+  it('counts recent confirmed business or upcoming deliveries for the requested clients only', async () => {
+    const past = await clientWithLoads(app, users.owner.id, master, scene, [[]]);
+    const future = await clientWithLoads(app, users.owner.id, master, scene, [[]], {
+      deliveryDate: '2026-07-15',
+    });
+    const accepted = await clientWithLoads(app, users.owner.id, master, scene, [[6_000]], {
+      delivered: false,
+    });
+    const refused = await clientWithLoads(app, users.owner.id, master, scene, [[6_000]], {
+      delivered: false,
+    });
+    await inCtx(users.owner, async (tx) => {
+      for (const client of [accepted, refused]) {
+        await tx.query("select public.mark_load_delivered($1, '2026-06-02T10:00:00Z')", [
+          client.orders[0]!.deliveryIds[0],
+        ]);
+      }
+      await tx.query(
+        `insert into delivery_loss (id, delivery_id, volume_l, reason, created_by)
+         values (gen_random_uuid(), $1, 6000, 'rejected_by_client', $2)`,
+        [refused.orders[0]!.deliveryIds[0], users.owner.id],
+      );
+    });
+
+    const clientIds = [past.clientId, future.clientId, accepted.clientId, refused.clientId];
+    const today = '2026-07-01';
+    expect(await loadWorkingClientIds(app, users.office, { clientIds, today })).toEqual(
+      new Set([future.clientId, accepted.clientId]),
+    );
+    expect(
+      await loadWorkingClientIds(app, users.owner, { clientIds: [past.clientId], today: '2026-06-30' }),
+    ).toEqual(new Set([past.clientId]));
+    expect(await loadWorkingClientIds(app, users.owner, { clientIds: [past.clientId], today })).toEqual(
+      new Set(),
+    );
+    await expect(
+      inCtx(users.plant, (tx) =>
+        tx.query('select * from public.working_client_ids($1::uuid[], $2::date)', [clientIds, today]),
+      ),
+    ).rejects.toMatchObject({ code: '42501' });
   });
 });
 

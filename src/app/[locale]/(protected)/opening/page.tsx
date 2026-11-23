@@ -22,7 +22,7 @@ export default async function OpeningPage({ params }: { params: Promise<{ locale
   const t = await getTranslations('ledger.opening');
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader title={t('title')} />
       <OpeningManager
         state={state}
         editable={can(user.role, 'opening.write')}

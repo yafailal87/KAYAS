@@ -40,7 +40,14 @@ export default async function AgingPage({
   const path = `/${locale}/aging`;
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro', { date: today })} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <time className="num text-xs text-muted" dateTime={today} dir="ltr">
+            {today}
+          </time>
+        }
+      />
       <FilterBar
         label={tl('filters')}
         applyLabel={tl('apply')}

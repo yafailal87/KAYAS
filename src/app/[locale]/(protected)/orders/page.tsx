@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
@@ -7,9 +6,9 @@ import { formatM3 } from '@/modules/operations/ui/format';
 import { can, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
-  buttonClass,
+  CreateButton,
   EmptyState,
-  FilterBar,
+  ListSearch,
   ModuleSummary,
   Money,
   PageHeader,
@@ -61,13 +60,16 @@ export default async function OrdersPage({
     <div>
       <PageHeader
         title={t('title')}
-        description={t('intro')}
         actions={
-          createLabel && (
-            <Link href={`${path}/new`} className={buttonClass('primary')}>
-              {createLabel}
-            </Link>
-          )
+          <ListSearch
+            query={first(q.q)}
+            inputTestId="orders-search"
+            resetHref={path}
+            data-testid="orders-filters"
+            actions={createLabel && <CreateButton href={`${path}/new`} label={createLabel} />}
+          >
+            {state && <input type="hidden" name="state" value={state} />}
+          </ListSearch>
         }
       />
       <ModuleSummary
@@ -82,27 +84,6 @@ export default async function OrdersPage({
         <EmptyState title={t('none')} data-testid="orders-none" />
       ) : (
         <>
-          <FilterBar
-            label={tl('filters')}
-            applyLabel={tl('apply')}
-            resetLabel={tl('reset')}
-            resetHref={path}
-            data-testid="orders-filters"
-            className="order-filters"
-          >
-            <label className="block sm:col-span-2">
-              <span className="field-label">{tl('search')}</span>
-              <input
-                type="search"
-                name="q"
-                defaultValue={first(q.q)}
-                placeholder={`${t('code')}, ${t('client')}`}
-                className="input mt-1"
-                data-testid="orders-search"
-              />
-            </label>
-            {state && <input type="hidden" name="state" value={state} />}
-          </FilterBar>
           <StatusChips
             label={tl('status')}
             path={path}

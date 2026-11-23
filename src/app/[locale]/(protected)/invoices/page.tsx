@@ -6,7 +6,9 @@ import { CancelInvoice } from '@/modules/ledger/ui/invoices/cancel-invoice';
 import { can, INVOICE_ITEM, recordMoneyView, seesBalances } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
+  CreateButton,
   EmptyState,
+  ListSearch,
   ModuleSummary,
   Money,
   PageHeader,
@@ -36,10 +38,12 @@ export default async function InvoicesPage({
   const user = await requirePagePermission(locale, 'invoices.read');
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:invoices');
+  const search = (Array.isArray(query.q) ? query.q[0] : query.q)?.trim().slice(0, 100) ?? '';
   const [register, clock, t, tl, list] = await Promise.all([
     listInvoicePage(pool, user, {
       page: Array.isArray(query.page) ? query.page[0] : query.page,
       record: typeof record === 'string' ? record : undefined,
+      search,
     }),
     getRequestClock(),
     getTranslations('ledger.invoices'),
@@ -54,7 +58,18 @@ export default async function InvoicesPage({
   const path = `/${locale}/invoices`;
   return (
     <div>
-      <PageHeader title={t('title')} description={t('intro')} />
+      <PageHeader
+        title={t('title')}
+        actions={
+          <ListSearch
+            query={search}
+            resetHref={path}
+            actions={
+              can(user.role, 'invoices.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
+            }
+          />
+        }
+      />
       <ModuleSummary
         items={[
           { label: tl('total'), value: page.total, icon: 'records' },
@@ -64,7 +79,7 @@ export default async function InvoicesPage({
         ]}
       />
       {page.rows.length === 0 ? (
-        <EmptyState title={t('none')} data-testid="invoices-none" />
+        <EmptyState title={search ? list('noMatch') : t('none')} data-testid="invoices-none" />
       ) : (
         <Table data-testid="invoices-list">
           <thead>

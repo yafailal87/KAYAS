@@ -12,7 +12,7 @@ export default async function NewInvoicePage({ params }: { params: Promise<{ loc
   const t = await getTranslations('ledger.invoices');
   return (
     <div>
-      <PageHeader title={t('newTitle')} description={t('newIntro')} />
+      <PageHeader title={t('newTitle')} />
       <InvoiceForm createAction={createInvoiceAction} />
     </div>
   );

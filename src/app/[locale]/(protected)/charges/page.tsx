@@ -1,4 +1,3 @@
-import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
@@ -7,10 +6,10 @@ import { ChargeForm } from '@/modules/ledger/ui/charges/charge-form';
 import { can, recordMoneyView } from '@/modules/platform-security';
 import { requireAnyPagePermission } from '@/modules/platform-security/next';
 import {
-  buttonClass,
+  CreateButton,
   EmptyState,
   ExportButton,
-  FilterBar,
+  ListSearch,
   ModuleSummary,
   Money,
   PageHeader,
@@ -109,22 +108,28 @@ export default async function ChargesPage({
     <div>
       <PageHeader
         title={t('title')}
-        description={reads ? t('intro') : t('introValidator')}
         actions={
           <>
+            <ListSearch
+              query={first(q.q)}
+              resetHref={path}
+              data-testid="charges-filters"
+              actions={
+                writes && (
+                  <CreateButton
+                    href={recordHref(path, q, 'new')}
+                    label={t('save')}
+                    scroll={false}
+                    prefetch={false}
+                    aria-haspopup="dialog"
+                    data-testid="charge-add"
+                  />
+                )
+              }
+            >
+              {state && <input type="hidden" name="state" value={state} />}
+            </ListSearch>
             {reads && <ExportButton href={`${path}/export`} label={tl('exportCsv')} />}
-            {writes && (
-              <Link
-                href={recordHref(path, q, 'new')}
-                scroll={false}
-                prefetch={false}
-                aria-haspopup="dialog"
-                className={buttonClass('primary')}
-                data-testid="charge-add"
-              >
-                {t('save')}
-              </Link>
-            )}
           </>
         }
       />
@@ -141,19 +146,6 @@ export default async function ChargesPage({
           {t('noDocumentBanner', { count: missingDocuments })}
         </p>
       )}
-      <FilterBar
-        label={tl('filters')}
-        applyLabel={tl('apply')}
-        resetLabel={tl('reset')}
-        resetHref={path}
-        data-testid="charges-filters"
-      >
-        <label className="block sm:col-span-2">
-          <span className="field-label">{tl('search')}</span>
-          <input type="search" name="q" defaultValue={first(q.q)} className="input mt-1" />
-        </label>
-        {state && <input type="hidden" name="state" value={state} />}
-      </FilterBar>
       <StatusChips
         label={tl('status')}
         path={path}
