@@ -14,8 +14,11 @@ import { loadDashboard, loadTodayOps } from '@/modules/rules-engine';
 import { buttonClass, PageHeader } from '@/ui';
 import { confirmExcessAction } from './alerts/actions';
 import { CrmDashboard } from '../../shell/crm/dashboard';
+import { canSeeCrmDashboard } from '../../shell/crm/dashboard-access';
 import { loadCrmDashboard } from '../../shell/crm/dashboard-data';
-import { dashboardLabels } from '../../shell/crm/presentation';
+import { HistoryDashboard } from '../../shell/crm/history-dashboard';
+import { buildHistoryDashboard } from '../../shell/crm/history-dashboard-data';
+import { loadKayasHistory } from '../../shell/crm/local-pilot-data';
 import { homeShortcuts } from './home-tiles';
 
 // @permission authenticated — any user with password + 2FA (guarded by the (protected) layout); the money view is for cash.read
@@ -24,7 +27,14 @@ export default async function HomePage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ h?: string; view?: string; date?: string; period?: string; productTo?: string }>;
+  searchParams: Promise<{
+    h?: string;
+    view?: string;
+    source?: string;
+    date?: string;
+    period?: string;
+    productTo?: string;
+  }>;
 }) {
   const { locale } = await params;
   const query = await searchParams;
@@ -42,6 +52,11 @@ export default async function HomePage({
   const pool = getPool('app');
   const today = (await getRequestClock()).today();
   if (user && !reenrol && !h && query.view !== 'operations') {
+    const history = canSeeCrmDashboard(user) ? await loadKayasHistory(user) : null;
+    if (history && query.source !== 'live') {
+      await recordMoneyView(pool, user, 'screen:crm-history-dashboard');
+      return <HistoryDashboard data={buildHistoryDashboard(history, today, query)} locale={locale} />;
+    }
     const data = await loadCrmDashboard(user, today, query);
     if (data)
       return (
@@ -50,10 +65,12 @@ export default async function HomePage({
           <span className="sr-only" data-testid="signed-in-as">
             {t('auth.session.signedInAs', { name })}
           </span>
+          {history && (
+            <Link href={`/${locale}`} className={buttonClass('secondary')} prefetch={false}>
+              {t('historyImport.dashboard.title')}
+            </Link>
+          )}
           <CrmDashboard data={data} locale={locale} canCreate={can(user.role, 'orders.write')} />
-          <Link href={`/${locale}?view=operations`} className="mt-4 inline-flex text-sm underline">
-            {dashboardLabels(locale).operations}
-          </Link>
         </>
       );
   }

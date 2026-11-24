@@ -1,0 +1,48 @@
+import { getPool } from '@/lib/db/pools';
+import { localPilotEnabled } from '@/lib/local-pilot';
+import { recordLibraryOpen } from '@/modules/ledger';
+import { authorize } from '@/modules/platform-security';
+import { currentAuthState } from '@/modules/platform-security/next';
+import { canReadOriginalDocuments, openOriginalDocument } from '@/app/shell/crm/original-documents';
+
+const mediaTypes = new Set([
+  'application/pdf',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+]);
+
+function attachment(filename: string) {
+  const ascii = filename.replace(/[^a-zA-Z0-9_. -]/g, '_');
+  const encoded = encodeURIComponent(filename).replace(
+    /[!'()*]/g,
+    (char) => '%' + char.charCodeAt(0).toString(16).toUpperCase(),
+  );
+  return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+}
+
+// @permission documents.read and owner on the local review instance; re-check on each download.
+export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const notFound = () =>
+    new Response(null, { status: 404, headers: { 'cache-control': 'private, no-store' } });
+  if (!localPilotEnabled()) return notFound();
+
+  const pool = getPool('app');
+  const auth = await authorize('documents.read', { getState: currentAuthState, appPool: pool });
+  if (!auth.ok || !canReadOriginalDocuments(auth.user)) return notFound();
+
+  const { id } = await params;
+  const document = await openOriginalDocument(auth.user, id);
+  if (!document) return notFound();
+
+  await recordLibraryOpen(pool, auth.user, `original:${document.id}`);
+  return new Response(new Uint8Array(document.bytes), {
+    headers: {
+      'content-type': mediaTypes.has(document.mediaType) ? document.mediaType : 'application/octet-stream',
+      'content-length': String(document.byteSize),
+      'content-disposition': attachment(document.filename),
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; sandbox",
+    },
+  });
+}

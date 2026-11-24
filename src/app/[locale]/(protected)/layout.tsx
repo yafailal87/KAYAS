@@ -3,6 +3,8 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { CLIENT_PATH_HEADER, clientLoginDestination } from '@/i18n/client-paths';
+import { LOCAL_PILOT_PATH_HEADER, localPilotLoginDestination } from '@/i18n/local-pilot-paths';
+import { localPilotEnabled } from '@/lib/local-pilot';
 import { getEnv } from '@/lib/server-env';
 import { offersFinanceEnrolment } from '@/lib/training';
 import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
@@ -17,7 +19,7 @@ import { workspaceFeatures } from '../../shell/workspace-features';
 import { localRoleMenu, localRoleOrigin } from '../../shell/local-roles';
 import { LocalRoleSwitch } from '../../shell/local-role-switch';
 
-/** Every page in this group needs a fully authenticated (password + 2FA) session. */
+/** Every page in this group uses the server's authenticated session and role. */
 export default async function ProtectedLayout({
   children,
   params,
@@ -28,10 +30,15 @@ export default async function ProtectedLayout({
   const { locale } = await params;
   const state = await currentRenderAuthState();
   if (state.kind === 'anonymous') {
-    const destination = localRoleOrigin()
-      ? clientLoginDestination((await headers()).get(CLIENT_PATH_HEADER), locale)
-      : undefined;
-    const query = destination ? '?' + new URLSearchParams({ clients: destination }) : '';
+    let query = '';
+    if (localRoleOrigin()) {
+      const requestHeaders = await headers();
+      const pilot = localPilotEnabled();
+      const destination = pilot
+        ? localPilotLoginDestination(requestHeaders.get(LOCAL_PILOT_PATH_HEADER), locale)
+        : clientLoginDestination(requestHeaders.get(CLIENT_PATH_HEADER), locale);
+      if (destination) query = `?${new URLSearchParams({ [pilot ? 'returnTo' : 'clients']: destination })}`;
+    }
     redirect(`/${locale}/login${query}`);
   }
   if (state.kind === 'needs_enrolment') redirect(`/${locale}/enrol`);
@@ -41,7 +48,9 @@ export default async function ProtectedLayout({
     workspaceFeatures(state.user.role),
   ]);
   const financeEnrolLabel =
-    localRoleOrigin() && offersFinanceEnrolment(state.user) ? t('training.enrolForFinance') : undefined;
+    getEnv().TRAINING_MODE && localRoleOrigin() && offersFinanceEnrolment(state.user)
+      ? t('training.enrolForFinance')
+      : undefined;
   const groups = buildNav(state.user.role, locale, (key) => t(key as never), features);
 
   return (

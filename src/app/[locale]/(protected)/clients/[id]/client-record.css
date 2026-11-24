@@ -161,7 +161,7 @@
 }
 
 .client-record-fields > .client-record-name-field {
-  grid-column: span 2;
+  grid-column: 1 / -1;
 }
 
 .client-record-fields > .client-record-wide-field {

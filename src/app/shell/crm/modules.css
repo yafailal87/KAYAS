@@ -521,6 +521,22 @@ body:has(.record-dialog[open]) {
     inline-size: 9rem;
   }
 
+  .client-table .client-name-column {
+    overflow-wrap: anywhere;
+  }
+
+  .kayas-history-table th.client-name-column {
+    inline-size: 43%;
+  }
+
+  .client-history-source {
+    display: inline-block;
+    max-inline-size: 20rem;
+    overflow-wrap: anywhere;
+    color: var(--color-muted);
+    font-size: 0.75rem;
+  }
+
   @media (min-width: 48rem) {
     .client-table .is-num,
     .client-table th.is-num .client-sort-button {
@@ -540,16 +556,16 @@ body:has(.record-dialog[open]) {
         inline-size: 10%;
       }
 
-      th:nth-child(3) {
-        inline-size: 30%;
+      th.client-name-column {
+        inline-size: 42%;
       }
 
       th.is-num {
-        inline-size: 18%;
+        inline-size: 14%;
       }
 
       th.is-num:nth-last-child(2) {
-        inline-size: 16%;
+        inline-size: 12%;
       }
 
       th.is-num .client-sort-button {

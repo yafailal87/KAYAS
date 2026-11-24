@@ -30,7 +30,6 @@ export const labels = {
     filters: 'Filtrer par statut',
     date: 'Date de fin',
     prior: 'vs. période précédente',
-    operations: 'Suivi opérationnel',
     status: ['Livrée', 'En cours', 'Planifiée', 'Annulée'],
     columns: [
       'ID',
@@ -70,7 +69,6 @@ export const labels = {
     filters: 'تصفية حسب الحالة',
     date: 'تاريخ النهاية',
     prior: 'مقارنة بالفترة السابقة',
-    operations: 'متابعة العمليات',
     status: ['تم التسليم', 'قيد التنفيذ', 'مبرمجة', 'ملغاة'],
     columns: [
       'الرقم',

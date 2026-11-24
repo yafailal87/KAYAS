@@ -1,3 +1,5 @@
+import { localPilotEnabled } from './lib/local-pilot';
+
 /** Runs once at server start: refuse to serve with an invalid environment, or real data before the checklist. */
 export async function register() {
   if (process.env.NEXT_RUNTIME !== 'nodejs') return;
@@ -7,6 +9,8 @@ export async function register() {
     await import('./modules/platform-security/boot');
   await assertTrainingGuardOrExit();
   await assertReservedAccountsOrExit();
+  // Keep the live-data onboarding checklist and background integrations outside the local October pilot.
+  if (localPilotEnabled()) return;
   await assertRealDataOrExit();
   const { startJobSchedulerOrExit, syncSimClockOrExit } = await import('./modules/clock/boot');
   await syncSimClockOrExit();

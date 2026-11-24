@@ -102,15 +102,9 @@ export function ClientForm({
 
   const identity = (
     <>
-      <label className="block client-record-name-field">
+      <label className={compact ? 'block client-record-name-field' : 'block w-full max-w-lg'}>
         <span className="field-label">{t('name')}</span>
-        <input
-          name="name"
-          defaultValue={initial.name}
-          maxLength={120}
-          required
-          className={compact ? input : `${input} w-64`}
-        />
+        <input name="name" defaultValue={initial.name} maxLength={120} required className={input} />
       </label>
       <label className="block">
         <span className="field-label">{t('kind')}</span>

@@ -30,6 +30,15 @@ export interface ClientDelivery {
   status: 'loaded' | 'delivered' | 'refused' | 'cancelled';
 }
 
+export interface ClientHistoricalDelivery {
+  id: string;
+  blNo: string | null;
+  plantName: string | null;
+  siteLabel: string | null;
+  date: string;
+  volumeL: number;
+}
+
 export interface ClientIncident {
   id: string;
   caseNo: number;
@@ -81,6 +90,26 @@ function readDeliveries(pool: pg.Pool, user: SessionUser, orders: ClientOrder[])
   });
 }
 
+function readHistoricalDeliveries(
+  pool: pg.Pool,
+  user: SessionUser,
+  clientId: string,
+): Promise<ClientHistoricalDelivery[]> {
+  return inRequest(pool, user, async (tx) => {
+    const { rows } = await tx.query<ClientHistoricalDelivery>(
+      `select d.id, d.bl_raw as "blNo", p.name as "plantName", d.site_raw as "siteLabel",
+              to_char(d.delivery_date, 'YYYY-MM-DD') as date, d.volume_l as "volumeL"
+         from history.delivery d
+         join history.batch b on b.id = d.batch_id and b.status = 'applied'
+         left join public.plant p on p.id = d.plant_id
+        where d.client_id = $1
+        order by d.delivery_date desc, d.bl_raw desc nulls last, d.id desc`,
+      [clientId],
+    );
+    return rows;
+  });
+}
+
 function readIncidents(pool: pg.Pool, user: SessionUser, orderIds: string[]): Promise<ClientIncident[]> {
   if (orderIds.length === 0) return Promise.resolve([]);
   return inRequest(pool, user, async (tx) => {
@@ -107,11 +136,12 @@ export async function loadClientOperations(
   const ordersRead = can(user.role, 'orders.chain')
     ? readOrders(pool, user, clientId)
     : Promise.resolve(null);
-  const [orders, deliveries, unbilledBlCount, incidents] = await Promise.all([
+  const [orders, deliveries, historicalDeliveries, unbilledBlCount, incidents] = await Promise.all([
     ordersRead,
     can(user.role, 'deliveries.read')
       ? ordersRead.then((orders) => (orders ? readDeliveries(pool, user, orders) : null))
       : null,
+    can(user.role, 'history.read') ? readHistoricalDeliveries(pool, user, clientId) : [],
     can(user.role, 'invoices.queue')
       ? inRequest(pool, user, async (tx) => {
           const { rows } = await tx.query<{ count: number }>(
@@ -142,6 +172,7 @@ export async function loadClientOperations(
     orders,
     orderDetailAllowed: can(user.role, 'orders.read_money'),
     deliveries,
+    historicalDeliveries,
     unbilledBlCount,
     nextDeliveryDate,
     incidents,

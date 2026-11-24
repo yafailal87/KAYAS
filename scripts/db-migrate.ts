@@ -11,7 +11,7 @@ export const MIGRATIONS_FOLDER = 'db/migrations';
 
 export const SEED_ROLE_GRANTS_FILE = 'db/seed/seed-role.sql';
 
-/** The pilot seed's role exists only in simulation databases; where it can log in, it gets its (idempotent) grants. */
+/** The pilot seed gets its idempotent grants only where the seed role can log in. */
 export async function applySeedRoleGrants(pool: pg.Pool): Promise<boolean> {
   const { rowCount } = await pool.query(
     `select 1 from pg_roles where rolname = 'belgobeton_seed' and rolcanlogin`,

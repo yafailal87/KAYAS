@@ -44,6 +44,15 @@ describe('finance service guards with no database', () => {
       ).rejects.toThrow('STEP_UP_REQUIRED');
     expect(p.connect).not.toHaveBeenCalled();
   });
+  it('allows the pilot owner to view finance while requiring an authenticator for writes', async () => {
+    const pilot = { ...actor, twoFactorEnabled: false, localPilotPasswordSession: true as const };
+    const database = pool() as unknown as pg.Pool;
+    await expect(financeRequest(database, pilot, 'finance.read', async () => 1)).resolves.toBe(1);
+    await expect(financeRequest(database, pilot, 'finance.export', async () => 1)).resolves.toBe(1);
+    await expect(financeRequest(database, pilot, 'finance.write', async () => 1)).rejects.toThrow(
+      'FINANCE_UNAVAILABLE',
+    );
+  });
   it('rolls back on flag-off and on any write failure; releases pooled connection', async () => {
     const p = pool(false);
     const f = vi.fn(async () => 1);

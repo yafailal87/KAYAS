@@ -27,7 +27,11 @@ import { ClientDocumentsPanel } from './client-documents';
 import { ClientFinancePanel, loadClientFinance } from './client-finance';
 import { ClientFollowUp } from './client-follow-up';
 import { loadClientOperations } from './client-operations-data';
-import { ClientDeliveriesPanel, ClientOrdersPanel } from './client-operations';
+import {
+  ClientDeliveriesPanel,
+  ClientHistoricalDeliveriesPanel,
+  ClientOrdersPanel,
+} from './client-operations';
 import { ClientRecordTabs } from './client-record-tabs';
 import { addAliasAction, setTermsAction } from './sales-actions';
 
@@ -160,6 +164,14 @@ export async function ClientRecord({
       loadClientDocuments(pool, user, locale, id, new Map(sites.map((s) => [s.id, s.label]))),
       can(user.role, 'reminders.read') ? listClientReminders(pool, user, id) : null,
     ]);
+    const historicalFinanceUnverified =
+      operations.historicalDeliveries.length > 0 &&
+      finance !== null &&
+      finance.remainingCentimes === 0 &&
+      finance.clearedCentimes === 0 &&
+      finance.pendingCentimes === 0 &&
+      finance.invoices.length === 0 &&
+      !finance.payments?.length;
     if (showDocuments) {
       if (mayOpen(user.role, 'bl')) {
         for (const delivery of operations.deliveries ?? []) {
@@ -190,7 +202,13 @@ export async function ClientRecord({
       );
     }
     const summaryItems: { id: string; label: string; value: ReactNode; attention?: boolean }[] = [];
-    if (finance?.remainingCentimes != null && finance.overdueCentimes != null) {
+    if (historicalFinanceUnverified) {
+      summaryItems.push({
+        id: 'remaining',
+        label: t('clients.finance.remaining'),
+        value: t('clients.finance.unverified'),
+      });
+    } else if (finance?.remainingCentimes != null && finance.overdueCentimes != null) {
       summaryItems.push(
         {
           id: 'remaining',
@@ -220,7 +238,10 @@ export async function ClientRecord({
       });
     }
     const path = clientsHref(locale);
-    const showOperations = operations.orders !== null || operations.deliveries !== null;
+    const showOperations =
+      operations.orders !== null ||
+      operations.deliveries !== null ||
+      operations.historicalDeliveries.length > 0;
     return (
       <RecordDialog
         className="client-record-dialog"
@@ -276,6 +297,11 @@ export async function ClientRecord({
                           path={path}
                           query={query}
                         />
+                        <ClientHistoricalDeliveriesPanel
+                          rows={operations.historicalDeliveries}
+                          path={path}
+                          query={query}
+                        />
                       </div>
                     ),
                   },
@@ -286,7 +312,11 @@ export async function ClientRecord({
                   {
                     id: 'finance',
                     label: t('clients.finance.title'),
-                    content: <ClientFinancePanel locale={locale} clientId={id} finance={finance} />,
+                    content: historicalFinanceUnverified ? (
+                      <p className="client-record-empty">{t('clients.finance.historyUnverified')}</p>
+                    ) : (
+                      <ClientFinancePanel locale={locale} clientId={id} finance={finance} />
+                    ),
                   },
                 ]
               : []),

@@ -1,3 +1,4 @@
+import { localPilotEnabled, localPilotHost } from '@/lib/local-pilot';
 import { isTrainingEmail } from '@/lib/training';
 import { realClock } from '@/modules/clock';
 import { APIError } from 'better-auth/api';
@@ -15,6 +16,8 @@ export interface SessionUser {
   plantId?: string | null;
   locale: UserLocale;
   twoFactorEnabled: boolean;
+  /** Present only after resolving the authenticated owner session on the local October pilot. */
+  localPilotPasswordSession?: true;
   /** Logged in with a recovery code: must enrol a new authenticator before any sensitive action. */
   reenrolRequired: boolean;
   /**
@@ -40,7 +43,7 @@ export type AuthState =
   | { kind: 'authenticated'; user: SessionUser; session: SessionInfo };
 
 /**
- * The single answer to "who is this request?". A session whose user has not enrolled 2FA may only enrol
+ * The single answer to "who is this request?". Unenrolled accounts can only enrol outside the guarded local modes
  * (SPEC §5: 2FA is mandatory). Sessions past the 12 h absolute lifetime are revoked by the auth hooks.
  */
 export async function resolveAuthState(
@@ -79,7 +82,22 @@ export async function resolveAuthState(
       session: { id: raw0.id, createdAt: new Date(raw0.createdAt), twoFactorAt: realClock.now() },
     };
   }
-  if (!user.twoFactorEnabled) return { kind: 'needs_enrolment', user };
+  if (!user.twoFactorEnabled) {
+    if (
+      user.role === 'owner' &&
+      !user.reenrolRequired &&
+      headers.get('host') === localPilotHost &&
+      localPilotEnabled()
+    ) {
+      // A successful password sign-in grants the normal owner session, with no second factor for step-up.
+      return {
+        kind: 'authenticated',
+        user: { ...user, localPilotPasswordSession: true },
+        session: { id: raw0.id, createdAt: new Date(raw0.createdAt), twoFactorAt: null },
+      };
+    }
+    return { kind: 'needs_enrolment', user };
+  }
 
   const raw = result.session as { id: string; createdAt: Date | string; twoFactorAt?: Date | string | null };
   return {

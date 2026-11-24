@@ -1,6 +1,8 @@
 import { redirect } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { clientLoginDestination } from '@/i18n/client-paths';
+import { localPilotLoginDestination } from '@/i18n/local-pilot-paths';
+import { localPilotEnabled } from '@/lib/local-pilot';
 import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { Brand } from '@/ui';
 import { PublicFrame } from '../../shell/public-frame';
@@ -14,12 +16,18 @@ export default async function LoginPage({
   searchParams,
 }: {
   params: Promise<{ locale: string }>;
-  searchParams: Promise<{ clients?: string }>;
+  searchParams: Promise<{ clients?: string; returnTo?: string }>;
 }) {
   const { locale } = await params;
   setRequestLocale(locale);
   const localDemo = !!localRoleOrigin();
-  const destination = localDemo ? clientLoginDestination((await searchParams).clients, locale) : undefined;
+  let destination;
+  if (localDemo) {
+    const { clients, returnTo } = await searchParams;
+    destination = localPilotEnabled()
+      ? localPilotLoginDestination(returnTo, locale)
+      : clientLoginDestination(clients, locale);
+  }
   const state = await currentRenderAuthState();
   if (state.kind === 'authenticated') redirect(destination ?? `/${locale}`);
   if (state.kind === 'needs_enrolment') redirect(`/${locale}/enrol`);

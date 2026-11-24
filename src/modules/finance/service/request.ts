@@ -20,7 +20,10 @@ export async function financeRequest<T>(
   fn: (tx: pg.PoolClient) => Promise<T>,
   options?: { session: FinanceSession; configure?: boolean },
 ) {
-  if (!canFinance(actor.role, permission) || !actor.twoFactorEnabled) throw new FinanceUnavailable();
+  const pilotView =
+    actor.role === 'owner' && actor.localPilotPasswordSession && permission !== 'finance.write';
+  if (!canFinance(actor.role, permission) || (!actor.twoFactorEnabled && !pilotView))
+    throw new FinanceUnavailable();
   if (
     options &&
     (options.session.user.id !== actor.id ||

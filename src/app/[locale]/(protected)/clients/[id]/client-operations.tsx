@@ -3,7 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { formatM3 } from '@/modules/operations/ui/format';
 import { EmptyState, FilterBar, Pagination, StatusPill, Table, Td, Th } from '@/ui';
 import { hrefWith, paginate, type Page, type SearchParams } from '@/ui/list-model';
-import type { ClientDelivery, ClientOrder } from './client-operations-data';
+import type { ClientDelivery, ClientHistoricalDelivery, ClientOrder } from './client-operations-data';
 
 const first = (value: SearchParams[string]) => (Array.isArray(value) ? value[0] : value) ?? '';
 const normalize = (value: string) => value.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -332,6 +332,65 @@ export async function ClientDeliveriesPanel({ locale, rows, path, query }: Panel
           <OperationsPagination page={page} path={path} query={q} pageParam={deliveryParams.page} />
         </>
       )}
+    </section>
+  );
+}
+
+export async function ClientHistoricalDeliveriesPanel({
+  rows,
+  path,
+  query,
+}: Omit<PanelProps<ClientHistoricalDelivery>, 'locale'>) {
+  if (!rows?.length) return null;
+  const [t, history, loads, sites] = await Promise.all([
+    getTranslations('operations.deliveries'),
+    getTranslations('historyImport'),
+    getTranslations('operations.loads'),
+    getTranslations('masterData.sites'),
+  ]);
+  const pageParam = 'clientOpsHistoricalPage';
+  const page = paginate(rows, { page: query?.[pageParam] });
+  return (
+    <section
+      aria-labelledby="client-historical-deliveries-title"
+      className="space-y-3"
+      data-testid="client-historical-deliveries-panel"
+    >
+      <h2 id="client-historical-deliveries-title">{history('clientDeliveries')}</h2>
+      <Table>
+        <thead>
+          <tr>
+            <Th>{t('bl')}</Th>
+            <Th>{history('recon.plant')}</Th>
+            <Th>{sites('label')}</Th>
+            <Th>{loads('date')}</Th>
+            <Th numeric>{t('volume')}</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {page.rows.map((delivery) => (
+            <tr key={delivery.id}>
+              <Td>
+                <bdi dir="ltr">{delivery.blNo ?? '—'}</bdi>
+              </Td>
+              <Td>{delivery.plantName ?? '—'}</Td>
+              <Td>{delivery.siteLabel ?? '—'}</Td>
+              <Td>
+                <bdi dir="ltr">{delivery.date}</bdi>
+              </Td>
+              <Td numeric>
+                <bdi dir="ltr">{formatM3(delivery.volumeL)} m³</bdi>
+              </Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      <OperationsPagination
+        page={page}
+        path={path}
+        query={{ ...query, tab: 'operations' }}
+        pageParam={pageParam}
+      />
     </section>
   );
 }

@@ -74,8 +74,8 @@ async function withClient<T>(url: string, fn: (client: pg.Client) => Promise<T>)
 
 /**
  * Creates or re-aligns the login roles: no elevated attribute, password from the env URLs. The seed role is handled
- * only with `seedUrl` (callers pass it only in simulation, see seedRoleAllowed): without it, an existing seed role is
- * switched to NOLOGIN, so flipping a database to real data or production disables the seed's access.
+ * only with `seedUrl` (see seedRoleAllowed). Without it the seed role cannot log in, and its name remains
+ * available for migrations that revoke its privileges.
  */
 export async function ensureRoles(env: MaintenanceEnv, seedUrl?: string): Promise<void> {
   await withClient(superuserUrl(env, 'postgres'), async (client) => {
@@ -100,6 +100,11 @@ export async function ensureRoles(env: MaintenanceEnv, seedUrl?: string): Promis
     if (!seedUrl) {
       const seed = await client.query('select 1 from pg_roles where rolname = $1', [ROLE_NAMES.seed]);
       if (seed.rowCount) await client.query(`ALTER ROLE ${client.escapeIdentifier(ROLE_NAMES.seed)} NOLOGIN`);
+      else {
+        await client.query(
+          `CREATE ROLE ${client.escapeIdentifier(ROLE_NAMES.seed)} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS NOINHERIT NOREPLICATION`,
+        );
+      }
     }
   });
 }
@@ -154,7 +159,7 @@ if (import.meta.main) {
   // The scratch test database is for development machines only: a production server gets its own database and nothing else.
   const databases = [new URL(env.DATABASE_URL_MIGRATOR).pathname.slice(1)];
   if (process.env.NODE_ENV !== 'production') databases.push(TEST_DATABASE);
-  // The seed role is created only in simulation (never with REAL_DATA or in production).
+  // The seed role is allowed to log in only when seedRoleAllowed permits it.
   await ensureRoles(env, seedRoleAllowed(process.env) ? loadSeedUrl(process.env) : undefined);
   for (const database of databases) await ensureDatabase(env, database);
   console.log(`Bootstrapped roles and databases: ${databases.join(', ')}`);

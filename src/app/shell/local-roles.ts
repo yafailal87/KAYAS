@@ -1,11 +1,13 @@
 import 'server-only';
 import { readFile } from 'node:fs/promises';
+import { localPilotEnabled } from '@/lib/local-pilot';
 import { getEnv } from '@/lib/server-env';
 
 export function localRoleOrigin(): URL | null {
   if (process.env.NODE_ENV !== 'development' || !process.env.KAYAS_LOCAL_ROLE_FILE) return null;
   const env = getEnv();
   const url = new URL(env.APP_BASE_URL);
+  if (localPilotEnabled()) return url;
   return env.APP_ENV === 'training' &&
     env.TRAINING_MODE &&
     !env.REAL_DATA &&
@@ -22,13 +24,14 @@ export async function localRoleAccounts() {
   const entries = source.matchAll(
     /^([^\n]+) \(([a-z_]+)\)\n  (e-mail|code)\s*:\s*([^\n]+)\n  (?:mot de passe|PIN)\s*:\s*([^\n]+)/gm,
   );
-  return Array.from(entries, ([, label, role, kind, login, secret]) => ({
+  const accounts = Array.from(entries, ([, label, role, kind, login, secret]) => ({
     label: label!,
     role: role!,
     field: kind === 'code',
     login: login!,
     secret: secret!,
   }));
+  return localPilotEnabled() ? accounts.filter(({ role, field }) => role === 'owner' && !field) : accounts;
 }
 
 export async function localRoleMenu(email?: string) {

@@ -204,6 +204,7 @@ export function ClientsManager({
                 return (
                   <Th
                     key={key}
+                    className={key === 'name' ? 'client-name-column' : undefined}
                     numeric={numeric}
                     aria-sort={direction && (direction === 'asc' ? 'ascending' : 'descending')}
                   >
@@ -238,7 +239,7 @@ export function ClientsManager({
                   </bdi>
                 </Td>
                 <Td>{kindLabel(client)}</Td>
-                <Td>
+                <Td className="client-name-column">
                   <RecordTrigger href={recordHref(path, q, client.id)}>
                     <bdi>{client.name}</bdi>
                   </RecordTrigger>

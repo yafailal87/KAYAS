@@ -1,7 +1,10 @@
+import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
+import { loadKayasHistory, loadLocalPilot } from '@/app/shell/crm/local-pilot-data';
 import { clientsHref } from '@/i18n/client-paths';
 import { getPool } from '@/lib/db/pools';
+import { localPilotEnabled } from '@/lib/local-pilot';
 import { listClientDirectoryFinance } from '@/modules/ledger';
 import { listClients, listZones } from '@/modules/master-data';
 import { ClientsManager } from '@/modules/master-data/ui/clients/clients-manager';
@@ -11,6 +14,8 @@ import { ModuleSummary, recordHref } from '@/ui';
 import type { SearchParams } from '@/ui/list-model';
 import { ClientRecord } from './[id]/client-record';
 import { loadWorkingClientIds } from './client-activity-data';
+import { KayasHistoryClients } from './kayas-history-clients';
+import { LocalPilotClients } from './local-pilot-clients';
 
 export default async function ClientsPage({
   params,
@@ -26,6 +31,19 @@ export default async function ClientsPage({
   );
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'parties.read');
+  const pilot = localPilotEnabled();
+  if (pilot && q.view !== 'live') {
+    const history = await loadKayasHistory(user);
+    if (history) return <KayasHistoryClients locale={locale} query={q} review={history} user={user} />;
+    return (
+      <LocalPilotClients
+        locale={locale}
+        query={q}
+        review={await loadLocalPilot(user)}
+        showFinance={can(user.role, 'statements.client')}
+      />
+    );
+  }
   const pool = getPool('app');
   const [clients, zones, clock, labels] = await Promise.all([
     listClients(pool, user),
@@ -47,8 +65,14 @@ export default async function ClientsPage({
   ]);
   const path = clientsHref(locale);
   const selected = clients.find(({ id }) => id === q.record);
+  const pilotLabels = pilot ? await getTranslations('historyImport.archive') : null;
   return (
     <div>
+      {pilotLabels && (
+        <Link href={path} className="text-sm underline" prefetch={false}>
+          {pilotLabels('history')}
+        </Link>
+      )}
       <ClientsManager
         summary={
           <ModuleSummary

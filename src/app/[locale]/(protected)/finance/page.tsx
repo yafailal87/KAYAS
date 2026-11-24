@@ -40,7 +40,7 @@ export default async function FinancePage({
     !(await financeEnabled(pool))
   )
     notFound();
-  if (!state.user.twoFactorEnabled)
+  if (!state.user.twoFactorEnabled && !state.user.localPilotPasswordSession)
     return <FinanceEnrolment title={l.title} locale={raw} user={state.user} />;
   const clock = await getRequestClock(),
     today = clock.today(),

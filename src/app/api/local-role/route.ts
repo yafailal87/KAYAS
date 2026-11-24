@@ -4,7 +4,7 @@ import { getAuth } from '@/modules/platform-security';
 import { localRoleAccounts, localRoleOrigin } from '../../shell/local-roles';
 import { POST as fieldLogin } from '../field/login/route';
 
-// @permission local-training — same-origin requests in the loopback-only development demo.
+// @permission local-training — same-origin requests in the loopback-only demo or October pilot.
 export async function POST(request: Request) {
   const origin = localRoleOrigin();
   if (
