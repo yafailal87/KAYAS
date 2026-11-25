@@ -1,5 +1,6 @@
 'use client';
 
+import { AttachmentUploadError, stageAttachment } from '@/lib/files/attachment-upload';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
 import { parseCentimes } from '@/lib/money';
@@ -79,6 +80,7 @@ export function SupplierInvoiceForm({
       );
       const file = data.get('file');
       if (file instanceof File && file.size > 0) body.set('file', file);
+      await stageAttachment(body, 'invoice');
       const result = await createAction(body);
       if (result.ok) setDone({ code: result.code, effects: result.effects });
       else
@@ -99,6 +101,10 @@ export function SupplierInvoiceForm({
             CONFLICT: t('conflict'),
           }[result.error] ?? t('error'),
         );
+    } catch (error) {
+      setMessage(
+        t(error instanceof AttachmentUploadError && error.code === 'TOO_LARGE' ? 'fileTooLarge' : 'error'),
+      );
     } finally {
       setBusy(false);
     }

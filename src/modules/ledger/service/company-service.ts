@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { type CompanyProfile, parseCompanyProfileInput } from '../domain/company';
 
 interface Row {
@@ -39,7 +39,7 @@ export async function getCompanyProfile(
   actor: SessionUser,
   deps: { today: string },
 ): Promise<CompanyProfile | null> {
-  await require(appPool, actor, 'company.read');
+  await requirePermission(appPool, actor, 'company.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Row>(
       `select ${COLUMNS} from company_profile where effective_from <= $1 order by effective_from desc, created_at desc limit 1`,
@@ -51,7 +51,7 @@ export async function getCompanyProfile(
 
 /** Every version, newest first (the history the owner can look back on). */
 export async function listCompanyProfiles(appPool: pg.Pool, actor: SessionUser): Promise<CompanyProfile[]> {
-  await require(appPool, actor, 'company.read');
+  await requirePermission(appPool, actor, 'company.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Row>(`select ${COLUMNS} from company_profile order by effective_from desc, created_at desc`),
   );
@@ -65,7 +65,7 @@ export async function saveCompanyProfile(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<{ id: string }, 'INVALID' | 'LEGAL_BLOCK_TOO_LONG'>> {
-  await require(appPool, actor, 'company.write');
+  await requirePermission(appPool, actor, 'company.write');
   const parsed = parseCompanyProfileInput(input);
   if (!parsed.ok) return err(parsed.error);
   const v = parsed.value;

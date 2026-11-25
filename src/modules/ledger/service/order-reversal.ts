@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { err, ok, type Result } from '@/lib/result';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { needsOldEntryPermission } from '../domain/reversal';
 import { parseOrderInput } from '../domain/order';
 import { nextDocNumber } from './doc-number';
@@ -37,7 +37,7 @@ export async function cancelOrder(
   options: { replacement?: unknown },
   deps: { today: string },
 ): Promise<Result<CancelledOrder, CancelOrderError>> {
-  await require(appPool, actor, 'ledger.reverse');
+  await requirePermission(appPool, actor, 'ledger.reverse');
   const text = typeof reason === 'string' ? reason.trim().replace(/\s+/g, ' ') : '';
   if (text.length < 3 || text.length > 500) return err('REASON_REQUIRED');
   const replacementInput = options.replacement === undefined ? null : parseOrderInput(options.replacement);

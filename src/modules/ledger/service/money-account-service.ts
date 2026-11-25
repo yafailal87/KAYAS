@@ -5,7 +5,7 @@ import {
   inRequest,
   isMalformedId,
   isUniqueViolation,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { type AccountKind, parseMoneyAccountInput, parseOpeningBalanceInput } from '../domain/money-account';
@@ -32,7 +32,7 @@ interface Row {
 
 /** Owner and support read the accounts (the page records the support view). */
 export async function listMoneyAccounts(appPool: pg.Pool, actor: SessionUser): Promise<MoneyAccount[]> {
-  await require(appPool, actor, 'money_accounts.read');
+  await requirePermission(appPool, actor, 'money_accounts.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Row>(
       `select a.id, a.kind, a.label, a.bank_name, to_char(b.as_of, 'YYYY-MM-DD') as as_of,
@@ -55,7 +55,7 @@ export async function createMoneyAccount(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, MoneyAccountError>> {
-  await require(appPool, actor, 'money_accounts.write');
+  await requirePermission(appPool, actor, 'money_accounts.write');
   const parsed = parseMoneyAccountInput(input);
   if (!parsed.ok) return err('INVALID');
   const id = randomUUID();
@@ -79,7 +79,7 @@ export async function setOpeningBalance(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, MoneyAccountError>> {
-  await require(appPool, actor, 'money_accounts.write');
+  await requirePermission(appPool, actor, 'money_accounts.write');
   const parsed = parseOpeningBalanceInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;

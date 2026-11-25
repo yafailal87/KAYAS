@@ -1,5 +1,7 @@
 'use server';
 
+import { attachmentOf } from '@/app/attachment-staging';
+import { AttachmentUploadError } from '@/lib/files/attachment-upload';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { defaultFileStore } from '@/lib/files/server-store';
@@ -13,7 +15,6 @@ import {
   recordBlReturn,
   recordBlReturnWithScan,
   recordLoss,
-  type ScanUpload,
 } from '@/modules/operations';
 import { authorize, ForbiddenError, type Permission, withStepUp } from '@/modules/platform-security';
 import { currentAuthState } from '@/modules/platform-security/next';
@@ -30,6 +31,7 @@ async function guarded<T>(
     return await run(allowed.user);
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, error: 'FORBIDDEN' };
+    if (error instanceof AttachmentUploadError) return { ok: false, error: 'INVALID' };
     throw error;
   }
 }
@@ -61,17 +63,10 @@ export async function blReturnAction(input: unknown): Promise<{ ok: true } | Fai
   });
 }
 
-/** The file field of a form, as the bytes and the type the browser declared; null when none was chosen. */
-async function uploadOf(data: FormData): Promise<ScanUpload | null> {
-  const file = data.get('file');
-  if (!(file instanceof File) || file.size === 0) return null;
-  return { declaredType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) };
-}
-
 // @permission deliveries.bl_return (plant, office, owner, partner): the signed BL comes back, with its scan when one is chosen
 export async function blReturnWithScanAction(data: FormData): Promise<{ ok: true } | Failure> {
   return guarded('deliveries.bl_return', async (user) => {
-    const upload = await uploadOf(data);
+    const upload = await attachmentOf(data, user.id, 'bl-return');
     const result = await recordBlReturnWithScan(
       getPool('app'),
       user,
@@ -90,7 +85,7 @@ export async function blReturnWithScanAction(data: FormData): Promise<{ ok: true
 // @permission delivery_files.write (plant, office, owner, partner): the scan of a BL whose signed return is recorded
 export async function attachScanAction(data: FormData): Promise<{ ok: true } | Failure> {
   return guarded('delivery_files.write', async (user) => {
-    const upload = await uploadOf(data);
+    const upload = await attachmentOf(data, user.id, 'bl-scan');
     if (!upload) return { ok: false as const, error: 'EMPTY' };
     const result = await attachDeliveryScan(
       getPool('app'),

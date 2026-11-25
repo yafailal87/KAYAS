@@ -7,7 +7,7 @@ import {
   inRequest,
   isMalformedId,
   isUniqueViolation,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { consumptionForLoad } from '../domain/consumption';
@@ -102,7 +102,7 @@ export async function createLoad(
   input: unknown,
   deps: { today: string; now?: string },
 ): Promise<Result<CreatedLoad, DeliveryError>> {
-  await require(appPool, actor, 'deliveries.write');
+  await requirePermission(appPool, actor, 'deliveries.write');
   const parsed = parseLoadInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -282,7 +282,7 @@ export async function cancelLoad(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<CancelledLoad, DeliveryError | 'ALREADY_CANCELLED'>> {
-  await require(appPool, actor, 'deliveries.cancel');
+  await requirePermission(appPool, actor, 'deliveries.cancel');
   const parsed = parseCancelLoadInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -352,7 +352,7 @@ export async function markDelivered(
   input: unknown,
   deps: { now: Date },
 ): Promise<Result<{ id: string }, DeliveryError>> {
-  await require(appPool, actor, 'deliveries.deliver');
+  await requirePermission(appPool, actor, 'deliveries.deliver');
   const parsed = z.object({ deliveryId: z.uuid() }).safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {
@@ -389,7 +389,7 @@ export async function recordBlReturn(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<BlReturned, DeliveryError> | { ok: false; error: 'ALREADY_RETURNED'; first: FirstReturn }> {
-  await require(appPool, actor, 'deliveries.bl_return');
+  await requirePermission(appPool, actor, 'deliveries.bl_return');
   const parsed = parseBlReturnInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;

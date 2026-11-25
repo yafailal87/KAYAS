@@ -7,7 +7,7 @@ import {
   parameterOrDefault,
   inRequest,
   isMalformedId,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { type Effect, visibleEffects } from '../domain/effects';
@@ -204,7 +204,7 @@ export async function createOrder(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<CreatedOrder, OrderError>> {
-  await require(appPool, actor, 'orders.write');
+  await requirePermission(appPool, actor, 'orders.write');
   const parsed = parseOrderInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -317,8 +317,8 @@ export async function previewOrder(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<OrderPreview, OrderError>> {
-  await require(appPool, actor, 'orders.read_money');
-  await require(appPool, actor, 'orders.write');
+  await requirePermission(appPool, actor, 'orders.read_money');
+  await requirePermission(appPool, actor, 'orders.write');
   const parsed = parseOrderInput(input);
   if (!parsed.ok) return err('INVALID');
   actor = plantContext(actor, parsed.value.plantId);

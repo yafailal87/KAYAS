@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { buildForecast, type Forecast, type ForecastItem, type ForecastSide } from '../domain/cash-forecast';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { listOpeningObligations } from './opening-detail-service';
 
 /**
@@ -20,7 +20,7 @@ export async function getCashForecast(
 ): Promise<ForecastView> {
   const client = can(actor.role, 'forecast.client');
   const supplier = can(actor.role, 'forecast.supplier');
-  if (!client && !supplier) await require(appPool, actor, 'forecast.client');
+  if (!client && !supplier) await requirePermission(appPool, actor, 'forecast.client');
   const instalments = can(actor.role, 'opening.write');
   const directions = [...(client ? ['in'] : []), ...(supplier ? ['out'] : [])];
   const [{ rows }, obligations] = await Promise.all([

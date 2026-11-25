@@ -9,7 +9,7 @@ import {
   resolveSellingPrice,
   type SellingPrice,
 } from '../domain/selling-price';
-import { inRequest, isMalformedId, require } from './request';
+import { inRequest, isMalformedId, require as requirePermission } from './request';
 
 export type SellingPriceError = 'INVALID' | 'NOT_FOUND' | 'INACTIVE' | 'NOT_AFTER_LATEST' | 'CONFLICT';
 
@@ -53,7 +53,7 @@ export async function listSellingPrices(
   actor: SessionUser,
   filter: { concreteTypeId?: string; clientId?: string } = {},
 ): Promise<SellingPrice[]> {
-  await require(appPool, actor, 'selling_prices.read');
+  await requirePermission(appPool, actor, 'selling_prices.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<PriceRow>(
@@ -76,7 +76,7 @@ export async function createListPrice(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<SellingPrice, SellingPriceError>> {
-  await require(appPool, actor, 'selling_prices.write');
+  await requirePermission(appPool, actor, 'selling_prices.write');
   const parsed = parseListPriceInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -122,7 +122,7 @@ export async function createClientOverride(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<SellingPrice, SellingPriceError>> {
-  await require(appPool, actor, 'client_price_override.write');
+  await requirePermission(appPool, actor, 'client_price_override.write');
   const parsed = parseOverrideInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;

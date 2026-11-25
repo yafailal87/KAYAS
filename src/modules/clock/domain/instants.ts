@@ -70,3 +70,11 @@ export function jobInstantsBetween(from: Date, to: Date, jobs: readonly Schedule
   }
   return instants.sort((a, b) => a.at.getTime() - b.at.getTime());
 }
+
+/** A hosted scheduler can retry today's jobs and catch a late previous-day firing across midnight. */
+export function hostedJobInstants(now: Date, jobs: readonly ScheduledJobTime[]): JobInstant[] {
+  const midnight = casablancaInstant(businessDateOf(now), '00:00');
+  const graceStart = now.getTime() - 15 * 60_000;
+  const from = new Date(Math.min(midnight.getTime(), graceStart) - 1);
+  return jobInstantsBetween(from, now, jobs);
+}

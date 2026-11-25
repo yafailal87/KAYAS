@@ -5,7 +5,7 @@ import { realClock } from '@/modules/clock';
 import type { SessionUser } from '@/modules/platform-security';
 import { type ClientSite, parseSiteInput } from '../domain/site';
 import { defaultFieldCipher, type FieldCipher, updateSealedField } from './field-cipher';
-import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
+import { inRequest, isMalformedId, isUniqueViolation, require as requirePermission } from './request';
 
 export type SiteError = 'INVALID' | 'DUPLICATE_LABEL' | 'NOT_FOUND';
 
@@ -39,7 +39,7 @@ export async function listSites(
   clientId: string,
   { cipher = defaultFieldCipher() }: SiteDeps = {},
 ): Promise<ClientSite[]> {
-  await require(appPool, actor, 'parties.read');
+  await requirePermission(appPool, actor, 'parties.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<SiteRow>(`select ${COLUMNS} from client_site where client_id = $1 order by lower(label)`, [
@@ -58,7 +58,7 @@ export async function listSiteOptions(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<{ id: string; clientId: string; label: string; zoneId: string | null }[]> {
-  await require(appPool, actor, 'parties.read');
+  await requirePermission(appPool, actor, 'parties.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ id: string; clientId: string; label: string; zoneId: string | null }>(
       `select id, client_id as "clientId", label, zone_id as "zoneId" from client_site order by lower(label)`,
@@ -82,7 +82,7 @@ export async function createSite(
   input: unknown,
   { cipher = defaultFieldCipher() }: SiteDeps = {},
 ): Promise<Result<ClientSite, SiteError>> {
-  await require(appPool, actor, 'parties.write');
+  await requirePermission(appPool, actor, 'parties.write');
   const parsed = parseSiteInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -113,7 +113,7 @@ export async function updateSite(
   input: unknown,
   { cipher = defaultFieldCipher() }: SiteDeps = {},
 ): Promise<Result<ClientSite, SiteError>> {
-  await require(appPool, actor, 'parties.write');
+  await requirePermission(appPool, actor, 'parties.write');
   const parsed = parseSiteInput(input);
   if (!parsed.ok) return err('INVALID');
   try {

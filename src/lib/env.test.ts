@@ -23,6 +23,47 @@ const valid = {
   BACKUP_AGE_RECIPIENT: 'age1qyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqs3290gq',
 };
 
+describe('Vercel server environment', () => {
+  const hosted = {
+    ...valid,
+    NODE_ENV: 'production',
+    APP_ENV: 'production',
+    VERCEL: '1',
+    VERCEL_ENV: 'production',
+    APP_BASE_URL: 'https://crm.example.test',
+    DATABASE_URL_APP: 'postgres://belgobeton_app.demoref:pw@demohost:6543/postgres',
+    DATABASE_URL_AUTH: 'postgres://belgobeton_auth.demoref:pw@demohost:6543/postgres',
+    DATABASE_URL_SYSTEM: 'postgres://belgobeton_system.demoref:pw@demohost:6543/postgres',
+    DATABASE_URL_MIGRATOR: undefined,
+    SUPABASE_URL: 'https://demoref.supabase.co',
+    SUPABASE_SECRET_KEY: 'sb_secret_synthetic_test_key',
+    SUPABASE_FILE_BUCKET: 'kayas-files',
+    CRON_SECRET: 'x'.repeat(32),
+  };
+
+  it('accepts the three restricted logins and treats the storage and cron credentials as secrets', () => {
+    expect(secretValuesOf(loadEnv(hosted))).toEqual(
+      expect.arrayContaining([hosted.SUPABASE_SECRET_KEY, hosted.CRON_SECRET]),
+    );
+  });
+
+  it('refuses administrator credentials, an HTTP origin and a PostgreSQL owner login', () => {
+    expect(() =>
+      loadEnv({
+        ...hosted,
+        APP_BASE_URL: 'http://crm.example.test',
+        DATABASE_URL_APP: 'postgres://postgres:pw@demohost:5432/postgres',
+        DATABASE_URL_HOSTED_ADMIN: 'postgres://postgres:other-secret@demohost:5432/postgres',
+      }),
+    ).toThrow(/APP_BASE_URL[\s\S]*DATABASE_URL_APP[\s\S]*DATABASE_URL_HOSTED_ADMIN/);
+  });
+
+  it('refuses real data on a Vercel preview and requires private storage on a deployment', () => {
+    expect(() => loadEnv({ ...hosted, VERCEL_ENV: 'preview', REAL_DATA: 'true' })).toThrow(/REAL_DATA/);
+    expect(() => loadEnv({ ...hosted, SUPABASE_FILE_BUCKET: undefined })).toThrow(/SUPABASE_FILE_BUCKET/);
+  });
+});
+
 describe('AUTH_SECRETS', () => {
   it('is optional: version 1 is AUTH_SECRET', () => {
     expect(parseAuthSecrets(valid)).toEqual([{ version: 1, value: valid.AUTH_SECRET }]);

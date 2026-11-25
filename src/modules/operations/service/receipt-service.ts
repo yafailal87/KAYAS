@@ -10,7 +10,7 @@ import {
   isMalformedId,
   isUniqueViolation,
   recordAuditEvent,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { type Effect, visibleEffects } from '@/modules/ledger';
@@ -65,7 +65,7 @@ export async function recordReceipt(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<ReceivedStock, ReceiptError>> {
-  await require(appPool, actor, 'receipts.write');
+  await requirePermission(appPool, actor, 'receipts.write');
   const parsed = parseReceiptInput(input);
   if (!parsed.ok) return err('INVALID');
   const date = parsed.value.receivedDate ?? deps.today;
@@ -136,7 +136,7 @@ export interface ReceivablePurchase {
 
 /** Purchases with stocked lines, newest first: what is still to receive and what came in. Quantities only (no price). */
 export async function listReceivable(appPool: pg.Pool, actor: SessionUser): Promise<ReceivablePurchase[]> {
-  await require(appPool, actor, 'receipts.read');
+  await requirePermission(appPool, actor, 'receipts.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       purchase_id: string;
@@ -229,7 +229,7 @@ export async function confirmArrivalAtPlant(
   actor: SessionUser,
   input: { purchaseId: string; note?: string | null; lines?: ArrivalLineInput[] },
 ): Promise<Result<{ confirmationId: string }, ArrivalError>> {
-  await require(appPool, actor, 'receipts.confirm_arrival');
+  await requirePermission(appPool, actor, 'receipts.confirm_arrival');
   const note = input.note?.trim() || null;
   if (note !== null && note.length > 300) return err('INVALID');
   const lines = arrivalLinesSchema.safeParse(input.lines ?? []);
@@ -297,7 +297,7 @@ export async function listReceiptStates(
   actor: SessionUser,
   opts: { since: string },
 ): Promise<ReceiptStateView[]> {
-  await require(appPool, actor, 'receipts.read');
+  await requirePermission(appPool, actor, 'receipts.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       confirmation_id: string;
@@ -371,7 +371,7 @@ export async function listReceiptVariances(
   actor: SessionUser,
   confirmationIds: string[],
 ): Promise<ReceiptVariance[]> {
-  await require(appPool, actor, 'receipts.read');
+  await requirePermission(appPool, actor, 'receipts.read');
   if (confirmationIds.length === 0) return [];
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
@@ -412,7 +412,7 @@ export async function attachArrivalFile(
   upload: { declaredType: string; bytes: Uint8Array },
   deps: { store: FileStore },
 ): Promise<Result<{ id: string }, ArrivalFileError>> {
-  await require(appPool, actor, 'receipts.confirm_arrival');
+  await requirePermission(appPool, actor, 'receipts.confirm_arrival');
   const p = z
     .object({ confirmationId: z.uuid(), kind: z.enum(['weighbridge_ticket', 'delivery_note']) })
     .safeParse(input);
@@ -465,7 +465,7 @@ export async function listArrivalFiles(
   actor: SessionUser,
   confirmationIds: string[],
 ): Promise<ArrivalFileView[]> {
-  await require(appPool, actor, 'receipts.read');
+  await requirePermission(appPool, actor, 'receipts.read');
   if (confirmationIds.length === 0) return [];
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ id: string; confirmation_id: string; kind: ArrivalFileView['kind']; content_type: string }>(
@@ -488,7 +488,7 @@ export async function openArrivalFile(
   fileId: string,
   deps: { store: FileStore },
 ): Promise<Result<{ contentType: string; bytes: Buffer; kind: string }, 'NOT_FOUND' | 'CORRUPT'>> {
-  await require(appPool, actor, 'receipts.read');
+  await requirePermission(appPool, actor, 'receipts.read');
   if (!z.uuid().safeParse(fileId).success) return err('NOT_FOUND');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{

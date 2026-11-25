@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { type AgingRow, addAging, ageEntries, emptyAging, type OpenEntry } from '../domain/opening-items';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { loadParties, type PartyKind } from './statement-service';
 
 /**
@@ -37,7 +37,7 @@ export async function getAging(
   kind: PartyKind,
   deps: { today: string; plantId?: string | null },
 ): Promise<AgingReport> {
-  await require(appPool, actor, permission(kind));
+  await requirePermission(appPool, actor, permission(kind));
   const plantId = deps.plantId ?? null;
   return inRequest(appPool, actor, async (tx) => {
     const parties = await tx.query<{ id: string; code: string; name: string }>(

@@ -11,6 +11,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   devIndicators: false,
   reactStrictMode: true,
+  outputFileTracingIncludes: {
+    '/api/health/ready': ['./db/migrations/meta/_journal.json'],
+    '/*': ['./src/modules/platform-security/data/common-passwords.txt'],
+  },
   experimental: {
     // The synced workspace can create duplicate files in Turbopack's dev cache and prevent a restart.
     turbopackFileSystemCacheForDev: false,

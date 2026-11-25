@@ -5,7 +5,7 @@ import {
   inRequest,
   isMalformedId,
   isUniqueViolation,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { parseLossInput } from '../domain/load-input';
@@ -38,7 +38,7 @@ export async function recordLoss(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<RecordedLoss, LossError>> {
-  await require(appPool, actor, 'deliveries.loss');
+  await requirePermission(appPool, actor, 'deliveries.loss');
   const parsed = parseLossInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;

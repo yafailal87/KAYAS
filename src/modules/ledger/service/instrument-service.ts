@@ -3,7 +3,13 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { centimes, negateCentimes } from '@/lib/money';
 import { err, ok, type Result } from '@/lib/result';
-import { can, inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  can,
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import { isEarly, isPostDated } from '../domain/instrument-dates';
 import {
   type DepositInput,
@@ -236,7 +242,7 @@ export async function receiveInstrument(
   input: unknown,
   deps: { today: string; source?: 'opening_30_11'; dueDate?: string | null },
 ): Promise<Result<InstrumentRef, InstrumentError>> {
-  await require(appPool, actor, 'instruments.write');
+  await requirePermission(appPool, actor, 'instruments.write');
   const parsed = parseReceiveInput(input);
   if (!parsed.ok) return err('INVALID');
   return enter(
@@ -258,7 +264,7 @@ export async function issueInstrument(
   input: unknown,
   deps: { today: string; source?: 'opening_30_11'; requestId?: string; dueDate?: string | null },
 ): Promise<Result<InstrumentRef, InstrumentError>> {
-  await require(appPool, actor, 'instruments.write');
+  await requirePermission(appPool, actor, 'instruments.write');
   const parsed = parseIssueInput(input);
   if (!parsed.ok) return err('INVALID');
   return enter(
@@ -279,7 +285,7 @@ export async function clearInstrument(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<InstrumentRef, InstrumentError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = parseClearInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -308,7 +314,7 @@ export async function depositInstruments(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ deposited: number }, InstrumentError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = parseDepositInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -344,7 +350,7 @@ export async function bounceInstrument(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string; regularizationDeadline: string }, InstrumentError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = parseBounceInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -414,7 +420,7 @@ export async function regularizeInstrument(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<InstrumentRef, InstrumentError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = parseRegularizeInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -439,7 +445,7 @@ export async function disputeInstrument(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<InstrumentRef, InstrumentError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = parseDisputeInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -464,7 +470,7 @@ export async function cancelInstrument(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<InstrumentRef, InstrumentError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = parseCancelInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -490,7 +496,7 @@ export async function reverseMovement(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<{ id: string }, InstrumentError>> {
-  await require(appPool, actor, 'ledger.reverse');
+  await requirePermission(appPool, actor, 'ledger.reverse');
   const parsed = parseReverseInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -586,7 +592,7 @@ interface InstrumentRow {
 export async function listInstruments(appPool: pg.Pool, actor: SessionUser): Promise<InstrumentView[]> {
   // D245: the owner and support read both directions, each office role its own side (the database filters the rows)
   if (!can(actor.role, 'instruments.read_in') && !can(actor.role, 'instruments.read_out'))
-    await require(appPool, actor, 'instruments.read');
+    await requirePermission(appPool, actor, 'instruments.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<InstrumentRow>(
       `select i.id, i.direction, i.method, i.amount_centimes::text, coalesce(i.client_id, i.supplier_id) as party_id,

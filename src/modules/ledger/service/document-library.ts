@@ -7,7 +7,7 @@ import {
   inRequest,
   isMalformedId,
   recordAuditEvent,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { groupInvoiceLines, netToPay } from '../domain/invoice-groups';
@@ -53,7 +53,7 @@ export async function listDocumentLibrary(
   actor: SessionUser,
   kind?: DocumentKind,
 ): Promise<LibraryEntry[]> {
-  await require(appPool, actor, 'documents.read');
+  await requirePermission(appPool, actor, 'documents.read');
   const kinds = libraryKinds(actor.role).filter((k) => !kind || k === kind);
   const out: LibraryEntry[] = [];
   await inRequest(appPool, actor, async (tx) => {
@@ -114,7 +114,7 @@ export async function getInvoiceForPrint(
   actor: SessionUser,
   invoiceId: string,
 ): Promise<InvoiceDocument | null> {
-  await require(appPool, actor, 'documents.invoice');
+  await requirePermission(appPool, actor, 'documents.invoice');
   if (!z.uuid().safeParse(invoiceId).success) return null;
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>

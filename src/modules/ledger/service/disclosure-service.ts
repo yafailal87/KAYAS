@@ -1,7 +1,12 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 
 // §16.3 (REQUIREMENTS-V1 §11, §16.3): figure disclosure. The request, the decision and the view are three reviewed database
 // doors. The scope is a person, a data item (with its document) and a duration; the default is one view within 15 minutes.
@@ -51,7 +56,7 @@ export async function requestDisclosure(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, DisclosureError>> {
-  await require(appPool, actor, 'disclosure.request');
+  await requirePermission(appPool, actor, 'disclosure.request');
   const p = requestInput.safeParse(input);
   if (!p.success) return err('INVALID');
   try {
@@ -74,7 +79,7 @@ export async function requestDisclosure(
 }
 
 export async function listMyDisclosures(appPool: pg.Pool, actor: SessionUser): Promise<MyDisclosure[]> {
-  await require(appPool, actor, 'disclosure.request');
+  await requirePermission(appPool, actor, 'disclosure.request');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -103,7 +108,7 @@ export async function listPendingDisclosures(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<PendingDisclosure[]> {
-  await require(appPool, actor, 'approvals.read');
+  await requirePermission(appPool, actor, 'approvals.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -139,7 +144,7 @@ export async function decideDisclosure(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<true, DisclosureError>> {
-  await require(appPool, actor, 'disclosure.decide');
+  await requirePermission(appPool, actor, 'disclosure.decide');
   const p = decideInput.safeParse(input);
   if (!p.success) return err('INVALID');
   try {
@@ -164,7 +169,7 @@ export async function viewDisclosure(
   actor: SessionUser,
   id: string,
 ): Promise<Result<DisclosedFigure, DisclosureError>> {
-  await require(appPool, actor, 'disclosure.request');
+  await requirePermission(appPool, actor, 'disclosure.request');
   if (!z.uuid().safeParse(id).success) return err('INVALID');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>

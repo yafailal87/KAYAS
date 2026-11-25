@@ -3,7 +3,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { centimes, negateCentimes } from '@/lib/money';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { parseAllocateInput, parseUnallocateInput } from '../domain/instrument-input';
 import { type ItemState, itemState } from '../domain/plan-state';
 import { type InstrumentError, instrumentFailure } from './instrument-service';
@@ -29,7 +29,7 @@ export async function allocate(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, AllocationError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = parseAllocateInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -53,7 +53,7 @@ export async function unallocate(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, AllocationError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = parseUnallocateInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -109,7 +109,7 @@ export async function orderCoverage(
   orderId: string,
   deps: { today: string },
 ): Promise<ItemCoverage[]> {
-  await require(appPool, actor, 'orders.read_money');
+  await requirePermission(appPool, actor, 'orders.read_money');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -159,7 +159,7 @@ export interface OpenInvoice {
  * paid is taken off each total. Used to pick the invoice a payment is directed to.
  */
 export async function listOpenInvoices(appPool: pg.Pool, actor: SessionUser): Promise<OpenInvoice[]> {
-  await require(appPool, actor, 'invoices.read');
+  await requirePermission(appPool, actor, 'invoices.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -208,7 +208,7 @@ export async function allocateToInvoice(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ allocatedCentimes: number }, AllocationError>> {
-  await require(appPool, actor, 'instruments.manage');
+  await requirePermission(appPool, actor, 'instruments.manage');
   const parsed = directSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;

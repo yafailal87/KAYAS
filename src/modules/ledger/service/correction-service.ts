@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { parseCorrectionInput } from '../domain/correction';
 
 export interface CorrectionRequest {
@@ -22,7 +22,7 @@ export async function requestCorrection(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, 'INVALID'>> {
-  await require(appPool, actor, 'corrections.request');
+  await requirePermission(appPool, actor, 'corrections.request');
   const parsed = parseCorrectionInput(input);
   if (!parsed.ok) return err('INVALID');
   const id = randomUUID();
@@ -41,7 +41,7 @@ export async function listCorrectionRequests(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<CorrectionRequest[]> {
-  await require(appPool, actor, 'corrections.read');
+  await requirePermission(appPool, actor, 'corrections.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ id: string; document_code: string; reason: string; requested_by: string; created_at: Date }>(
       `select id, document_code, reason, requested_by, created_at from correction_request order by created_at desc, id`,

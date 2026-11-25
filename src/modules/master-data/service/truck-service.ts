@@ -13,7 +13,7 @@ import {
 } from '../domain/truck';
 import { dateField } from '../domain/date-field';
 import { datesInRange, isTruckAvailable } from '../domain/truck-availability';
-import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
+import { inRequest, isMalformedId, isUniqueViolation, require as requirePermission } from './request';
 
 export type TruckError = 'INVALID' | 'DUPLICATE' | 'NOT_FOUND';
 
@@ -67,7 +67,7 @@ export const toEntry = (row: EntryRow): TruckStatusEntry => ({
 });
 
 export async function listTrucks(appPool: pg.Pool, actor: SessionUser): Promise<Truck[]> {
-  await require(appPool, actor, 'trucks.read');
+  await requirePermission(appPool, actor, 'trucks.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<TruckRow>(`select ${COLUMNS} from truck order by code`),
   );
@@ -79,7 +79,7 @@ export async function createTruck(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<Truck, TruckError>> {
-  await require(appPool, actor, 'trucks.write');
+  await requirePermission(appPool, actor, 'trucks.write');
   const parsed = parseTruckInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -120,7 +120,7 @@ export async function updateTruck(
   input: unknown,
   status?: Truck['status'],
 ): Promise<Result<Truck, TruckError>> {
-  await require(appPool, actor, 'trucks.write');
+  await requirePermission(appPool, actor, 'trucks.write');
   const parsed = parseTruckEdit(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -160,7 +160,7 @@ export async function logTruckStatus(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<TruckStatusEntry, TruckError>> {
-  await require(appPool, actor, 'trucks.status.write');
+  await requirePermission(appPool, actor, 'trucks.status.write');
   const parsed = parseTruckStatusInput(input);
   if (!parsed.ok) return err('INVALID');
   const { truckId, status, fromDate, toDate, reason } = parsed.value;
@@ -186,7 +186,7 @@ export async function listTruckStatusLog(
   actor: SessionUser,
   truckId: string,
 ): Promise<TruckStatusEntry[]> {
-  await require(appPool, actor, 'trucks.read');
+  await requirePermission(appPool, actor, 'trucks.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<EntryRow>(
@@ -213,7 +213,7 @@ export async function unavailableDates(
   truckId: string,
   range: { from: string; to: string },
 ): Promise<Result<string[], 'INVALID' | 'NOT_FOUND'>> {
-  await require(appPool, actor, 'trucks.read');
+  await requirePermission(appPool, actor, 'trucks.read');
   const from = dateField.safeParse(range.from);
   const to = dateField.safeParse(range.to);
   if (!from.success || !to.success || to.data <= from.data) return err('INVALID');

@@ -8,7 +8,7 @@ import {
   type Auth,
   createUser,
   inRequest,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { auditAuthEvent } from '@/modules/platform-security/auth/audit';
@@ -33,7 +33,7 @@ export async function createFieldAccount(
   admin: SessionUser,
   driverId: string,
 ): Promise<Result<{ userId: string }, 'NOT_FOUND' | 'ALREADY'>> {
-  await require(deps.appPool, admin, 'field.admin');
+  await requirePermission(deps.appPool, admin, 'field.admin');
   const found = await inRequest(deps.appPool, admin, (tx) =>
     tx.query<{
       id: string;
@@ -67,7 +67,7 @@ export async function setDriverPin(
   admin: SessionUser,
   input: { driverId: string; pin: unknown },
 ): Promise<Result<true, 'INVALID' | 'TOO_EASY' | 'NO_ACCOUNT'>> {
-  await require(deps.appPool, admin, 'field.admin');
+  await requirePermission(deps.appPool, admin, 'field.admin');
   const pin = parsePin(input.pin);
   if (!pin.ok) return err(pin.error);
   const done = await deps.authPool.query<{ ok: boolean }>('select public.field_set_pin($1, $2, $3) as ok', [
@@ -91,7 +91,7 @@ export async function revokeDriverDevice(
   admin: SessionUser,
   driverId: string,
 ): Promise<boolean> {
-  await require(deps.appPool, admin, 'field.admin');
+  await requirePermission(deps.appPool, admin, 'field.admin');
   const r = await deps.authPool.query<{ ok: boolean }>('select public.field_revoke_device($1, $2) as ok', [
     driverId,
     admin.id,
@@ -120,7 +120,7 @@ export interface FieldAccount {
 }
 
 export async function listFieldAccounts(deps: FieldAuthDeps, admin: SessionUser): Promise<FieldAccount[]> {
-  await require(deps.appPool, admin, 'field.admin');
+  await requirePermission(deps.appPool, admin, 'field.admin');
   const { rows } = await deps.authPool.query<{
     driver_id: string;
     code: string;

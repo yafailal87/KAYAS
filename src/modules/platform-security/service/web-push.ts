@@ -63,51 +63,61 @@ export interface PushDeps {
   vapid: VapidKeys | null;
   fetch?: typeof fetch;
   nowSeconds?: () => number;
+  batchSize?: number;
+  signal?: AbortSignal;
 }
 
 /**
- * Sends one bare wake-up per subscription whose person has a notification not yet pushed. Failures never throw: a gone
- * subscription (404, 410) is removed, other failures are counted and the subscription is skipped after five.
+ * Sends one bare wake-up per subscription whose person has a notification not yet pushed. A database lock prevents
+ * concurrent ticks from sending the same batch. A gone subscription (404, 410) is removed, other network failures are
+ * counted, and the subscription is skipped after five.
  */
 export async function flushPush(deps: PushDeps): Promise<{ sent: number; failed: number; removed: number }> {
   const out = { sent: 0, failed: 0, removed: 0 };
-  if (!deps.vapid) return out;
+  const { vapid, signal } = deps;
+  if (!vapid || signal?.aborted) return out;
   const send = deps.fetch ?? fetch;
   const nowSeconds = deps.nowSeconds ?? (() => Math.floor(realClock.now().getTime() / 1000));
   const ctx = { userId: SYSTEM_ACTOR_ID, role: 'system' as const, requestId: uuidv7(realClock.now()) };
-  const subs = await withRlsContext(deps.systemPool, ctx, (tx) =>
-    tx.query<{ subscription_id: string; endpoint: string; p256dh: string; auth: string }>(
-      'select * from public.push_outbox(100)',
-    ),
-  );
-  for (const s of subs.rows) {
-    let ok = false;
-    let gone = false;
-    try {
-      const url = new URL(s.endpoint);
-      const jwt = vapidJwt(deps.vapid, url.origin, nowSeconds());
-      const res = await send(s.endpoint, {
-        method: 'POST',
-        headers: {
-          authorization: `vapid t=${jwt}, k=${deps.vapid.publicKey}`,
-          ttl: '86400',
-          urgency: 'high',
-          'content-length': '0',
-        },
-        signal: AbortSignal.timeout(8000),
-        redirect: 'error',
-      });
-      ok = res.status >= 200 && res.status < 300;
-      gone = res.status === 404 || res.status === 410;
-    } catch {
-      ok = false;
-    }
-    await withRlsContext(deps.systemPool, { ...ctx, requestId: uuidv7(realClock.now()) }, (tx) =>
-      tx.query('select public.push_result($1, $2, $3)', [s.subscription_id, ok, gone]),
+  return withRlsContext(deps.systemPool, ctx, async (tx) => {
+    const lock = await tx.query<{ locked: boolean }>(
+      "select pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtext('kayas.web_push')) as locked",
     );
-    if (ok) out.sent++;
-    else if (gone) out.removed++;
-    else out.failed++;
-  }
-  return out;
+    if (!lock.rows[0]?.locked) return out;
+    const subs = await tx.query<{ subscription_id: string; endpoint: string }>(
+      'select subscription_id, endpoint from public.push_outbox($1)',
+      [deps.batchSize ?? 100],
+    );
+    for (const sub of subs.rows) {
+      if (signal?.aborted) break;
+      let ok = false;
+      let gone = false;
+      try {
+        const url = new URL(sub.endpoint);
+        const jwt = vapidJwt(vapid, url.origin, nowSeconds());
+        const timeout = AbortSignal.timeout(8000);
+        const res = await send(sub.endpoint, {
+          method: 'POST',
+          headers: {
+            authorization: `vapid t=${jwt}, k=${vapid.publicKey}`,
+            ttl: '86400',
+            urgency: 'high',
+            'content-length': '0',
+          },
+          signal: signal ? AbortSignal.any([timeout, signal]) : timeout,
+          redirect: 'error',
+        });
+        ok = res.status >= 200 && res.status < 300;
+        gone = res.status === 404 || res.status === 410;
+      } catch {
+        // A batch interrupted by the scheduler's budget leaves the subscription eligible for the next tick.
+        if (signal?.aborted) break;
+      }
+      await tx.query('select public.push_result($1, $2, $3)', [sub.subscription_id, ok, gone]);
+      if (ok) out.sent++;
+      else if (gone) out.removed++;
+      else out.failed++;
+    }
+    return out;
+  });
 }

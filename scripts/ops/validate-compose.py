@@ -19,6 +19,7 @@ CADDY = "caddy:2-alpine"
 STACKS = {
     "staging": {
         "project": "kayas-staging",
+        "registry_owner": "aliescoobs-sudo",
         "services": {
             "db": {"image": PG, "binds": [("scripts/training/db-init", "/docker-entrypoint-initdb.d", True)],
                    "cap_add": {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"}},
@@ -42,6 +43,7 @@ STACKS = {
     },
     "prod": {
         "project": "kayas",
+        "registry_owner": "yafailal87",
         "services": {
             "db": {"image": PG, "binds": [], "cap_add": {"CHOWN", "DAC_OVERRIDE", "FOWNER", "SETGID", "SETUID"}},
             "app": {"image": "APPROVED", "binds": [], "cap_add": set()},
@@ -65,7 +67,6 @@ STACKS = {
         "read_only": {"db", "app", "proxy"},
     },
 }
-DIGEST = re.compile(r"^ghcr\.io/aliescoobs-sudo/kayas@sha256:[0-9a-f]{64}$")
 DOMAIN = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+")
 LOCAL_ID = re.compile(r"^sha256:[0-9a-f]{64}$")  # the local rehearsal runs an image by its content id; never accepted without --rehearsal
 
@@ -75,8 +76,14 @@ def main(argv):
     argv = [a for a in argv if a != "--rehearsal"]
     args = dict(zip(argv[1::2], argv[2::2]))
     stack, image = args.get("--stack"), args.get("--image", "")
-    if stack not in STACKS or not (DIGEST.match(image) or (rehearsal and LOCAL_ID.match(image))):
-        print("validate-compose: usage: --stack prod|staging --image ghcr.io/aliescoobs-sudo/kayas@sha256:<64 hex>", file=sys.stderr)
+    pol = STACKS.get(stack)
+    if pol is None:
+        print("validate-compose: usage: --stack prod|staging --image <approved digest>", file=sys.stderr)
+        return 2
+    owner = re.escape(pol["registry_owner"])
+    if not (re.fullmatch(rf"ghcr\.io/{owner}/kayas@sha256:[0-9a-f]{{64}}", image)
+            or (rehearsal and LOCAL_ID.match(image))):
+        print("validate-compose: image reference is not permitted for this stack", file=sys.stderr)
         return 2
     try:
         cfg = json.load(sys.stdin)
@@ -84,7 +91,6 @@ def main(argv):
     except Exception:
         print("validate-compose: the compose configuration could not be read", file=sys.stderr)
         return 2
-    pol = STACKS[stack]
     bad = []
 
     def fail(svc, rule):

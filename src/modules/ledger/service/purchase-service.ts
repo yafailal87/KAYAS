@@ -2,7 +2,13 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { centimes } from '@/lib/money';
 import { err, ok, type Result } from '@/lib/result';
-import { can, inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  can,
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import { type Effect, visibleEffects } from '../domain/effects';
 import { needsOldEntryPermission } from '../domain/reversal';
 import { type PlanItemInput, splitPlan } from '../domain/plan';
@@ -57,7 +63,7 @@ export async function createPurchase(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<CreatedPurchase, PurchaseError>> {
-  await require(appPool, actor, 'purchases.write');
+  await requirePermission(appPool, actor, 'purchases.write');
   const parsed = parsePurchaseInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -184,7 +190,7 @@ export async function cancelPurchase(
   reason: unknown,
   deps: { today: string },
 ): Promise<Result<CreatedPurchase, CancelPurchaseError>> {
-  await require(appPool, actor, 'ledger.reverse');
+  await requirePermission(appPool, actor, 'ledger.reverse');
   const text = typeof reason === 'string' ? reason.trim().replace(/\s+/g, ' ') : '';
   if (text.length < 3 || text.length > 500) return err('REASON_REQUIRED');
   try {
@@ -266,7 +272,7 @@ async function readPurchases(
   actor: SessionUser,
   purchaseId: string | null,
 ): Promise<PurchaseView[]> {
-  await require(appPool, actor, 'purchases.read_money');
+  await requirePermission(appPool, actor, 'purchases.read_money');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -337,7 +343,7 @@ export async function getPurchaseDetail(
   actor: SessionUser,
   purchaseId: string,
 ): Promise<PurchaseDetail | null> {
-  await require(appPool, actor, 'purchases.read_money');
+  await requirePermission(appPool, actor, 'purchases.read_money');
   try {
     const [head] = await readPurchases(appPool, actor, purchaseId);
     if (!head) return null;

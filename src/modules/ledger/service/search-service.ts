@@ -5,7 +5,7 @@ import {
   can,
   inRequest,
   recordAuditEvent,
-  require,
+  require as requirePermission,
   type Role,
   type SessionUser,
 } from '@/modules/platform-security';
@@ -87,7 +87,7 @@ export async function searchDocuments(
   raw: string,
   deps: { now?: number; limiter?: SearchRateLimiter } = {},
 ): Promise<Result<RelatedDocument[], SearchError>> {
-  await require(appPool, actor, 'search.number');
+  await requirePermission(appPool, actor, 'search.number');
   const q = normalizeSearchQuery(raw);
   if (!q.ok) return err(q.error);
   if (!(deps.limiter ?? limiter).take(actor.id, deps.now ?? realClock.now().getTime()))

@@ -4,14 +4,14 @@ import { uuidv7 } from '@/lib/uuidv7';
 import { realClock } from '@/modules/clock';
 import type { SessionUser } from '@/modules/platform-security';
 import { parseConcreteTypeInput, parseConcreteTypeLabel, type ConcreteType } from '../domain/concrete-type';
-import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
+import { inRequest, isMalformedId, isUniqueViolation, require as requirePermission } from './request';
 
 export type ConcreteTypeError = 'INVALID' | 'DUPLICATE_CODE' | 'NOT_FOUND';
 
 const COLUMNS = 'id, code, label, status';
 
 export async function listConcreteTypes(appPool: pg.Pool, actor: SessionUser): Promise<ConcreteType[]> {
-  await require(appPool, actor, 'recettes.read');
+  await requirePermission(appPool, actor, 'recettes.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<ConcreteType>(`select ${COLUMNS} from concrete_type order by code`),
   );
@@ -23,7 +23,7 @@ export async function listSelectableConcreteTypes(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<ConcreteType[]> {
-  await require(appPool, actor, 'recettes.read');
+  await requirePermission(appPool, actor, 'recettes.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<ConcreteType>(`select ${COLUMNS} from concrete_type where status = 'active' order by code`),
   );
@@ -35,7 +35,7 @@ export async function createConcreteType(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<ConcreteType, ConcreteTypeError>> {
-  await require(appPool, actor, 'recettes.write');
+  await requirePermission(appPool, actor, 'recettes.write');
   const parsed = parseConcreteTypeInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -60,7 +60,7 @@ export async function updateConcreteType(
   label: unknown,
   status?: ConcreteType['status'],
 ): Promise<Result<ConcreteType, ConcreteTypeError>> {
-  await require(appPool, actor, 'recettes.write');
+  await requirePermission(appPool, actor, 'recettes.write');
   const parsed = parseConcreteTypeLabel(label);
   if (!parsed.ok) return err('INVALID');
   try {

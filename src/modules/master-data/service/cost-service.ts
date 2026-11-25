@@ -1,7 +1,13 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { can, inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  can,
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 
 /**
  * T16 G5 (SPEC-cost-margin §9, §11): the data screens of the cost rates, the fuel norms, the delivered transport of a purchase price and the selling price grid.
@@ -122,7 +128,7 @@ const n = (v: string | null): number | null => (v === null ? null : Number(v));
 
 /** Everything the screen shows, for the owner roles; the doors refuse every other role. */
 export async function loadCostScreen(appPool: pg.Pool, actor: SessionUser): Promise<CostScreen> {
-  await require(appPool, actor, 'costs.manage');
+  await requirePermission(appPool, actor, 'costs.manage');
   return inRequest(appPool, actor, async (tx) => {
     const rates = await tx.query<Record<string, string | boolean | null>>(
       `select o_id, o_key, o_unit, o_value_centimes::text v, to_char(o_effective_from, 'YYYY-MM-DD') d, o_plant_code, o_is_assumption, o_source_note from public.cost_rates_list()`,
@@ -194,7 +200,7 @@ async function write(
   sql: string,
   params: unknown[],
 ): Promise<Result<true, CostError>> {
-  await require(appPool, actor, 'costs.manage');
+  await requirePermission(appPool, actor, 'costs.manage');
   try {
     await inRequest(appPool, actor, (tx) => tx.query(sql, params));
     return ok(true);

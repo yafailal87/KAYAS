@@ -1,5 +1,6 @@
 'use client';
 
+import { stageAttachment } from '@/lib/files/attachment-upload';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
@@ -58,6 +59,7 @@ export function ConfirmArrivalButton({
         data.set('confirmationId', result.confirmationId);
         data.set('kind', f.kind);
         data.set('file', f.file);
+        await stageAttachment(data, 'arrival');
         const attached = await attachFile(data);
         if (!attached.ok) return setMessage(t(`arrivalErrors.${attached.error}` as never));
       }

@@ -4,7 +4,7 @@ import { uuidv7 } from '@/lib/uuidv7';
 import { realClock } from '@/modules/clock';
 import type { SessionUser } from '@/modules/platform-security';
 import { parsePlantInput, type Plant } from '../domain/plant';
-import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
+import { inRequest, isMalformedId, isUniqueViolation, require as requirePermission } from './request';
 
 export type PlantError = 'INVALID' | 'DUPLICATE' | 'NOT_FOUND' | 'LAST_ACTIVE';
 
@@ -35,7 +35,7 @@ export function plantIdOf(input: unknown): string | null {
 }
 
 export async function listPlants(appPool: pg.Pool, actor: SessionUser): Promise<Plant[]> {
-  await require(appPool, actor, 'plants.read');
+  await requirePermission(appPool, actor, 'plants.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<PlantRow>('select id, code, name, status from plant order by code'),
   );
@@ -47,7 +47,7 @@ export async function createPlant(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<Plant, PlantError>> {
-  await require(appPool, actor, 'plants.write');
+  await requirePermission(appPool, actor, 'plants.write');
   const parsed = parsePlantInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -71,7 +71,7 @@ export async function updatePlant(
   id: string,
   changes: { name?: string; status?: Plant['status'] },
 ): Promise<Result<Plant, PlantError>> {
-  await require(appPool, actor, 'plants.write');
+  await requirePermission(appPool, actor, 'plants.write');
   const name = changes.name === undefined ? null : parsePlantInput({ code: 'XX', name: changes.name });
   if (name && !name.ok) return err('INVALID');
   try {
@@ -95,7 +95,7 @@ export async function listPlantPhones(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<Record<string, string | null>> {
-  await require(appPool, actor, 'plants.phone');
+  await requirePermission(appPool, actor, 'plants.phone');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ id: string; phone: string | null }>('select id, phone from plant'),
   );
@@ -109,7 +109,7 @@ export async function setPlantPhone(
   id: string,
   phone: string,
 ): Promise<Result<true, 'INVALID' | 'NOT_FOUND'>> {
-  await require(appPool, actor, 'plants.phone');
+  await requirePermission(appPool, actor, 'plants.phone');
   const clean = phone.trim();
   if (clean !== '' && !/^[0-9+() .-]{3,40}$/.test(clean)) return err('INVALID');
   try {

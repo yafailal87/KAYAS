@@ -13,7 +13,14 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { hardened, IMG_A as GOOD, makeSandbox, OWNER, stagingConfig } from './ops-sandbox';
+import {
+  hardened,
+  IMG_A,
+  makeSandbox,
+  STAGING_IMAGE as GOOD,
+  STAGING_OWNER as OWNER,
+  stagingConfig,
+} from './ops-sandbox';
 
 // T10g group A (R19B-01): the staging compose, the Caddyfile and the strict wrapper. The validator is run on hand-built effective configurations (so
 // the test needs no Docker), and on the REAL `docker compose config` of the file when Docker is present.
@@ -42,6 +49,12 @@ function validate(cfg: Json, args: string[] = ['--stack', 'staging', '--image', 
 describe.skipIf(!hasPython && !inCi)('the effective-configuration validator (staging)', () => {
   it('accepts the expected configuration', () => {
     expect(validate(goodConfig())).toMatchObject({ code: 0 });
+  });
+  it('refuses the production registry image on staging', () => {
+    expect(validate(goodConfig(IMG_A), ['--stack', 'staging', '--image', IMG_A])).toMatchObject({
+      code: 2,
+      err: expect.stringContaining('image reference is not permitted'),
+    });
   });
   const hostile: [string, (c: Json) => void, RegExp][] = [
     [

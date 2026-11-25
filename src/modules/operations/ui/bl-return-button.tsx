@@ -1,5 +1,6 @@
 'use client';
 
+import { AttachmentUploadError, stageAttachment } from '@/lib/files/attachment-upload';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
@@ -35,12 +36,19 @@ export function BlReturnButton({
     setPending(true);
     setMessage(null);
     try {
+      await stageAttachment(data, 'bl-return');
       const result = await record(data);
       if (result.ok) return router.refresh();
       setMessage(t(`errors.${result.error}` as never));
       if (result.error === 'ALREADY_RETURNED') router.refresh();
-    } catch {
-      setMessage(t('errors.INVALID'));
+    } catch (error) {
+      setMessage(
+        t(
+          error instanceof AttachmentUploadError && error.code === 'TOO_LARGE'
+            ? 'errors.TOO_LARGE'
+            : 'errors.INVALID',
+        ),
+      );
     } finally {
       setPending(false);
     }

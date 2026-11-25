@@ -5,13 +5,12 @@ import { kayasHistorySchema, type KayasHistory } from '@/lib/kayas-history';
 import { localPilotEnabled } from '@/lib/local-pilot';
 import { localPilotReviewSchema, type LocalPilotReview } from '@/lib/local-pilot-review';
 import { can, inRequest, type SessionUser } from '@/modules/platform-security';
+import { canReadKayasHistory } from './archive-access';
 
 export type { LocalPilotClient, LocalPilotReview } from '@/lib/local-pilot-review';
 
 export async function loadKayasHistory(user: SessionUser): Promise<KayasHistory | null> {
-  if (!localPilotEnabled() || !can(user.role, 'parties.read') || !can(user.role, 'statements.client')) {
-    return null;
-  }
+  if (!canReadKayasHistory(user)) return null;
 
   return inRequest(getPool('app'), user, async (tx) => {
     const { rows: relations } = await tx.query<{ archive: string | null }>(

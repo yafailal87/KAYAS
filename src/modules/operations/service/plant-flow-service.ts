@@ -1,7 +1,12 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 
 // Batch B §16.5, §16.8, §16.9 (REQUIREMENTS-V1 §16): transfers between the plants, one timeline per order, the day close per plant.
 // Reviewed database doors; quantities, times and people only.
@@ -33,7 +38,7 @@ export interface PlantTransfer {
 }
 
 export async function listTransfers(appPool: pg.Pool, actor: SessionUser): Promise<PlantTransfer[]> {
-  await require(appPool, actor, 'transfers.read');
+  await requirePermission(appPool, actor, 'transfers.read');
   const { rows } = await inRequest(appPool, actor, (tx) => tx.query('select * from public.transfers_list()'));
   return rows.map((r) => ({
     id: r.id,
@@ -66,7 +71,7 @@ export async function sendTransfer(
   actor: SessionUser,
   input: z.input<typeof sendInput>,
 ): Promise<Result<{ id: string }, PlantFlowError>> {
-  await require(appPool, actor, 'transfers.write');
+  await requirePermission(appPool, actor, 'transfers.write');
   const p = sendInput.safeParse(input);
   if (
     !p.success ||
@@ -98,7 +103,7 @@ export async function pickUpTransfer(
   id: string,
   note?: string,
 ): Promise<Result<true, PlantFlowError>> {
-  await require(appPool, actor, 'transfers.write');
+  await requirePermission(appPool, actor, 'transfers.write');
   if (!z.uuid().safeParse(id).success) return err('INVALID');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
@@ -116,7 +121,7 @@ export async function receiveTransfer(
   actor: SessionUser,
   input: { id: string; qty: number; date: string; note?: string },
 ): Promise<Result<{ variance: number }, PlantFlowError>> {
-  await require(appPool, actor, 'transfers.write');
+  await requirePermission(appPool, actor, 'transfers.write');
   const p = z
     .object({
       id: z.uuid(),
@@ -156,7 +161,7 @@ export async function getOrderTimeline(
   actor: SessionUser,
   orderId: string,
 ): Promise<TimelineEntry[]> {
-  await require(appPool, actor, 'timeline.read');
+  await requirePermission(appPool, actor, 'timeline.read');
   if (!z.uuid().safeParse(orderId).success) return [];
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query('select * from public.order_timeline($1)', [orderId]),
@@ -182,7 +187,7 @@ export async function getDayCloseStatus(
   actor: SessionUser,
   input: { plantId: string; date: string },
 ): Promise<Result<DayCloseItem[], PlantFlowError>> {
-  await require(appPool, actor, 'dayclose.read');
+  await requirePermission(appPool, actor, 'dayclose.read');
   if (!z.uuid().safeParse(input.plantId).success || !day.safeParse(input.date).success) return err('INVALID');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
@@ -200,7 +205,7 @@ export async function closeDay(
   actor: SessionUser,
   input: { plantId: string; date: string; force?: boolean; note?: string },
 ): Promise<Result<'closed' | 'blocked' | 'already', PlantFlowError>> {
-  await require(appPool, actor, 'dayclose.write');
+  await requirePermission(appPool, actor, 'dayclose.write');
   const p = z
     .object({
       plantId: z.uuid(),
@@ -236,7 +241,7 @@ export async function listDayCloses(
   from: string,
   to: string,
 ): Promise<DayClose[]> {
-  await require(appPool, actor, 'dayclose.read');
+  await requirePermission(appPool, actor, 'dayclose.read');
   if (!day.safeParse(from).success || !day.safeParse(to).success) return [];
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query(
@@ -270,7 +275,7 @@ export interface FuelTankLevel {
 
 /** The fuel tank of every plant the caller may see, computed from its movements (never stored). Litres only, no price. */
 export async function getFuelTankLevels(appPool: pg.Pool, actor: SessionUser): Promise<FuelTankLevel[]> {
-  await require(appPool, actor, 'transfers.read');
+  await requirePermission(appPool, actor, 'transfers.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query('select * from public.fuel_tank_levels()'),
   );
@@ -295,7 +300,7 @@ export async function setFuelTankOpening(
   actor: SessionUser,
   input: { plantId: string; litres: number; asOf: string },
 ): Promise<Result<true, PlantFlowError>> {
-  await require(appPool, actor, 'transfers.write');
+  await requirePermission(appPool, actor, 'transfers.write');
   const p = z
     .object({ plantId: z.uuid(), litres: z.number().int().min(0).max(1_000_000), asOf: day })
     .safeParse(input);

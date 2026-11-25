@@ -11,7 +11,7 @@ export const CHECKLIST = {
   dependency_audit: { kind: 'manual' },
   csp_active: { kind: 'manual' },
   cndp_declaration: { kind: 'manual' }, // 🟡 D39
-  // The host is Infomaniak in Switzerland (on the CNDP list of countries with adequate protection): the transfer is declared, not forbidden.
+  // The declared transfer must match the actual hosting providers and processing locations.
   cndp_transfer_declared: { kind: 'manual' }, // C2, replaces moroccan_hosting (D52)
   ai_zdr_contract: { kind: 'manual' }, // 🟡 D51
   rbac_second_review: { kind: 'manual' },

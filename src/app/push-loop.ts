@@ -2,6 +2,19 @@ import { getPool } from '@/lib/db/pools';
 import { getEnv } from '@/lib/server-env';
 import { flushPush, vapidFromEnv } from '@/modules/platform-security';
 
+/** The hosted scheduler bounds its batch by both item count and network time. */
+export async function flushHostedPush(): Promise<void> {
+  const env = getEnv();
+  const vapid = vapidFromEnv(env);
+  if (env.TRAINING_MODE || !env.NOTIFICATIONS_ENABLED || !vapid) return;
+  await flushPush({
+    systemPool: getPool('system'),
+    vapid,
+    batchSize: 20,
+    signal: AbortSignal.timeout(15_000),
+  });
+}
+
 /** R5: every 20 seconds, one bare wake-up per phone with something new. Without a VAPID key pair nothing is scheduled. */
 export function startPushLoop(): void {
   const env = getEnv();

@@ -10,7 +10,7 @@ import {
   type Recette,
   type RecetteView,
 } from '../domain/recette';
-import { inRequest, isMalformedId, require } from './request';
+import { inRequest, isMalformedId, require as requirePermission } from './request';
 
 export type RecetteError = 'INVALID' | 'NOT_FOUND' | 'NOT_AFTER_LATEST' | 'INACTIVE_COMPONENT' | 'CONFLICT';
 
@@ -47,7 +47,7 @@ export async function listRecetteVersions(
   actor: SessionUser,
   concreteTypeId: string,
 ): Promise<Recette[]> {
-  await require(appPool, actor, 'recettes.read');
+  await requirePermission(appPool, actor, 'recettes.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<RecetteRow>(`${SELECT} where r.concrete_type_id = $1 group by r.id order by r.version desc`, [
@@ -82,7 +82,7 @@ export async function createRecetteVersion(
   concreteTypeId: string,
   input: unknown,
 ): Promise<Result<Recette, RecetteError>> {
-  await require(appPool, actor, 'recettes.write');
+  await requirePermission(appPool, actor, 'recettes.write');
   const parsed = parseRecetteInput(input);
   if (!parsed.ok) return err('INVALID');
   const { effectiveFrom, lines } = parsed.value;

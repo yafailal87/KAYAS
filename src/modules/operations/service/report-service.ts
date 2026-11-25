@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { err, ok, type Result } from '@/lib/result';
 import { isRealDate } from '@/modules/ledger';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import {
   consumptionReport,
   lostComponents,
@@ -55,7 +55,7 @@ export async function getConsumptionReport(
   actor: SessionUser,
   input: { from: string; to: string; period: ReportPeriod },
 ): Promise<Result<ConsumptionReportView, 'INVALID'>> {
-  await require(appPool, actor, 'reports.consumption');
+  await requirePermission(appPool, actor, 'reports.consumption');
   const { from, to, period } = input;
   if (!isRealDate(from) || !isRealDate(to) || to < from || !PERIODS.includes(period)) return err('INVALID');
   if ((Date.parse(to) - Date.parse(from)) / 86_400_000 > MAX_DAYS) return err('INVALID');

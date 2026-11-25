@@ -12,7 +12,7 @@ import {
 } from '../domain/client';
 import { normalizeIce, normalizeName } from '../domain/party';
 import { defaultFieldCipher, type FieldCipher, updateSealedField } from './field-cipher';
-import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
+import { inRequest, isMalformedId, isUniqueViolation, require as requirePermission } from './request';
 
 export type ClientError = 'INVALID' | 'DUPLICATE_ICE' | 'NOT_FOUND';
 
@@ -78,7 +78,7 @@ export async function listClients(
   actor: SessionUser,
   { cipher = defaultFieldCipher() }: ClientDeps = {},
 ): Promise<Client[]> {
-  await require(appPool, actor, 'parties.read');
+  await requirePermission(appPool, actor, 'parties.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<ClientRow>(`select ${COLUMNS} from client order by code`),
   );
@@ -91,7 +91,7 @@ export async function listSelectableClients(
   actor: SessionUser,
   { cipher = defaultFieldCipher() }: ClientDeps = {},
 ): Promise<Client[]> {
-  await require(appPool, actor, 'parties.read');
+  await requirePermission(appPool, actor, 'parties.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<ClientRow>(`select ${COLUMNS} from client where status = 'active' order by lower(name), code`),
   );
@@ -104,7 +104,7 @@ export async function getClient(
   id: string,
   { cipher = defaultFieldCipher() }: ClientDeps = {},
 ): Promise<ClientProfile | null> {
-  await require(appPool, actor, 'parties.read');
+  await requirePermission(appPool, actor, 'parties.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<ClientProfileRow>(
@@ -133,7 +133,7 @@ export async function findClientByIce(
   actor: SessionUser,
   rawIce: string,
 ): Promise<ClientRef | null> {
-  await require(appPool, actor, 'parties.read');
+  await requirePermission(appPool, actor, 'parties.read');
   const ice = normalizeIce(rawIce);
   if (ice === null) return null;
   const { rows } = await inRequest(appPool, actor, (tx) =>
@@ -182,11 +182,11 @@ export async function createClient(
   input: unknown,
   { cipher = defaultFieldCipher() }: ClientDeps = {},
 ): Promise<Result<SavedClient, ClientError>> {
-  await require(appPool, actor, 'parties.write');
+  await requirePermission(appPool, actor, 'parties.write');
   const parsed = parseClientInput(input);
   if (!parsed.ok) return err('INVALID');
   const value = parsed.value;
-  if (value.iceOverrideReason !== undefined) await require(appPool, actor, 'parties.ice_override');
+  if (value.iceOverrideReason !== undefined) await requirePermission(appPool, actor, 'parties.ice_override');
   try {
     return await inRequest(appPool, actor, async (tx) => {
       const duplicate = value.ice !== undefined && (await duplicateOf(tx, value.ice, null));
@@ -231,11 +231,11 @@ export async function updateClient(
   input: unknown,
   { cipher = defaultFieldCipher() }: ClientDeps = {},
 ): Promise<Result<SavedClient, ClientError>> {
-  await require(appPool, actor, 'parties.write');
+  await requirePermission(appPool, actor, 'parties.write');
   const parsed = parseClientInput(input);
   if (!parsed.ok) return err('INVALID');
   const value = parsed.value;
-  if (value.iceOverrideReason !== undefined) await require(appPool, actor, 'parties.ice_override');
+  if (value.iceOverrideReason !== undefined) await requirePermission(appPool, actor, 'parties.ice_override');
   try {
     return await inRequest(appPool, actor, async (tx) => {
       const { rows: current } = await tx.query<Omit<ClientProfileRow, 'additional_contacts_enc'>>(
@@ -254,7 +254,7 @@ export async function updateClient(
       }
       // Dropping or changing an existing override is the owner/partner's call too.
       if (overrideReason !== before.ice_override_reason)
-        await require(appPool, actor, 'parties.ice_override');
+        await requirePermission(appPool, actor, 'parties.ice_override');
 
       // Keep the stored ciphertext when the phone did not change, so an unrelated edit leaves no phone trace.
       const phoneEnc = updateSealedField(cipher, before.phone_enc, value.phone ?? '');
@@ -305,7 +305,7 @@ export async function mutateClientContact(
   input: unknown,
   { cipher = defaultFieldCipher() }: ClientDeps = {},
 ): Promise<Result<true, 'INVALID' | 'NOT_FOUND' | 'ARCHIVED'>> {
-  await require(appPool, actor, 'parties.write');
+  await requirePermission(appPool, actor, 'parties.write');
   const parsed = parseClientContactMutation(input);
   if (!parsed.ok) return parsed;
   const mutation = parsed.value;
@@ -347,7 +347,7 @@ export async function archiveClient(
   actor: SessionUser,
   id: string,
 ): Promise<Result<true, 'NOT_FOUND'>> {
-  await require(appPool, actor, 'parties.archive');
+  await requirePermission(appPool, actor, 'parties.archive');
   try {
     return await inRequest(appPool, actor, async (tx) => {
       const { rows } = await tx.query<{ code: string }>(

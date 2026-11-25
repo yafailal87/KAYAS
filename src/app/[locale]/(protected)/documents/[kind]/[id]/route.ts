@@ -1,3 +1,4 @@
+import { attachmentResponse } from '@/lib/files/attachment-response';
 import { pdfContext, pdfResponse } from '@/app/pdf-response';
 import { getPool } from '@/lib/db/pools';
 import { defaultFileStore } from '@/lib/files/server-store';
@@ -88,15 +89,7 @@ export async function GET(
       await recordLibraryOpen(pool, user, `supplier_invoice_file:${code}-${seq}`);
       const extension =
         contentType === 'application/pdf' ? 'pdf' : contentType.slice(6).replace('jpeg', 'jpg');
-      return new Response(new Uint8Array(bytes), {
-        headers: {
-          'content-type': contentType,
-          'content-disposition': `${contentType === 'application/pdf' ? 'attachment' : 'inline'}; filename="${code}-${seq}.${extension}"`,
-          'x-content-type-options': 'nosniff',
-          'content-security-policy': "default-src 'none'; sandbox",
-          'cache-control': 'private, no-store',
-        },
-      });
+      return attachmentResponse(bytes, contentType, `${code}-${seq}.${extension}`);
     }
   }
 }

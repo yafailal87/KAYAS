@@ -1,9 +1,14 @@
+// Imports the prepared local client review, including sites, BLs and invoice references.
+// node scripts/import-local-client-review.ts <reprise.json> <application.env> <administration.env>
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import pg from 'pg';
 import { localPilotEnabled } from '../src/lib/local-pilot.ts';
 import { localPilotReviewSchema, type LocalPilotReview } from '../src/lib/local-pilot-review.ts';
+import { handleHelp } from './cli-help.ts';
+
+handleHelp(import.meta.url);
 
 function validateReview(raw: string): LocalPilotReview {
   const parsed = localPilotReviewSchema.safeParse(JSON.parse(raw));

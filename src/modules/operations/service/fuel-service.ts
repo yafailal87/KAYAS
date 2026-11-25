@@ -3,7 +3,13 @@ import type pg from 'pg';
 import { err, ok, type Result } from '@/lib/result';
 import { centimes, parseCentimes } from '@/lib/money';
 import { isRealDate } from '@/modules/ledger';
-import { can, inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  can,
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import {
   fuelCosts,
   type FuelFill,
@@ -32,7 +38,7 @@ export async function recordFuelFill(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, FuelError>> {
-  await require(appPool, actor, 'fuel.write');
+  await requirePermission(appPool, actor, 'fuel.write');
   const parsed = parseFuelFillInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -61,7 +67,7 @@ export async function recordFuelPurchase(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, FuelError>> {
-  await require(appPool, actor, 'fuel.purchase');
+  await requirePermission(appPool, actor, 'fuel.purchase');
   const parsed = parseFuelPurchaseInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -110,7 +116,7 @@ export async function getFuelReport(
   actor: SessionUser,
   input: { from: string; to: string },
 ): Promise<Result<FuelReport, 'INVALID'>> {
-  await require(appPool, actor, 'fuel.read');
+  await requirePermission(appPool, actor, 'fuel.read');
   const { from, to } = input;
   if (!isRealDate(from) || !isRealDate(to) || to < from) return err('INVALID');
   const withMoney = can(actor.role, 'fuel.money');
@@ -181,7 +187,7 @@ export async function listFuelFills(
   actor: SessionUser,
   limit = 30,
 ): Promise<FuelFillRow[]> {
-  await require(appPool, actor, 'fuel.read');
+  await requirePermission(appPool, actor, 'fuel.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;

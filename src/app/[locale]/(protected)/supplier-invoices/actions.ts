@@ -1,5 +1,7 @@
 'use server';
 
+import { attachmentOf } from '@/app/attachment-staging';
+import { AttachmentUploadError } from '@/lib/files/attachment-upload';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { defaultFileStore } from '@/lib/files/server-store';
@@ -9,7 +11,6 @@ import {
   attachSupplierInvoiceFile,
   createSupplierInvoice,
   type DecisionError,
-  type DocumentUpload,
   type Effect,
   rejectSupplierInvoice,
   type SupplierInvoiceError,
@@ -18,13 +19,6 @@ import { authorize, ForbiddenError, withStepUp } from '@/modules/platform-securi
 import { currentAuthState } from '@/modules/platform-security/next';
 
 type Failure = { ok: false; error: SupplierInvoiceError | 'UNAUTHENTICATED' | 'FORBIDDEN' };
-
-/** The file field of a form, as the bytes and the type the browser declared; null when none was chosen. */
-async function uploadOf(data: FormData): Promise<DocumentUpload | null> {
-  const file = data.get('file');
-  if (!(file instanceof File) || file.size === 0) return null;
-  return { declaredType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) };
-}
 
 // @permission supplier_invoices.write (owner, office): blind entry, the answer is our code and the effects the role may see;
 // the photo or PDF of the invoice, when chosen, is checked and sealed with it
@@ -43,7 +37,7 @@ export async function createSupplierInvoiceAction(
     } catch {
       return { ok: false, error: 'INVALID' };
     }
-    const upload = await uploadOf(data);
+    const upload = await attachmentOf(data, allowed.user.id, 'invoice');
     const result = await createSupplierInvoice(
       getPool('app'),
       allowed.user,
@@ -54,6 +48,7 @@ export async function createSupplierInvoiceAction(
     return result.ok ? { ok: true, code: result.value.code, effects: result.value.effects } : result;
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, error: 'FORBIDDEN' };
+    if (error instanceof AttachmentUploadError) return { ok: false, error: 'INVALID' };
     throw error;
   }
 }
@@ -66,7 +61,7 @@ export async function attachSupplierInvoiceFileAction(data: FormData): Promise<{
   });
   if (!allowed.ok) return { ok: false, error: allowed.reason };
   try {
-    const upload = await uploadOf(data);
+    const upload = await attachmentOf(data, allowed.user.id, 'invoice');
     if (!upload) return { ok: false, error: 'EMPTY' };
     const result = await attachSupplierInvoiceFile(
       getPool('app'),
@@ -78,6 +73,7 @@ export async function attachSupplierInvoiceFileAction(data: FormData): Promise<{
     return result.ok ? { ok: true } : result;
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, error: 'FORBIDDEN' };
+    if (error instanceof AttachmentUploadError) return { ok: false, error: 'INVALID' };
     throw error;
   }
 }

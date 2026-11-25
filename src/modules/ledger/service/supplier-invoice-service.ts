@@ -10,7 +10,7 @@ import {
   isMalformedId,
   parameterOrDefault,
   recordAuditEvent,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { type Effect, visibleEffects } from '../domain/effects';
@@ -68,7 +68,7 @@ export async function createSupplierInvoice(
   deps: { today: string },
   file?: { upload: DocumentUpload; store: FileStore } | null,
 ): Promise<Result<CreatedSupplierInvoice, SupplierInvoiceError>> {
-  await require(appPool, actor, 'supplier_invoices.write');
+  await requirePermission(appPool, actor, 'supplier_invoices.write');
   const parsed = parseSupplierInvoiceInput(input);
   if (!parsed.ok) return err('INVALID');
   const v: SupplierInvoiceInput = parsed.value;
@@ -165,7 +165,7 @@ export async function attachSupplierInvoiceFile(
   upload: DocumentUpload,
   deps: { store: FileStore },
 ): Promise<Result<{ attached: true }, SupplierInvoiceError>> {
-  await require(appPool, actor, 'supplier_invoices.write');
+  await requirePermission(appPool, actor, 'supplier_invoices.write');
   const parsed = z.object({ code: z.string().regex(/^FF-[0-9]{4}-[0-9]{5,}$/) }).safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {
@@ -197,7 +197,7 @@ export async function openSupplierInvoiceFile(
 ): Promise<
   Result<{ code: string; contentType: string; bytes: Buffer; seq: number }, 'NOT_FOUND' | 'CORRUPT'>
 > {
-  await require(appPool, actor, 'supplier_invoices.read');
+  await requirePermission(appPool, actor, 'supplier_invoices.read');
   const parsed = z.object({ supplierInvoiceId: z.uuid(), fileId: z.uuid() }).safeParse(ids);
   if (!parsed.success) return err('NOT_FOUND');
   return inRequest(appPool, actor, async (tx) => {
@@ -249,7 +249,7 @@ async function readSupplierInvoices(
   actor: SessionUser,
   invoiceId: string | null,
 ): Promise<SupplierInvoiceView[]> {
-  await require(appPool, actor, 'supplier_invoices.read');
+  await requirePermission(appPool, actor, 'supplier_invoices.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -321,7 +321,7 @@ export async function getSupplierInvoice(
   actor: SessionUser,
   id: string,
 ): Promise<SupplierInvoiceDetail | null> {
-  await require(appPool, actor, 'supplier_invoices.read');
+  await requirePermission(appPool, actor, 'supplier_invoices.read');
   try {
     const [invoice] = await readSupplierInvoices(appPool, actor, id);
     if (!invoice) return null;
@@ -421,7 +421,7 @@ export async function getSupplierInvoiceMatch(
   actor: SessionUser,
   id: string,
 ): Promise<MatchLine[] | null> {
-  await require(appPool, actor, 'supplier_invoices.read');
+  await requirePermission(appPool, actor, 'supplier_invoices.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<MatchRow>(
@@ -461,7 +461,7 @@ export async function acceptSupplierInvoiceGaps(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ accepted: true }, DecisionError>> {
-  await require(appPool, actor, 'supplier_invoices.approve');
+  await requirePermission(appPool, actor, 'supplier_invoices.approve');
   const parsed = withReason.safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {
@@ -483,7 +483,7 @@ export async function rejectSupplierInvoice(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ rejected: true }, DecisionError>> {
-  await require(appPool, actor, 'supplier_invoices.approve');
+  await requirePermission(appPool, actor, 'supplier_invoices.approve');
   const parsed = withReason.safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {
@@ -509,7 +509,7 @@ export async function approveSupplierInvoice(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ effects: Effect[] }, DecisionError>> {
-  await require(appPool, actor, 'supplier_invoices.approve');
+  await requirePermission(appPool, actor, 'supplier_invoices.approve');
   const parsed = approveInput.safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {

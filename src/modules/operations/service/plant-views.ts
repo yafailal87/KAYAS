@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { remainingVolume } from '../domain/stock';
 
 /** One order the plant can load: quantities and place only, never a price, total, plan or client contact (AC-OPS-09). */
@@ -22,7 +22,7 @@ export async function listLoadableOrders(
   actor: SessionUser,
   today: string,
 ): Promise<LoadableOrder[]> {
-  await require(appPool, actor, 'deliveries.read');
+  await requirePermission(appPool, actor, 'deliveries.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -94,7 +94,7 @@ export async function listDeliveries(
   actor: SessionUser,
   limit = 50,
 ): Promise<DeliveryRow[]> {
-  await require(appPool, actor, 'deliveries.read');
+  await requirePermission(appPool, actor, 'deliveries.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;

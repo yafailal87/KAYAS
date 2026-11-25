@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import {
   alertKey,
   type AlertEventKind,
@@ -63,7 +63,7 @@ export async function readPersistedAlerts(tx: pg.PoolClient): Promise<PersistedA
 }
 
 export async function listPersistedAlerts(appPool: pg.Pool, actor: SessionUser): Promise<PersistedAlert[]> {
-  await require(appPool, actor, 'cash.read');
+  await requirePermission(appPool, actor, 'cash.read');
   return inRequest(appPool, actor, readPersistedAlerts);
 }
 
@@ -85,7 +85,7 @@ export async function syncAlerts(
   today: string,
 ): Promise<{ written: number }> {
   if (actor.role !== 'owner') return { written: 0 };
-  await require(appPool, actor, 'cash.decide');
+  await requirePermission(appPool, actor, 'cash.decide');
   try {
     return await inRequest(appPool, actor, async (tx) => {
       const persisted = await readPersistedAlerts(tx);
@@ -141,7 +141,7 @@ export async function reclassifyAlert(
   input: unknown,
   deps: { today: string; hits: readonly RuleHit[] },
 ): Promise<Result<{ alertKey: string }, ReclassifyError>> {
-  await require(appPool, actor, 'alerts.reclassify');
+  await requirePermission(appPool, actor, 'alerts.reclassify');
   const parsed = reclassifySchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;

@@ -6,7 +6,7 @@ import {
   inRequest,
   INVOICE_ITEM,
   isMalformedId,
-  require,
+  require as requirePermission,
   seesBalances,
   type SessionUser,
 } from '@/modules/platform-security';
@@ -60,7 +60,7 @@ export async function createInvoice(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<CreatedInvoice, InvoiceError>> {
-  await require(appPool, actor, 'invoices.write');
+  await requirePermission(appPool, actor, 'invoices.write');
   const parsed = parseInvoiceInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -136,7 +136,7 @@ export async function cancelInvoice(
   reason: unknown,
   deps: { today: string },
 ): Promise<Result<CreatedInvoice, CancelInvoiceError>> {
-  await require(appPool, actor, 'ledger.reverse');
+  await requirePermission(appPool, actor, 'ledger.reverse');
   const text = typeof reason === 'string' ? reason.trim().replace(/\s+/g, ' ') : '';
   if (text.length < 3 || text.length > 500) return err('REASON_REQUIRED');
   try {
@@ -324,7 +324,7 @@ async function invoiceViews(
 
 /** Invoices and credit notes, newest first. Owner and support only (money). */
 export async function listInvoices(appPool: pg.Pool, actor: SessionUser): Promise<InvoiceView[]> {
-  await require(appPool, actor, 'invoices.read');
+  await requirePermission(appPool, actor, 'invoices.read');
   return inRequest(appPool, actor, async (tx) =>
     invoiceViews(tx, actor, await readInvoiceRows(tx, null), null),
   );
@@ -336,7 +336,7 @@ export async function listInvoicePage(
   actor: SessionUser,
   query: { page?: string; record?: string; search?: string },
 ) {
-  await require(appPool, actor, 'invoices.read');
+  await requirePermission(appPool, actor, 'invoices.read');
   const asked = Number.parseInt(query.page ?? '1', 10);
   const requested = Number.isFinite(asked) ? Math.min(Math.max(asked, 1), 2_147_483_647) : 1;
   const search = query.search?.trim().slice(0, 100) || null;
@@ -413,7 +413,7 @@ export async function listInvoicedRevenueByProduct(
   from: string,
   to: string,
 ): Promise<{ label: string; amount: number }[]> {
-  await require(appPool, actor, 'invoices.read');
+  await requirePermission(appPool, actor, 'invoices.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ label: string; amount: string }>(
       `select t.code as label, sum(l.line_ht_centimes)::text as amount
@@ -465,7 +465,7 @@ export async function getInvoiceDocument(
   actor: SessionUser,
   invoiceId: string,
 ): Promise<InvoiceDocument | null> {
-  await require(appPool, actor, 'invoices.read');
+  await requirePermission(appPool, actor, 'invoices.read');
   try {
     return await inRequest(appPool, actor, async (tx): Promise<InvoiceDocument | null> => {
       const [invoice] = await invoiceViews(tx, actor, await readInvoiceRows(tx, invoiceId), [invoiceId]);

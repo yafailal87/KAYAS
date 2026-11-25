@@ -1,6 +1,10 @@
 import type pg from 'pg';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequestRolledBack, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequestRolledBack,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import { invoiceDueDate, parseInvoiceInput } from '../domain/invoice';
 import { groupInvoiceLines, type InvoiceGroup, netToPay } from '../domain/invoice-groups';
 import { type InvoiceError, insertInvoiceRows, invoiceFailure } from './invoice-service';
@@ -29,7 +33,7 @@ export async function previewInvoiceFromDeliveries(
   deliveryIds: string[],
   deps: { today: string },
 ): Promise<Result<InvoicePreview, InvoiceError>> {
-  await require(appPool, actor, 'invoices.read');
+  await requirePermission(appPool, actor, 'invoices.read');
   const parsed = parseInvoiceInput({ deliveryIds });
   if (!parsed.ok) return err('INVALID');
   const due = invoiceDueDate(deps.today, null);

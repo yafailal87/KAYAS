@@ -9,18 +9,20 @@
 #     RUN_ID=<digits>                  the GitHub Actions run that built it (its integration job passed: the image job needs it)
 # The image is NOT in any .env file and is never taken from the shell: it is passed to compose explicitly from this file, and compose's resolved
 # configuration is checked against it (scripts/ops/validate-compose.py) before a container is created.
-KAYAS_IMAGE_OWNER="aliescoobs-sudo"
-KAYAS_IMAGE_PACKAGE="kayas"
-KAYAS_IMAGE_PATTERN="^ghcr\\.io/${KAYAS_IMAGE_OWNER}/${KAYAS_IMAGE_PACKAGE}@sha256:[0-9a-f]{64}\$"
-
 kayas_die() { echo "$1" >&2; return 1; }
 
-# kayas_check_image <ref> <who>: digest only (no tag), the one registry/owner/package, lowercase hex.
+# kayas_check_image <ref> <who> [stack]: only the registry owner pinned for that stack, by digest.
 kayas_check_image() {
-  local ref="${1-}" who="${2:-release}"
+  local ref="${1-}" who="${2:-release}" stack="${3:-prod}" owner pattern
+  case "$stack" in
+    prod) owner=yafailal87 ;;
+    staging) owner=aliescoobs-sudo ;;
+    *) kayas_die "$who: unknown release stack"; return 1 ;;
+  esac
+  pattern="^ghcr\\.io/${owner}/kayas@sha256:[0-9a-f]{64}\$"
   [ -n "$ref" ] || { echo "$who: the image reference is empty" >&2; return 1; }
-  [[ "$ref" =~ $KAYAS_IMAGE_PATTERN ]] && return 0
-  echo "$who: refused image reference. Expected ghcr.io/${KAYAS_IMAGE_OWNER}/${KAYAS_IMAGE_PACKAGE}@sha256:<64 lowercase hex> (no tag, no other registry, owner or package)." >&2
+  [[ "$ref" =~ $pattern ]] && return 0
+  echo "$who: refused image reference. Expected ghcr.io/${owner}/kayas@sha256:<64 lowercase hex> (no tag, no other registry, owner or package)." >&2
   return 1
 }
 
@@ -48,9 +50,9 @@ kayas_reject_env_file_image() {
   done
 }
 
-# kayas_read_approved <who> [file]: parses the file STRICTLY (no sourcing, no eval) into RELEASE_COMMIT / RELEASE_IMAGE / RELEASE_PLATFORM / RELEASE_RUN_ID.
+# kayas_read_approved <who> [file] [stack]: parses the file STRICTLY (no sourcing, no eval) into RELEASE_COMMIT / RELEASE_IMAGE / RELEASE_PLATFORM / RELEASE_RUN_ID.
 kayas_read_approved() {
-  local who="$1" file="${2:-release/APPROVED}" line key val seen=" "
+  local who="$1" file="${2:-release/APPROVED}" stack="${3:-prod}" line key val seen=" "
   [ -f "$file" ] && [ ! -L "$file" ] || { echo "$who: $file is missing (or a link). Approve a release first: scripts/ops/approve-release.sh <commit> <image> <platform> <run id>" >&2; return 1; }
   RELEASE_COMMIT="" RELEASE_IMAGE="" RELEASE_PLATFORM="" RELEASE_RUN_ID=""
   while IFS= read -r line || [ -n "$line" ]; do
@@ -65,7 +67,7 @@ kayas_read_approved() {
     esac
   done < "$file"
   [[ "$RELEASE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "$who: COMMIT in $file must be 40 lowercase hex characters" >&2; return 1; }
-  kayas_check_image "$RELEASE_IMAGE" "$who" || return 1
+  kayas_check_image "$RELEASE_IMAGE" "$who" "$stack" || return 1
   [ "$RELEASE_PLATFORM" = linux/amd64 ] || { echo "$who: PLATFORM in $file must be linux/amd64" >&2; return 1; }
   [[ "$RELEASE_RUN_ID" =~ ^[0-9]{1,20}$ ]] || { echo "$who: RUN_ID in $file must be the numeric GitHub Actions run id" >&2; return 1; }
 }

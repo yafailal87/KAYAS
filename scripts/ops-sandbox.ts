@@ -7,10 +7,12 @@ import path from 'node:path';
 // lets the tests drive the real shell scripts (dc.sh, ops.sh, bootstrap.sh, backup-nightly.sh, deploy.sh, verify-host.sh, ...) without Docker or a network.
 // The stub docker records every call in docker.called, answers `compose ... config --format json` from config.json, `image inspect` from per-image answers, and
 // can be told to fail particular calls. Nothing here holds a secret: the "secrets" are canary strings.
-export const OWNER = 'aliescoobs-sudo';
+export const OWNER = 'yafailal87';
+export const STAGING_OWNER = 'aliescoobs-sudo';
 export const sha = (c: string) => c.repeat(32);
 export const IMG_A = `ghcr.io/${OWNER}/kayas@sha256:${sha('a1')}`;
 export const IMG_B = `ghcr.io/${OWNER}/kayas@sha256:${sha('b2')}`;
+export const STAGING_IMAGE = `ghcr.io/${STAGING_OWNER}/kayas@sha256:${sha('a1')}`;
 export const PG =
   'postgres:17.11-alpine@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24';
 
@@ -80,7 +82,7 @@ const bind = (source: string, target: string, read_only = true): Vol => ({
 });
 
 export function stagingConfig(
-  image = IMG_A,
+  image = STAGING_IMAGE,
 ): Cfg & { services: { db: Svc; app: Svc; proxy: Svc; ops: Svc } } {
   return {
     name: 'kayas-staging',
@@ -243,6 +245,7 @@ export function makeSandbox(
   sh(root, 'fetch', '-q', 'origin');
   const head = sh(root, 'rev-parse', 'HEAD');
   const stack = opts.stack ?? 'prod';
+  const defaultImage = stack === 'prod' ? IMG_A : STAGING_IMAGE;
   // env files
   const w = (rel: string, body: string, mode = 0o600) => {
     mkdirSync(path.dirname(path.join(root, rel)), { recursive: true });
@@ -270,7 +273,7 @@ export function makeSandbox(
   if (opts.approved !== false) {
     w(
       'release/APPROVED',
-      `COMMIT=${head}\nIMAGE=${opts.image ?? IMG_A}\nPLATFORM=linux/amd64\nRUN_ID=123456\n`,
+      `COMMIT=${head}\nIMAGE=${opts.image ?? defaultImage}\nPLATFORM=linux/amd64\nRUN_ID=123456\n`,
       0o640,
     );
   }
@@ -284,7 +287,7 @@ echo "$* | APP_IMAGE=\${APP_IMAGE-unset}" >> "${root}/docker.called"
 for f in "${root}"/hang.*; do [ -e "$f" ] || continue; w="$(cat "$f")"; case "$*" in *"$w"*) sleep 60; exit 1;; esac; done
 for f in "${root}"/fail.*; do [ -e "$f" ] || continue; w="$(cat "$f")"; case "$*" in *"$w"*) exit 1;; esac; done
 case "$*" in
-  *" config --format json") cur="$(sed -n 's/^IMAGE=//p' "${root}/release/APPROVED" 2>/dev/null)"; sed "s#${IMG_A}#\${cur:-${IMG_A}}#g" "${root}/config.json"; exit 0;;
+  *" config --format json") cur="$(sed -n 's/^IMAGE=//p' "${root}/release/APPROVED" 2>/dev/null)"; sed "s#${defaultImage}#\${cur:-${defaultImage}}#g" "${root}/config.json"; exit 0;;
   *" ps -q proxy") cat "${root}/proxy.id" 2>/dev/null; exit 0;;
   *" ps --format "*" proxy") cat "${root}/proxy.state" 2>/dev/null || echo "proxy running healthy"; exit 0;;
   "image inspect --format {{.Os}}/{{.Architecture}} "*) echo "\${DOCKER_STUB_PLATFORM:-linux/amd64}"; exit 0;;
@@ -310,10 +313,7 @@ printf '${opts.curlCode ?? '200'}'
   chmodSync(path.join(bin, 'curl'), 0o755);
   writeFileSync(
     path.join(root, 'config.json'),
-    JSON.stringify(
-      opts.config ??
-        (stack === 'prod' ? prodConfig(opts.image ?? IMG_A) : stagingConfig(opts.image ?? IMG_A)),
-    ),
+    JSON.stringify(opts.config ?? (stack === 'prod' ? prodConfig(opts.image) : stagingConfig(opts.image))),
   );
   let n = 0;
   const sb: Sandbox = {

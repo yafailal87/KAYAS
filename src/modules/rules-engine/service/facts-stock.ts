@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { centimes } from '@/lib/money';
 import { addDaysIso } from '@/modules/ledger';
 import { getStockLevels } from '@/modules/operations';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import type { RecetteVersion, StockFacts, SupplierHint } from '../domain';
 
 /**
@@ -16,7 +16,7 @@ export async function loadStockFacts(
   today: string,
   opts: { horizonDays: number; purchaseLeadDays: number },
 ): Promise<StockFacts> {
-  await require(appPool, actor, 'stock.read');
+  await requirePermission(appPool, actor, 'stock.read');
   const levels = await getStockLevels(appPool, actor);
   // Orders further away than the horizon (even over Sundays and holidays) cannot reach it.
   const until = addDaysIso(today, opts.horizonDays * 2 + 7);

@@ -1,5 +1,7 @@
 # Real-data gates (G1–G12)
 
+Pour Vercel et Supabase, utiliser les régions et les prestataires du déploiement réel dans les preuves G11 et G12. La [procédure Vercel et Supabase](VERCEL-SUPABASE.md) précise les contrôles de mise en service propres à ces services.
+
 State after T10f (the R19 close-out of source findings R19-01 to R19-12) and the R20 verification (12 Nov 2026, verdict GO for fictitious-data staging only; every gate below stays OPEN); before it, T10e (the R18 close-out), 11 Nov 2026. The columns below keep what T10e added and append what T10f added (marked **T10f**). R19's own gate table is in `docs/reviews/CODEX-REVIEW-R19.md` §5; R19B (deployment) is handled separately and nothing of it is claimed here. The gates are those of the independent reviews R17 and R18 (`docs/reviews/CODEX-REVIEW-R18.md`, "Real-data gates"), at their original scope. **Rule: a gate is closed only by evidence from the approved release or a disposable synthetic rehearsal, written down here with where it can be checked. A green test run, a response document or a renamed product closes nothing.** After T10e **every gate is still OPEN**; the table says what code and tests now exist for each one and what evidence is still missing.
 
 | Gate | State | What T10e added (code + test that fails without it) | Evidence still missing |

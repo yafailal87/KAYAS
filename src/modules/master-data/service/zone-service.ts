@@ -4,7 +4,7 @@ import { uuidv7 } from '@/lib/uuidv7';
 import { realClock } from '@/modules/clock';
 import type { SessionUser } from '@/modules/platform-security';
 import { parseZoneInput, type Zone } from '../domain/zone';
-import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
+import { inRequest, isMalformedId, isUniqueViolation, require as requirePermission } from './request';
 
 export type ZoneError = 'INVALID' | 'DUPLICATE_NAME' | 'NOT_FOUND';
 
@@ -17,7 +17,7 @@ interface ZoneRow {
 const toZone = (row: ZoneRow): Zone => ({ id: row.id, name: row.name, oneWayMin: row.one_way_min });
 
 export async function listZones(appPool: pg.Pool, actor: SessionUser): Promise<Zone[]> {
-  await require(appPool, actor, 'zones.read');
+  await requirePermission(appPool, actor, 'zones.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<ZoneRow>('select id, name, one_way_min from zone order by one_way_min, lower(name)'),
   );
@@ -29,7 +29,7 @@ export async function createZone(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<Zone, ZoneError>> {
-  await require(appPool, actor, 'zones.write');
+  await requirePermission(appPool, actor, 'zones.write');
   const parsed = parseZoneInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -52,7 +52,7 @@ export async function updateZone(
   id: string,
   input: unknown,
 ): Promise<Result<Zone, ZoneError>> {
-  await require(appPool, actor, 'zones.write');
+  await requirePermission(appPool, actor, 'zones.write');
   const parsed = parseZoneInput(input);
   if (!parsed.ok) return err('INVALID');
   try {

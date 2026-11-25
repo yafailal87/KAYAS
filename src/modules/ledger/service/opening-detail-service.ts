@@ -5,7 +5,7 @@ import {
   inRequest,
   isMalformedId,
   isUniqueViolation,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 
@@ -45,7 +45,7 @@ export async function addOpeningOpenItem(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, OpeningDetailError>> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const p = itemSchema.safeParse(input);
   if (!p.success) return err('INVALID');
   const v = p.data;
@@ -86,7 +86,7 @@ export async function listOpeningOpenItems(
   actor: SessionUser,
   kind: 'client' | 'supplier' | null = null,
 ): Promise<OpeningOpenItemView[]> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       o_kind: 'client' | 'supplier';
@@ -136,7 +136,7 @@ export async function addOpeningObligation(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, OpeningDetailError>> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const p = obligationSchema.safeParse(input);
   if (!p.success) return err('INVALID');
   try {
@@ -158,7 +158,7 @@ export async function addOpeningInstalment(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, OpeningDetailError>> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const p = instalmentSchema.safeParse(input);
   if (!p.success) return err('INVALID');
   try {
@@ -188,7 +188,7 @@ export async function listOpeningObligations(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<OpeningObligationView[]> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       o_id: string;

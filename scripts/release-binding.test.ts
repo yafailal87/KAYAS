@@ -4,7 +4,16 @@ import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.setConfig({ testTimeout: 60_000 }); // each test drives real shell scripts through several scenarios
-import { approvedText, IMG_A, IMG_B, makeSandbox, OWNER, prodConfig, sha } from './ops-sandbox';
+import {
+  approvedText,
+  IMG_A,
+  IMG_B,
+  makeSandbox,
+  OWNER,
+  prodConfig,
+  sha,
+  STAGING_IMAGE,
+} from './ops-sandbox';
 
 // T10g group B (R19B-02, R19B-08): every privileged action is bound to the approved release (commit + digest + platform + run id). The real shell scripts are
 // driven in a throwaway git repository with a real origin; docker and curl are stubs that record their calls. A refusal must happen BEFORE any docker
@@ -339,6 +348,17 @@ describe.skipIf(!hasPython && !inCi)('privileged jobs: ops.sh, bootstrap.sh, bac
 });
 
 describe('approve-release.sh', () => {
+  it('restricts each stack to the registry of its GitHub repository', () => {
+    const s = makeSandbox({ stack: 'staging', approved: false });
+    const approve = (image: string, ...flags: string[]) =>
+      s.run('scripts/ops/approve-release.sh', [s.head, image, 'linux/amd64', '77', ...flags]);
+
+    expect(approve(STAGING_IMAGE).stderr).toMatch(/refused image reference/);
+    expect(approve(IMG_A, '--staging').stderr).toMatch(/refused image reference/);
+    expect(approve(STAGING_IMAGE, '--staging').status).toBe(0);
+    expect(s.read('release/APPROVED')).toContain(STAGING_IMAGE);
+  });
+
   it('writes the four values, refuses bad shapes, unknown commits and a silent replacement', () => {
     const s = makeSandbox({ approved: false });
     const a = ['scripts/ops/approve-release.sh'] as const;

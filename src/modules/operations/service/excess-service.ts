@@ -7,7 +7,7 @@ import {
   isMalformedId,
   isUniqueViolation,
   parameterOrDefault,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { withinTolerance } from './delivery-service';
@@ -34,7 +34,7 @@ export interface ExcessView {
  * since no longer counts. Owner, partner and support read (volumes only, no price).
  */
 export async function listExcesses(appPool: pg.Pool, actor: SessionUser): Promise<ExcessView[]> {
-  await require(appPool, actor, 'deliveries.excess_read');
+  await requirePermission(appPool, actor, 'deliveries.excess_read');
   const { rows, tolerance } = await inRequest(appPool, actor, async (tx) => {
     // Owner, partner and support all read the parameter table (the plant, which cannot, never lists excesses).
     const param = await tx.query<{ value: unknown }>('select value from parameter where key = $1', [
@@ -101,7 +101,7 @@ export async function confirmExcess(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, ConfirmExcessError>> {
-  await require(appPool, actor, 'deliveries.excess_confirm');
+  await requirePermission(appPool, actor, 'deliveries.excess_confirm');
   const parsed = confirmSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const id = randomUUID();

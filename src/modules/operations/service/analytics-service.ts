@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { err, ok, type Result } from '@/lib/result';
 import { centimes } from '@/lib/money';
 import { isRealDate } from '@/modules/ledger';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import type { ReportPeriod } from '../domain/consumption-report';
 import {
   amountBy,
@@ -39,7 +39,7 @@ export async function getVolumeAnalytics(
   actor: SessionUser,
   input: { from: string; to: string; period: ReportPeriod; dimension: Dimension; plantId?: string | null },
 ): Promise<Result<VolumeAnalytics, 'INVALID'>> {
-  await require(appPool, actor, 'analytics.read');
+  await requirePermission(appPool, actor, 'analytics.read');
   const { from, to, period, dimension } = input;
   if (!isRealDate(from) || !isRealDate(to) || to < from) return err('INVALID');
   if (!PERIODS.includes(period) || !DIMENSIONS.includes(dimension)) return err('INVALID');
@@ -131,7 +131,7 @@ export async function getVolumeByPlant(
   actor: SessionUser,
   input: { from: string; to: string },
 ): Promise<Result<VolumeByPlant, 'INVALID'>> {
-  await require(appPool, actor, 'analytics.read');
+  await requirePermission(appPool, actor, 'analytics.read');
   if (!isRealDate(input.from) || !isRealDate(input.to) || input.to < input.from) return err('INVALID');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{

@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
 import { realClock } from '@/modules/clock';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { CATEGORY_CODES, similarityGroups } from '../domain/normalise';
 import { HISTORY_LOCK_SQL } from './lock';
 import { rawContamination } from '../domain/twin-content';
@@ -92,7 +92,7 @@ export async function decideLabel(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<true, HistoryError>> {
-  await require(appPool, actor, 'history.admin');
+  await requirePermission(appPool, actor, 'history.admin');
   const parsed = decision.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const d = parsed.data;
@@ -122,7 +122,7 @@ export async function listLabels(
   actor: SessionUser,
   input: { kind: LabelKind; onlyOpen?: boolean },
 ): Promise<{ labels: LabelRow[]; groups: string[][] }> {
-  await require(appPool, actor, 'history.admin');
+  await requirePermission(appPool, actor, 'history.admin');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{
       id: string;
@@ -175,7 +175,7 @@ export async function listQuarantine(
   actor: SessionUser,
   input: { onlyOpen?: boolean; setSha?: string } = {},
 ): Promise<QuarantineRow[]> {
-  await require(appPool, actor, 'history.admin');
+  await requirePermission(appPool, actor, 'history.admin');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{
       id: string;
@@ -219,7 +219,7 @@ export interface StagedSet {
 
 /** The sets of files that still have pending staging work (T10g, R19B-12): open quarantine rows or a batch that is staged only. Counts only, no cell. */
 export async function listStagedSets(appPool: pg.Pool, actor: SessionUser): Promise<StagedSet[]> {
-  await require(appPool, actor, 'history.admin');
+  await requirePermission(appPool, actor, 'history.admin');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{ set_sha: string; open_quarantine: number; staged_batches: number }>(
       `select s.set_sha,
@@ -250,7 +250,7 @@ export async function decideQuarantine(
   /** R19-03: on the training instance a correction must be something the twin can write, checked when it is typed (and again when it is applied). */
   options: { trainingMode?: boolean } = {},
 ): Promise<Result<true, HistoryError>> {
-  await require(appPool, actor, 'history.admin');
+  await requirePermission(appPool, actor, 'history.admin');
   const parsed = fixInput.safeParse(input);
   if (!parsed.success || (parsed.data.action === 'fix' && !parsed.data.values)) return err('INVALID');
   const d = parsed.data;
@@ -312,7 +312,7 @@ export interface ReconRow {
 
 /** Per plant and month: rows read, imported, quarantined, SUM read vs imported (the owner's panel to compare with each Excel's totals). */
 export async function reconciliation(appPool: pg.Pool, actor: SessionUser): Promise<ReconRow[]> {
-  await require(appPool, actor, 'history.admin');
+  await requirePermission(appPool, actor, 'history.admin');
   return inRequest(appPool, actor, async (tx) => {
     const batches = await tx.query<{
       id: string;
@@ -369,7 +369,7 @@ export async function historyVolume(
   actor: SessionUser,
   input: { from: string; to: string },
 ): Promise<VolumeRow[]> {
-  await require(appPool, actor, 'history.read');
+  await requirePermission(appPool, actor, 'history.read');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{
       plant_id: string | null;
@@ -394,7 +394,7 @@ export async function historyClientVolume(
   actor: SessionUser,
   clientId: string,
 ): Promise<{ month: string; rows: number; volumeL: number }[]> {
-  await require(appPool, actor, 'history.read');
+  await requirePermission(appPool, actor, 'history.read');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{ month: string; rows: string; volume_l: string }>(
       'select * from history.client_volume($1)',
@@ -416,7 +416,7 @@ export async function historyExpenses(
   actor: SessionUser,
   input: { from: string; to: string },
 ): Promise<ExpenseHistoryRow[]> {
-  await require(appPool, actor, 'history.money');
+  await requirePermission(appPool, actor, 'history.money');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{
       plant_id: string | null;
@@ -439,7 +439,7 @@ export async function historyExpenses(
 
 /** The records a label can be mapped to (owner/app_admin): active clients, trucks and drivers, with the code and the name the screens show. */
 export async function mappingTargets(appPool: pg.Pool, actor: SessionUser) {
-  await require(appPool, actor, 'history.admin');
+  await requirePermission(appPool, actor, 'history.admin');
   return inRequest(appPool, actor, async (tx) => {
     const [clients, trucks, drivers, types, plants] = await Promise.all([
       tx.query<{ id: string; code: string; name: string }>(

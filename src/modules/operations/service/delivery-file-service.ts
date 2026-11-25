@@ -9,7 +9,7 @@ import {
   isMalformedId,
   isUniqueViolation,
   recordAuditEvent,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { parseBlReturnInput } from '../domain/load-input';
@@ -77,7 +77,7 @@ export async function attachDeliveryScan(
   upload: ScanUpload,
   deps: { store: FileStore },
 ): Promise<Result<{ id: string }, ScanError>> {
-  await require(appPool, actor, 'delivery_files.write');
+  await requirePermission(appPool, actor, 'delivery_files.write');
   const parsed = deliveryIdSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {
@@ -102,8 +102,8 @@ export async function recordBlReturnWithScan(
 ): Promise<
   Result<{ id: string; scanId: string | null }, ScanError> | { ok: false; error: 'ALREADY_RETURNED' }
 > {
-  await require(appPool, actor, 'deliveries.bl_return');
-  if (upload) await require(appPool, actor, 'delivery_files.write');
+  await requirePermission(appPool, actor, 'deliveries.bl_return');
+  if (upload) await requirePermission(appPool, actor, 'delivery_files.write');
   const parsed = parseBlReturnInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -157,7 +157,7 @@ export async function openDeliveryScan(
   deliveryId: string,
   deps: { store: FileStore },
 ): Promise<Result<OpenedScan, 'NOT_FOUND' | 'CORRUPT'>> {
-  await require(appPool, actor, 'delivery_files.read');
+  await requirePermission(appPool, actor, 'delivery_files.read');
   const parsed = deliveryIdSchema.safeParse({ deliveryId });
   if (!parsed.success) return err('NOT_FOUND');
   try {

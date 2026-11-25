@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { centimes } from '@/lib/money';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { type CashPosition, cashPosition } from '../domain/cash-position';
 import type { InstrumentDirection, InstrumentState } from '../domain/instrument';
 import type { AccountKind } from '../domain/money-account';
@@ -14,7 +14,7 @@ export async function getCashPosition(
   actor: SessionUser,
   accountId?: string,
 ): Promise<CashPosition> {
-  await require(appPool, actor, 'cash.view');
+  await requirePermission(appPool, actor, 'cash.view');
   const data = await inRequest(appPool, actor, async (tx) => {
     const accounts = await tx.query<{
       id: string;
@@ -80,7 +80,7 @@ export interface CashDay {
  * of migration 0239 hide every bank account from office_purchases, and the owner may ask too. Amounts are the signed movements the clearing wrote.
  */
 export async function getCashDay(appPool: pg.Pool, actor: SessionUser, date: string): Promise<CashDay[]> {
-  await require(appPool, actor, 'cash.view');
+  await requirePermission(appPool, actor, 'cash.view');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{
       id: string;

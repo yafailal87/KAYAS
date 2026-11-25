@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { getEnv } from '@/lib/server-env';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 export interface ClientOrder {
   id: string;
@@ -132,7 +132,7 @@ export async function loadClientOperations(
   user: SessionUser,
   { clientId, today }: { clientId: string; today: string },
 ) {
-  await require(pool, user, 'parties.read');
+  await requirePermission(pool, user, 'parties.read');
   const ordersRead = can(user.role, 'orders.chain')
     ? readOrders(pool, user, clientId)
     : Promise.resolve(null);

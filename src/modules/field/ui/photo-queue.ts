@@ -1,5 +1,6 @@
 // Client only. The photos of signed BLs wait in the phone's IndexedDB until the server has them (a photo is too big for the
 // localStorage queue of the taps). Nothing here is trusted by the server: it checks type, bytes, rotation and time again.
+import { AttachmentUploadError, stageAttachment } from '@/lib/files/attachment-upload';
 import { fitWithin, photoVerdict, type PhotoVerdict } from '../domain/photo';
 import type { WipeScope } from './day-controller';
 
@@ -863,12 +864,15 @@ export async function sendPhoto(p: QueuedPhoto, signal?: AbortSignal): Promise<P
   body.set('takenAt', p.takenAt);
   body.set('photo', new File([p.blob], 'bl.jpg', { type: p.blob.type || 'image/jpeg' }));
   try {
+    await stageAttachment(body, 'driver-photo', signal);
     const res = await fetch('/api/field/bl-photo', { method: 'POST', body, ...(signal ? { signal } : {}) });
     const error = res.ok
       ? undefined
       : ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
     return photoVerdict(res.status, error);
-  } catch {
+  } catch (error) {
+    if (error instanceof AttachmentUploadError && error.code === 'TOO_LARGE')
+      return photoVerdict(413, error.code);
     return 'retry';
   }
 }

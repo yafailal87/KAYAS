@@ -1,9 +1,14 @@
+// Imports consolidated KAYAS history into the local CRM database.
+// node scripts/import-kayas-history.ts <historique.json> <application.env> <administration.env>
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { parseEnv } from 'node:util';
 import pg from 'pg';
 import { kayasHistorySchema } from '../src/lib/kayas-history.ts';
 import { localPilotEnabled } from '../src/lib/local-pilot.ts';
+import { handleHelp } from './cli-help.ts';
+
+handleHelp(import.meta.url);
 
 class ImportRefused extends Error {}
 

@@ -64,11 +64,13 @@ export async function KayasHistoryClients({
   query,
   review,
   user,
+  showLiveLink = false,
 }: {
   locale: string;
   query: SearchParams;
   review: KayasHistory;
   user: SessionUser;
+  showLiveLink?: boolean;
 }) {
   const [t, list, archive, pilot, sites] = await Promise.all([
     getTranslations('masterData.clients'),
@@ -129,6 +131,15 @@ export async function KayasHistoryClients({
             {withinArchive && (
               <Link href={path} className="text-sm underline" prefetch={false}>
                 {t('title')}
+              </Link>
+            )}
+            {showLiveLink && (
+              <Link
+                href={hrefWith(path, {}, { view: 'live' })}
+                className="text-sm underline"
+                prefetch={false}
+              >
+                {pilot('live')}
               </Link>
             )}
           </>

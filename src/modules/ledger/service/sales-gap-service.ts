@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 /**
  * T19 item 4 (ADMIN-GAP A4, A5): the client PO number and the commercial of an order, the client aliases and the two per-client flags.
@@ -81,7 +81,7 @@ async function run<T>(
 }
 
 export async function addClientAlias(appPool: pg.Pool, actor: SessionUser, input: unknown) {
-  await require(appPool, actor, 'parties.write');
+  await requirePermission(appPool, actor, 'parties.write');
   const p = z.object({ clientId: z.uuid(), alias: z.string().trim().min(2).max(120) }).safeParse(input);
   if (!p.success) return err<SalesGapError>('INVALID');
   return run(appPool, actor, async (tx) => {
@@ -95,7 +95,7 @@ export async function addClientAlias(appPool: pg.Pool, actor: SessionUser, input
 
 /** The client's terms: its purchase-order number is mandatory on every order, and how its prices are agreed (HT or TTC). */
 export async function setClientTerms(appPool: pg.Pool, actor: SessionUser, input: unknown) {
-  if (!can(actor.role, 'client_terms.write')) await require(appPool, actor, 'client_terms.write');
+  if (!can(actor.role, 'client_terms.write')) await requirePermission(appPool, actor, 'client_terms.write');
   const p = z
     .object({ clientId: z.uuid(), poRequired: z.boolean(), priceBasis: z.enum(['HT', 'TTC']) })
     .safeParse(input);

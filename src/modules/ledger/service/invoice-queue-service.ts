@@ -1,6 +1,6 @@
 import type pg from 'pg';
 import { addCentimes, type Centimes, centimes, mulDivRound } from '@/lib/money';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { can } from '@/modules/platform-security';
 
 export interface QueueDelivery {
@@ -31,7 +31,7 @@ export interface QueueClient {
  * support also get what each load comes to and what each client is owed to invoice.
  */
 export async function getInvoiceQueue(appPool: pg.Pool, actor: SessionUser): Promise<QueueClient[]> {
-  await require(appPool, actor, 'invoices.queue');
+  await requirePermission(appPool, actor, 'invoices.queue');
   const withMoney = can(actor.role, 'invoices.read');
   return inRequest(appPool, actor, async (tx) => {
     const { rows } = await tx.query<{

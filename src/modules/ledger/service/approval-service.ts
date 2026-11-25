@@ -1,7 +1,12 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 
 // R3 (REQUIREMENTS-V1 §4, §5, §12): provisional prices, credit holds and the one approvals inbox. Money is integer centimes
 // and is computed by the database; the owner and app_admin decide, the human is always the actor.
@@ -54,7 +59,7 @@ interface CardRow {
 
 /** Everything waiting for the owner or app_admin, oldest first. Support reads it (audited as a money view by the page). */
 export async function listApprovals(appPool: pg.Pool, actor: SessionUser): Promise<ApprovalCard[]> {
-  await require(appPool, actor, 'approvals.read');
+  await requirePermission(appPool, actor, 'approvals.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<CardRow>('select * from public.approvals_pending()'),
   );
@@ -108,7 +113,7 @@ export async function confirmOrderPrice(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ unitPriceCentimes: number }, ApprovalError>> {
-  await require(appPool, actor, 'approvals.decide');
+  await requirePermission(appPool, actor, 'approvals.decide');
   const parsed = priceInput.safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {
@@ -130,7 +135,7 @@ export async function confirmPricesInBulk(
   actor: SessionUser,
   orderIds: unknown,
 ): Promise<Result<{ confirmed: number }, ApprovalError>> {
-  await require(appPool, actor, 'approvals.decide');
+  await requirePermission(appPool, actor, 'approvals.decide');
   const parsed = z.array(z.uuid()).min(1).max(200).safeParse(orderIds);
   if (!parsed.success) return err('INVALID');
   try {
@@ -149,7 +154,7 @@ export async function releaseOrderHold(
   actor: SessionUser,
   input: { orderId: string; note?: string | null },
 ): Promise<Result<true, ApprovalError>> {
-  await require(appPool, actor, 'approvals.decide');
+  await requirePermission(appPool, actor, 'approvals.decide');
   if (!z.uuid().safeParse(input.orderId).success || (input.note ?? '').length > 500) return err('INVALID');
   try {
     await inRequest(appPool, actor, (tx) =>
@@ -167,7 +172,7 @@ export async function setCreditLimit(
   actor: SessionUser,
   input: { clientId: string; limitCentimes: number | null },
 ): Promise<Result<true, ApprovalError>> {
-  await require(appPool, actor, 'credit_limit.write');
+  await requirePermission(appPool, actor, 'credit_limit.write');
   const ok_ =
     z.uuid().safeParse(input.clientId).success &&
     (input.limitCentimes === null || (Number.isInteger(input.limitCentimes) && input.limitCentimes > 0));
@@ -189,7 +194,7 @@ export async function getOrderApprovalStates(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<Map<string, OrderApprovalState>> {
-  await require(appPool, actor, 'orders.approval_state');
+  await requirePermission(appPool, actor, 'orders.approval_state');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ code: string; state: OrderApprovalState }>(
       'select code, state from public.order_approval_state()',
@@ -212,7 +217,7 @@ export async function getClientStandings(
   actor: SessionUser,
   deps: { today: string },
 ): Promise<ClientStanding[]> {
-  await require(appPool, actor, 'clients.balance_status');
+  await requirePermission(appPool, actor, 'clients.balance_status');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ client_code: string; owes: boolean; late: boolean }>(
       'select client_code, owes, late from public.client_balance_status($1)',
@@ -232,7 +237,7 @@ export interface ClientCreditLimit {
 
 /** Every active client with its credit limit, if any (owner and app_admin: a limit is an amount). */
 export async function listCreditLimits(appPool: pg.Pool, actor: SessionUser): Promise<ClientCreditLimit[]> {
-  await require(appPool, actor, 'credit_limit.write');
+  await requirePermission(appPool, actor, 'credit_limit.write');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ id: string; code: string; name: string; limit_centimes: string | null }>(
       `select c.id, c.code, c.name, l.limit_centimes::text

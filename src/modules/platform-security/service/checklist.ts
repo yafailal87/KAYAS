@@ -73,6 +73,7 @@ export async function getChecklist({
       usersWithout2fa: rows[0]!.without2fa,
       seedAccounts: rows[0]!.seed,
       appHasBackupCredentials: !!(
+        (runtimeEnv ?? process.env).DATABASE_URL_HOSTED_ADMIN ||
         (runtimeEnv ?? process.env).DATABASE_URL_BACKUP ||
         (runtimeEnv ?? process.env).DATABASE_URL_MIGRATOR ||
         (runtimeEnv ?? process.env).POSTGRES_SUPERUSER_PASSWORD

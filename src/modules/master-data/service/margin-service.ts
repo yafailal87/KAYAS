@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 /**
  * T17 G9 (SPEC-cost-margin §6, §10; D241): the margin screen's data. Every figure comes from the two read doors (bl_margin_list, margin_summary: owner and app_admin only, actor first), which read the frozen
@@ -143,7 +143,7 @@ export async function loadMargins(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<MarginScreen, MarginError>> {
-  await require(appPool, actor, 'bl_margins.read');
+  await requirePermission(appPool, actor, 'bl_margins.read');
   const parsed = filterSchema.safeParse(input ?? {});
   if (!parsed.success) return err('INVALID');
   const f = parsed.data;

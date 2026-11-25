@@ -12,6 +12,8 @@ export async function register() {
   // Keep the live-data onboarding checklist and background integrations outside the local October pilot.
   if (localPilotEnabled()) return;
   await assertRealDataOrExit();
+  // Vercel runs the catalogue and push outbox through the authenticated cron route.
+  if (process.env.VERCEL === '1') return;
   const { startJobSchedulerOrExit, syncSimClockOrExit } = await import('./modules/clock/boot');
   await syncSimClockOrExit();
   const { jobTimeOf } = await import('./app/job-time-of');

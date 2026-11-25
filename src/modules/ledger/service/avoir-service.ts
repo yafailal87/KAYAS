@@ -2,7 +2,12 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { centimes, mulDivRound } from '@/lib/money';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import { type Effect, visibleEffects } from '../domain/effects';
 
 export type AvoirError = 'INVALID' | 'NOT_FOUND' | 'NOTHING_TO_CREDIT' | 'CONFLICT';
@@ -50,7 +55,7 @@ export interface AvoirView {
  * rounding per figure. Owner and support (money).
  */
 export async function listAvoirCandidates(appPool: pg.Pool, actor: SessionUser): Promise<AvoirCandidate[]> {
-  await require(appPool, actor, 'avoirs.read');
+  await requirePermission(appPool, actor, 'avoirs.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       delivery_id: string;
@@ -95,7 +100,7 @@ export async function listAvoirCandidates(appPool: pg.Pool, actor: SessionUser):
 
 /** The avoirs issued, newest first, with the invoice, the BL and the loss they reference. Owner and support. */
 export async function listAvoirs(appPool: pg.Pool, actor: SessionUser): Promise<AvoirView[]> {
-  await require(appPool, actor, 'avoirs.read');
+  await requirePermission(appPool, actor, 'avoirs.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -171,7 +176,7 @@ export async function issueAvoir(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<{ number: string; effects: Effect[] }, AvoirError>> {
-  await require(appPool, actor, 'avoirs.issue');
+  await requirePermission(appPool, actor, 'avoirs.issue');
   const parsed = issueSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {

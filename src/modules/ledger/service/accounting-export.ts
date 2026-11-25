@@ -3,7 +3,7 @@ import { err, ok, type Result } from '@/lib/result';
 import {
   INVOICE_ITEM,
   inRequest,
-  require,
+  require as requirePermission,
   seesBalances,
   type SessionUser,
 } from '@/modules/platform-security';
@@ -61,7 +61,7 @@ export async function buildAccountingExport(
   actor: SessionUser,
   period: { from: string; to: string },
 ): Promise<Result<AccountingExport, ExportError>> {
-  await require(appPool, actor, 'accounting.export');
+  await requirePermission(appPool, actor, 'accounting.export');
   const { from, to } = period;
   if (!isRealDate(from) || !isRealDate(to) || from > to) return err('INVALID_PERIOD');
   return inRequest(appPool, actor, async (tx): Promise<Result<AccountingExport, ExportError>> => {

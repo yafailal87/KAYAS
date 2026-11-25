@@ -1,7 +1,13 @@
 import type pg from 'pg';
 import { centimes } from '@/lib/money';
 import { BUSINESS_TIME_ZONE } from '@/modules/clock';
-import { can, inRequest, recordMoneyView, require, type SessionUser } from '@/modules/platform-security';
+import {
+  can,
+  inRequest,
+  recordMoneyView,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import { type OpenEntry, type OpeningItem, splitOpening } from '../domain/opening-items';
 import { loadInvoicePayments } from './invoice-service';
 import {
@@ -365,7 +371,7 @@ async function statementOf(
   filter: StatementFilter,
   today: string,
 ): Promise<PartyStatement | null> {
-  await require(appPool, actor, kind === 'client' ? 'statements.client' : 'statements.supplier');
+  await requirePermission(appPool, actor, kind === 'client' ? 'statements.client' : 'statements.supplier');
   return inRequest(appPool, actor, async (tx) => {
     const table = kind === 'client' ? 'client' : 'supplier';
     const party = await tx.query<{ id: string; code: string; name: string }>(
@@ -510,7 +516,7 @@ export async function listAccounts(
   const sides = (['client', 'supplier'] as const).filter((k) =>
     can(actor.role, k === 'client' ? 'statements.client' : 'statements.supplier'),
   );
-  if (sides.length === 0) await require(appPool, actor, 'statements.read');
+  if (sides.length === 0) await requirePermission(appPool, actor, 'statements.read');
   const requested = deps.kind ? sides.filter((kind) => kind === deps.kind) : sides;
   return inRequest(appPool, actor, async (tx) => {
     const rows: AccountRow[] = [];

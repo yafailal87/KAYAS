@@ -5,7 +5,7 @@ import {
   inRequest,
   isMalformedId,
   isUniqueViolation,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { parseOpeningInput, parsePartyOpeningInput } from '../domain/opening';
@@ -33,7 +33,7 @@ export async function enterOpeningDate(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ openingDate: string }, OpeningError>> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const parsed = parseOpeningInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -58,7 +58,7 @@ export async function addPartyOpeningBalance(
   /** T19-close A: true when the line is the sum of per-invoice open items that follow (the age of the debt is known). */
   options: { agingKnown?: boolean } = {},
 ): Promise<Result<{ id: string }, OpeningError>> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const parsed = parsePartyOpeningInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -92,7 +92,7 @@ export async function addPartyOpeningBalance(
 }
 
 export async function getOpeningState(appPool: pg.Pool, actor: SessionUser): Promise<OpeningState> {
-  await require(appPool, actor, 'opening.read');
+  await requirePermission(appPool, actor, 'opening.read');
   return inRequest(appPool, actor, async (tx) => {
     const date = await tx.query<{ d: string }>(
       `select to_char(opening_date, 'YYYY-MM-DD') as d from ledger_opening`,

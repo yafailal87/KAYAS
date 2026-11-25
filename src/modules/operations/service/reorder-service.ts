@@ -1,7 +1,12 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 
 export type ReorderError = 'INVALID' | 'NOT_FOUND' | 'NOT_ALLOWED' | 'ALREADY_OPEN' | 'NOT_OPEN';
 export type ReorderState = 'open' | 'seen' | 'ordered' | 'cancelled';
@@ -40,7 +45,7 @@ function failure(error: unknown): ReorderError {
 
 /** Requests the role may read (the database scopes a plant manager to his plant); quantities only, no price. */
 export async function listReorderRequests(appPool: pg.Pool, actor: SessionUser): Promise<ReorderRequest[]> {
-  await require(appPool, actor, 'reorder.read');
+  await requirePermission(appPool, actor, 'reorder.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       o_id: string;
@@ -84,7 +89,7 @@ async function run(
   sql: string,
   params: unknown[],
 ): Promise<Result<true, ReorderError>> {
-  await require(appPool, actor, permission);
+  await requirePermission(appPool, actor, permission);
   try {
     await inRequest(appPool, actor, (tx) => tx.query(sql, params));
     return ok(true);
@@ -99,7 +104,7 @@ export async function createReorderRequest(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<true, ReorderError>> {
-  await require(appPool, actor, 'reorder.create');
+  await requirePermission(appPool, actor, 'reorder.create');
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;

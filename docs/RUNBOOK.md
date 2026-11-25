@@ -1,5 +1,7 @@
 # KAYAS — Runbook (production)
 
+Pour la mise en service sur Vercel avec Supabase, suivre le [guide Vercel et Supabase](VERCEL-SUPABASE.md). Ce document décrit la procédure Docker sur un serveur dédié.
+
 Written 2026-11-02, rewritten 2026-11-03 (C2) after the independent review `docs/reviews/CODEX-REVIEW-R9.md`. For the production build (REQUIREMENTS-V1 §14, CP-PROD-PLAN R9). Hosting: **Infomaniak, Switzerland** (a Linux VM that runs Docker; Switzerland is on the CNDP list of countries with adequate protection). The rules of `CLAUDE.md` apply: security and privacy first; no secret in git; real personal data only after the CNDP declarations are filed.
 
 > Every `docker compose` command below is written `./scripts/ops/dc.sh …`. The wrapper passes `-f docker-compose.prod.yml --env-file .env.ops.prod`; a bare `docker compose` in a clean shell or a cron job cannot read the compose file. Maintenance scripts run with plain node through `./scripts/ops/ops.sh <script> [args]` (no pnpm, no download, the container has no network).
@@ -33,12 +35,12 @@ The production host will be a NEW OVH VPS in Europe, never the staging VPS (rule
 ## 3. First install (and the protected first start)
 The image is built by GitHub Actions and pulled **by digest** (§6). On the server: `docker login ghcr.io` once with a read-only token (`read:packages`) of the private registry.
 ```
-git clone <repo> /srv/kayas && cd /srv/kayas
+git clone git@github.com:yafailal87/KAYAS.git /srv/kayas && cd /srv/kayas
 git checkout --detach <approved commit>            # the commit the CI run built; never a branch tip
 sudo ./scripts/ops/init-host.sh <backup-pull-user> <deploy-user>
 # .env.ops.prod: APP_DOMAIN=…  FIRST_BOOT=true    (NO APP_IMAGE: it comes from release/APPROVED)
-./scripts/ops/approve-release.sh <commit> ghcr.io/<owner>/kayas@sha256:<digest> linux/amd64 <run id>   # the four values the CI job summary prints
-docker pull ghcr.io/<owner>/kayas@sha256:<digest>
+./scripts/ops/approve-release.sh <commit> ghcr.io/yafailal87/kayas@sha256:<digest> linux/amd64 <run id>   # the four values the CI job summary prints
+docker pull ghcr.io/yafailal87/kayas@sha256:<digest>
 ./scripts/ops/dc.sh up -d --wait db
 ./scripts/ops/bootstrap.sh --create-env     # asks for the backup login's password at a hidden prompt; writes .env.bootstrap.prod with mode 0600
 ./scripts/ops/bootstrap.sh                  # roles and the database; deletes .env.bootstrap.prod when it succeeds
@@ -75,9 +77,9 @@ For the deliveries and expenses of the past months (IMPORT-EXCEL.md §7). **Neve
 A rolled-back or discarded stage keeps its label texts and raw quarantine cells (nothing in the history layer is ever deleted by a rollback). When the owner no longer needs them: `corepack pnpm import:history --purge-staging --account <email>` (typed phrase `HISTORY-PURGE-STAGING` + a fresh authenticator code). It IRREVERSIBLY clears the raw cells and corrections of the quarantined rows of every set that has no staged or applied batch, and the text and key of every label still undecided, unknown or kept as a bare label; it touches no delivery, expense, client, batch or other business row, refuses while a batch is only staged (decide it or roll it back first), and the audit holds the two counts only. This is the one sanctioned erasure of staging personal data. Before the history import was ever run in production, the pre-0223 builds recorded whole staging rows in the audit log; to check a database for them: `select count(*) from audit_event where table_name in ('history.label_map','history.quarantine') and (after ? 'label' or after ? 'raw');` (it must answer 0 on a production database, and the training instance, whose data are the fictitious twin, is the only place that may hold such rows).
 
 ## 6. Updating (by digest)
-CI builds on GitHub (`.github/workflows/build-image.yml`): lint, types, unit tests, then the image for `linux/amd64`, pushed to the private registry `ghcr.io/<owner>/kayas`; the job summary prints the **digest**. No Docker build on the server (a 2 GB VM was killed by `next build`).
+CI builds on GitHub (`.github/workflows/build-image.yml`): lint, types, unit and integration tests, then the image for `linux/amd64`, pushed to the private registry `ghcr.io/yafailal87/kayas`. The job summary prints the **digest**. The workflow can also be started from **Actions → Build and publish image → Run workflow**. No Docker build on the server (a 2 GB VM was killed by `next build`).
 ```
-./scripts/ops/deploy.sh <commit> ghcr.io/<owner>/kayas@sha256:<digest> linux/amd64 <run id>     # the four values of the CI job summary
+./scripts/ops/deploy.sh <commit> ghcr.io/yafailal87/kayas@sha256:<digest> linux/amd64 <run id>     # the four values of the CI job summary
 ./scripts/ops/deploy.sh --recover       # after an interrupted or failed deployment (the journal release/.deploy-journal says which)
 ```
 **Release checklist (before a digest is deployed):** (1) the commit's GitHub checks are green, **including `Integration tests (PostgreSQL 17)`** (GitHub branch protection is not available on this private repository's plan, so the equivalent is built into the workflow: `build-image.yml` runs the integration workflow and its image job `needs` it, so **a digest exists only for a commit whose integration tests passed**); (2) the FULL e2e suite (`NEXT_DIST_DIR=.next-e2e corepack pnpm exec playwright test`, about 40 minutes, run locally because CI does not run every spec) passed on THAT commit, with the log kept under `.logs/`; (3) `docs/REAL-DATA-GATES.md` has been re-read: a gate is closed only by evidence from the release or a disposable rehearsal, never by a green run; (4) the digest that is deployed is the one the build printed for that commit.

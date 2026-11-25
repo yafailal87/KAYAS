@@ -9,7 +9,7 @@ import {
   type Component,
   type PurchaseUnit,
 } from '../domain/component';
-import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
+import { inRequest, isMalformedId, isUniqueViolation, require as requirePermission } from './request';
 
 export type ComponentError = 'INVALID' | 'DUPLICATE_NAME' | 'NOT_FOUND';
 
@@ -51,7 +51,7 @@ const toUnit = (row: UnitRow): PurchaseUnit => ({
 });
 
 export async function listComponents(appPool: pg.Pool, actor: SessionUser): Promise<Component[]> {
-  await require(appPool, actor, 'components.read');
+  await requirePermission(appPool, actor, 'components.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<ComponentRow>(`select ${COMPONENT_COLUMNS} from component order by code`),
   );
@@ -59,7 +59,7 @@ export async function listComponents(appPool: pg.Pool, actor: SessionUser): Prom
 }
 
 export async function listPurchaseUnits(appPool: pg.Pool, actor: SessionUser): Promise<PurchaseUnit[]> {
-  await require(appPool, actor, 'components.read');
+  await requirePermission(appPool, actor, 'components.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<UnitRow>(
       `select ${UNIT_COLUMNS} from purchase_unit order by component_id, factor_to_base, label`,
@@ -80,7 +80,7 @@ export async function createComponent(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<Component, ComponentError>> {
-  await require(appPool, actor, 'components.write');
+  await requirePermission(appPool, actor, 'components.write');
   const parsed = parseComponentInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -106,7 +106,7 @@ export async function updateComponent(
   input: unknown,
   status?: Component['status'],
 ): Promise<Result<Component, ComponentError>> {
-  await require(appPool, actor, 'components.write');
+  await requirePermission(appPool, actor, 'components.write');
   const parsed = parseComponentInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -130,7 +130,7 @@ export async function createPurchaseUnit(
   componentId: string,
   input: unknown,
 ): Promise<Result<PurchaseUnit, ComponentError>> {
-  await require(appPool, actor, 'components.write');
+  await requirePermission(appPool, actor, 'components.write');
   const parsed = parsePurchaseUnitInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -155,7 +155,7 @@ export async function updatePurchaseUnit(
   label: unknown,
   status?: PurchaseUnit['status'],
 ): Promise<Result<PurchaseUnit, ComponentError>> {
-  await require(appPool, actor, 'components.write');
+  await requirePermission(appPool, actor, 'components.write');
   const parsed = parsePurchaseUnitInput({ label, factorToBase: 1 });
   if (!parsed.ok) return err('INVALID');
   try {

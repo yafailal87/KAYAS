@@ -161,7 +161,7 @@ Linux has no OS keychain for Docker by default: while logged in, the token sits 
 Record the approval and check the image. The check reads the **actual image**, not the source tree, and it fails by exit status (a printed list that nobody reads is not a check):
 
 ```
-./scripts/ops/approve-release.sh <commit> ghcr.io/aliescoobs-sudo/kayas@sha256:<digest> linux/amd64 <run id>
+./scripts/ops/approve-release.sh <commit> ghcr.io/aliescoobs-sudo/kayas@sha256:<digest> linux/amd64 <run id> --staging
 img=ghcr.io/aliescoobs-sudo/kayas@sha256:<digest>
 docker image inspect --format '{{.Os}}/{{.Architecture}}' "$img" | grep -qx 'linux/amd64' && echo "platform ok"
 docker run --rm --pull=never --entrypoint sh "$img" -c '
@@ -305,7 +305,7 @@ All services restart by themselves (`restart: unless-stopped`; Docker starts at 
 2. As `deploy`, in `/srv/kayas`: `git fetch origin` and verify the next commit exists (`git cat-file -e <next commit>^{commit}`) and is the approved one. Do not check it out yet.
 3. Pull the next private digest **now**: the registry login was removed after the last pull, so repeat the token handling of §8 (`docker login`, `docker pull ghcr.io/aliescoobs-sudo/kayas@sha256:<next digest>`, `docker logout`), then repeat the image content check of §8 on it.
 4. Only then discard the old data, still under the **old** approval (the wrappers need it): `./scripts/staging/reset.sh`.
-5. Replace the approval: `./scripts/ops/approve-release.sh <next commit> ghcr.io/aliescoobs-sudo/kayas@sha256:<next digest> linux/amd64 <run id> --replace`.
+5. Replace the approval: `./scripts/ops/approve-release.sh <next commit> ghcr.io/aliescoobs-sudo/kayas@sha256:<next digest> linux/amd64 <run id> --staging --replace`.
 6. `git checkout --detach <next commit>`, then `./scripts/staging/up.sh`.
 
 If step 2 or 3 fails, nothing has been deleted and the running release is untouched. **Never restore a database into staging**, and never point a real-data install at a staging volume.

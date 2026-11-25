@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 export interface OrderChainRow {
   orderId: string;
@@ -24,7 +24,7 @@ export interface OrderChainRow {
  * leaves the database, whoever asks. Newest delivery date first, 300 at most.
  */
 export async function getOrderChain(appPool: pg.Pool, actor: SessionUser): Promise<OrderChainRow[]> {
-  await require(appPool, actor, 'orders.chain');
+  await requirePermission(appPool, actor, 'orders.chain');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       order_id: string;

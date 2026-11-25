@@ -78,6 +78,13 @@ const envObject = z.object({
   LOOKUP_HMAC_KEY: base64Key32,
   // Where the encrypted content of stored documents (BL scans, supplier invoice photos) lives: outside any public path.
   FILE_STORE_DIR: z.string().min(1).default('file-store'),
+  SUPABASE_URL: z.url({ protocol: /^https$/, error: 'must be an HTTPS origin' }).optional(),
+  SUPABASE_SECRET_KEY: z.string().min(24).optional(),
+  SUPABASE_FILE_BUCKET: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]{2,62}$/)
+    .optional(),
+  CRON_SECRET: z.string().min(32).optional(),
   APP_BASE_URL: z.url({ protocol: /^https?$/, error: 'must be the http(s) origin the app is served from' }),
   BACKUP_AGE_RECIPIENT: z.string().startsWith('age1', { error: 'must be an age public key (age1…)' }),
   SIMULATION_ENABLED: flag,
@@ -148,6 +155,24 @@ const envObject = z.object({
 
 // AC-CLK-02: a simulated clock must never run in production or next to real data.
 const envSchema = envObject.superRefine((env, ctx) => {
+  const storageFields = ['SUPABASE_URL', 'SUPABASE_SECRET_KEY', 'SUPABASE_FILE_BUCKET'] as const;
+  if (storageFields.some((name) => env[name]) && storageFields.some((name) => !env[name])) {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['SUPABASE_FILE_BUCKET'],
+      message: 'configure all three Supabase storage variables',
+    });
+  }
+  if (env.SUPABASE_URL) {
+    const url = new URL(env.SUPABASE_URL);
+    if (url.href !== `${url.origin}/`) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SUPABASE_URL'],
+        message: 'must be an HTTPS origin without a path',
+      });
+    }
+  }
   if (env.SIMULATION_ENABLED && (env.NODE_ENV === 'production' || env.REAL_DATA)) {
     ctx.addIssue({
       code: 'custom',
@@ -341,6 +366,8 @@ export function secretValuesOf(env: Env): string[] {
   }
   if (env.AUTH_SECRETS) values.push(...parseAuthSecrets(env).map((secret) => secret.value));
   if (env.ANTHROPIC_API_KEY) values.push(env.ANTHROPIC_API_KEY);
+  if (env.SUPABASE_SECRET_KEY) values.push(env.SUPABASE_SECRET_KEY);
+  if (env.CRON_SECRET) values.push(env.CRON_SECRET);
   return values;
 }
 
@@ -350,11 +377,50 @@ export function secretValuesOf(env: Env): string[] {
  */
 export function loadEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
-  if (result.success) return result.data;
+  if (result.success) {
+    if (source.VERCEL === '1') assertVercelEnv(result.data, source);
+    return result.data;
+  }
 
   const problems = result.error.issues.map((issue) => {
     const name = String(issue.path[0] ?? '(root)');
     return issue.code === 'invalid_type' ? `${name}: missing` : `${name}: ${issue.message}`;
   });
   throw new Error(`Invalid environment configuration:\n  ${problems.join('\n  ')}`);
+}
+
+function assertVercelEnv(env: Env, source: Record<string, string | undefined>): void {
+  const fields = {
+    DATABASE_URL_APP: 'belgobeton_app',
+    DATABASE_URL_AUTH: 'belgobeton_auth',
+    DATABASE_URL_SYSTEM: 'belgobeton_system',
+  } as const;
+  const problems: string[] = [];
+  const origin = new URL(env.APP_BASE_URL);
+  if (origin.protocol !== 'https:' || origin.href !== `${origin.origin}/`) {
+    problems.push('APP_BASE_URL must be the HTTPS origin of this deployment.');
+  }
+  for (const field of Object.keys(fields) as (keyof typeof fields)[]) {
+    const user = decodeURIComponent(new URL(env[field]).username);
+    if (user.split('.')[0] !== fields[field]) problems.push(`${field} must use ${fields[field]}.`);
+  }
+  for (const field of [
+    'DATABASE_URL_HOSTED_ADMIN',
+    'DATABASE_URL_MIGRATOR',
+    'DATABASE_URL_BACKUP',
+    'DATABASE_URL_SEED',
+    'POSTGRES_SUPERUSER_PASSWORD',
+    'BACKUP_AGE_IDENTITY_FILE',
+  ]) {
+    if (source[field]) problems.push(`${field} belongs in the maintenance environment.`);
+  }
+  if (env.REAL_DATA && (source.VERCEL_ENV !== 'production' || env.APP_ENV !== 'production')) {
+    problems.push('REAL_DATA requires a production Vercel deployment and APP_ENV=production.');
+  }
+  if (!env.SUPABASE_URL || !env.SUPABASE_SECRET_KEY || !env.SUPABASE_FILE_BUCKET) {
+    problems.push(
+      'SUPABASE_URL, SUPABASE_SECRET_KEY and SUPABASE_FILE_BUCKET are required for the hosted file store.',
+    );
+  }
+  if (problems.length) throw new Error(`Invalid Vercel environment:\n  ${problems.join('\n  ')}`);
 }

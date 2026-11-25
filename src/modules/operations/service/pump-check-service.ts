@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 /**
  * T17 G10 (D243): the pump check. One door (pump_check: owner, app_admin, and the plant manager of his own plant) lists, per day and plant, the three things that do not add up:
@@ -32,7 +32,7 @@ export async function loadPumpCheck(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<PumpCheckRow[], PumpCheckError>> {
-  await require(appPool, actor, 'pump_check.read');
+  await requirePermission(appPool, actor, 'pump_check.read');
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;

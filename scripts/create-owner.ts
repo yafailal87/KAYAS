@@ -3,6 +3,7 @@
 //   corepack pnpm user:create-owner
 import { existsSync } from 'node:fs';
 import pg from 'pg';
+import { databaseConnectionOptions, hostedDatabaseTls } from '@/lib/db/connection-options';
 import { loadEnv } from '@/lib/env';
 import { BOOTSTRAP_ACTOR_ID, createAuth, createUser } from '@/modules/platform-security';
 import { createPrompt } from './prompt';
@@ -10,7 +11,7 @@ import { handleHelp } from './cli-help';
 
 handleHelp(import.meta.url);
 
-if (existsSync('.env.local')) process.loadEnvFile('.env.local');
+if (!hostedDatabaseTls() && existsSync('.env.local')) process.loadEnvFile('.env.local');
 const env = loadEnv(process.env);
 
 const prompt = createPrompt();
@@ -25,7 +26,10 @@ try {
   const password = await readSecret('Password (min 12 characters): ');
   if ((await readSecret('Repeat password: ')) !== password) throw new Error('Passwords do not match');
 
-  const authPool = new pg.Pool({ connectionString: env.DATABASE_URL_AUTH, max: 2 });
+  const authPool = new pg.Pool({
+    ...databaseConnectionOptions(env.DATABASE_URL_AUTH, hostedDatabaseTls()),
+    max: 2,
+  });
   try {
     const auth = createAuth({ authPool, env });
     await createUser(auth, authPool, {

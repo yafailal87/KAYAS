@@ -1,7 +1,12 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import type { FieldCipher } from '@/modules/master-data';
 
 // C3 (REQUIREMENTS-V1 §16.6, basic): pump coordination. A pumped pour needs a pump scheduled on site before any truck can be planned
@@ -43,7 +48,7 @@ export async function setOrderPumped(
   actor: SessionUser,
   input: { orderId: string; pumped: boolean } | { orderCode: string; pumped: boolean },
 ): Promise<Result<true, PumpError>> {
-  await require(appPool, actor, 'pumps.plan');
+  await requirePermission(appPool, actor, 'pumps.plan');
   const byCode = 'orderCode' in input;
   if (
     byCode
@@ -70,7 +75,7 @@ export async function schedulePumpJob(
   input: unknown,
   cipher: FieldCipher,
 ): Promise<Result<{ id: string }, PumpError>> {
-  await require(appPool, actor, 'pumps.plan');
+  await requirePermission(appPool, actor, 'pumps.plan');
   const p = scheduleSchema.safeParse(input);
   if (!p.success) return err('INVALID');
   const v = p.data;
@@ -103,7 +108,7 @@ export async function reschedulePumpJob(
   actor: SessionUser,
   input: { jobId: string; onSiteMin: number },
 ): Promise<Result<true, PumpError>> {
-  await require(appPool, actor, 'pumps.plan');
+  await requirePermission(appPool, actor, 'pumps.plan');
   if (!z.uuid().safeParse(input.jobId).success || !minute.safeParse(input.onSiteMin).success)
     return err('INVALID');
   try {
@@ -121,7 +126,7 @@ export async function resolvePumpConflict(
   actor: SessionUser,
   conflictId: string,
 ): Promise<Result<true, PumpError>> {
-  await require(appPool, actor, 'pumps.plan');
+  await requirePermission(appPool, actor, 'pumps.plan');
   if (!z.uuid().safeParse(conflictId).success) return err('NOT_FOUND');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
@@ -178,7 +183,7 @@ export async function listPumpOptions(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<{ pumps: PumpOption[]; operators: PumpOption[] }> {
-  await require(appPool, actor, 'pumps.read');
+  await requirePermission(appPool, actor, 'pumps.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ kind: 'pump' | 'operator'; id: string; code: string; label: string }>(
       'select * from public.pump_options()',
@@ -194,7 +199,7 @@ export async function getPumpDay(
   actor: SessionUser,
   date: string,
 ): Promise<{ board: PumpBoardRow[]; waiting: PumpWaitingRow[]; conflicts: PumpConflictRow[] }> {
-  await require(appPool, actor, 'pumps.read');
+  await requirePermission(appPool, actor, 'pumps.read');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { board: [], waiting: [], conflicts: [] };
   return inRequest(appPool, actor, async (tx) => {
     const board = await tx.query<{

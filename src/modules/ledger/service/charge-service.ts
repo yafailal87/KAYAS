@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { parseCentimes } from '@/lib/money';
 import { err, ok, type Result } from '@/lib/result';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 /**
  * The charges register (T19 item 6, D245, D247). Every rule lives in the doors (migration 0244): who may record, who may validate or approve, that nobody
@@ -72,7 +72,7 @@ async function run<T>(
 }
 
 export async function recordCharge(appPool: pg.Pool, actor: SessionUser, input: unknown) {
-  await require(appPool, actor, 'charges.write');
+  await requirePermission(appPool, actor, 'charges.write');
   const p = recordSchema.safeParse(input);
   if (!p.success || p.data.ht + p.data.vat <= 0) return err<ChargeError>('INVALID');
   const v = p.data;
@@ -86,7 +86,7 @@ export async function recordCharge(appPool: pg.Pool, actor: SessionUser, input: 
 }
 
 export async function decideCharge(appPool: pg.Pool, actor: SessionUser, input: unknown) {
-  await require(appPool, actor, 'charges.decide');
+  await requirePermission(appPool, actor, 'charges.decide');
   const p = z
     .object({
       id: z.uuid(),
@@ -106,7 +106,7 @@ export async function decideCharge(appPool: pg.Pool, actor: SessionUser, input: 
 }
 
 export async function markChargePaid(appPool: pg.Pool, actor: SessionUser, input: unknown) {
-  await require(appPool, actor, 'charges.write');
+  await requirePermission(appPool, actor, 'charges.write');
   const p = z.object({ id: z.uuid() }).safeParse(input);
   if (!p.success) return err<ChargeError>('INVALID');
   return run(appPool, actor, async (tx) => {
@@ -116,7 +116,7 @@ export async function markChargePaid(appPool: pg.Pool, actor: SessionUser, input
 }
 
 export async function addChargeDocument(appPool: pg.Pool, actor: SessionUser, input: unknown) {
-  await require(appPool, actor, 'charges.write');
+  await requirePermission(appPool, actor, 'charges.write');
   const p = z.object({ id: z.uuid(), ref: z.string().trim().min(1).max(80) }).safeParse(input);
   if (!p.success) return err<ChargeError>('INVALID');
   return run(appPool, actor, async (tx) => {
@@ -131,7 +131,11 @@ export async function listCharges(
   range: { from?: string | null; to?: string | null } = {},
 ): Promise<ChargeView[]> {
   // the Responsable reads only what waits for its validation (the door filters); the others read the register
-  await require(appPool, actor, can(actor.role, 'charges.read') ? 'charges.read' : 'charges.decide');
+  await requirePermission(
+    appPool,
+    actor,
+    can(actor.role, 'charges.read') ? 'charges.read' : 'charges.decide',
+  );
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Record<string, string | boolean | null>>(
       `select o_id, to_char(o_date, 'YYYY-MM-DD') d, o_beneficiary, o_category, o_ht::text ht, o_vat::text vat, o_ttc::text ttc, o_mode, o_status, o_level,

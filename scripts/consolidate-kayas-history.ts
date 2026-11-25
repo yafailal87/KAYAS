@@ -1,3 +1,5 @@
+// Consolidates the prepared delivery and sales data into one KAYAS history file.
+// node scripts/consolidate-kayas-history.ts <livraisons.json> <ventes.json> <sortie.json> [reprise-octobre.json]
 import { createHash } from 'node:crypto';
 import { lstatSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -13,6 +15,9 @@ import {
   type KayasHistoryDocument,
 } from '../src/lib/kayas-history.ts';
 import { localPilotReviewSchema, type LocalPilotReview } from '../src/lib/local-pilot-review.ts';
+import { handleHelp } from './cli-help.ts';
+
+handleHelp(import.meta.url);
 
 const count = z.int().nonnegative();
 const kinds = ['quote', 'order', 'invoice', 'payment'] as const;

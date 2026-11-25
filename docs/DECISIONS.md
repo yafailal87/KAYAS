@@ -1,5 +1,7 @@
 # DECISIONS.md — KAYAS
 
+**Hébergement KAYAS, 25 novembre 2026.** La cible retenue pour le CRM est Vercel avec PostgreSQL et le stockage privé dans Supabase. Le [guide Vercel et Supabase](VERCEL-SUPABASE.md) décrit cette procédure. La décision 250 correspond à la procédure historique sur VPS. Le passage aux données réelles requiert les preuves de mise en service et de localisation applicables au projet retenu.
+
 > **Formerly BELGOBETON.** The product was renamed KAYAS on 8 Nov 2026 (decision 204). The decisions below are history and keep the old name where they used it.
 
 Legend: ✅ confirmed by Ali · 🟡 assumption (reasonable default, revisit with real data) · ⛔ superseded

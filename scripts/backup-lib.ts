@@ -2,7 +2,8 @@
 // Ops tooling, not app runtime: used by scripts/backup.ts, scripts/restore-test.ts and scripts/backup-verify.ts.
 //
 // One backup is ONE SET under one timestamp:
-//   <stamp>.sql.age            the database (pg_dump, sealed with the age public key)
+//   <stamp>.sql.age            the standalone database (pg_dump plain format, sealed with the age public key)
+//   <stamp>.dump.age           the hosted CRM schemas (pg_dump custom format, sealed with the age public key)
 //   <stamp>.files.tar.age      the stored documents (BL scans, supplier invoice photos), sealed the same way
 //   <stamp>.audit-anchor.json  the manifest: both artifacts with sha256 and size, the file count, the audit anchor.
 //                              Written LAST and atomically, so a set without a manifest is incomplete and is never pulled.
@@ -15,13 +16,16 @@ import {
   createPrivateKey,
   createPublicKey,
   generateKeyPairSync,
+  randomUUID,
   sign as edSign,
   verify as edVerify,
 } from 'node:crypto';
 import {
   chmodSync,
+  copyFileSync,
   createReadStream,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -33,9 +37,11 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import pg from 'pg';
 import { parseKeyring } from '../src/lib/crypto/keyring';
-import { createDiskStore } from '../src/lib/files/store';
+import { databaseConnectionOptions } from '../src/lib/db/connection-options';
+import { createDiskStore, STORED_FILE_ID } from '../src/lib/files/store';
 import { realClock } from '../src/modules/clock';
 import { verifyAuditChain } from '../src/modules/platform-security/service/audit-chain';
 import { MIGRATIONS_FOLDER } from './db-migrate';
@@ -52,6 +58,8 @@ export interface AuditAnchor {
   schema: 2;
   createdAt: string;
   database: string;
+  /** Absent in standalone backups. Hosted archives keep ownership and grants for recovery. */
+  databaseFormat?: 'pg-custom';
   artifacts: { database: BackupArtifact; files: BackupArtifact };
   /** Stored documents in the archive. */
   fileCount: number;
@@ -69,6 +77,31 @@ export interface RestoreReport {
 export const MANIFEST_SUFFIX = '.audit-anchor.json';
 export const RECEIPT_SUFFIX = '.pull-receipt.json';
 export const RECEIPT_SIG_SUFFIX = '.pull-receipt.sig';
+const HOSTED_SCHEMAS = ['public', 'ctx', 'audit', 'finance', 'history', 'drizzle'] as const;
+
+const STORED_FILES_QUERY = `select id::text, sha256, size_bytes from public.delivery_file
+  union all select id::text, sha256, size_bytes from public.supplier_invoice_file
+  union all select id::text, sha256, size_bytes from public.receipt_arrival_file
+  union all select id::text, sha256, size_bytes from public.driver_bl_photo`;
+
+type StoredFile = { id: string; sha256: string; size_bytes: number };
+
+function hostedBackupUrl(value: string): URL {
+  const url = new URL(value);
+  const user = decodeURIComponent(url.username);
+  if (
+    !['postgres:', 'postgresql:'].includes(url.protocol) ||
+    !/^belgobeton_backup(?:\.[a-z0-9]+)?$/.test(user) ||
+    !url.password ||
+    !url.hostname ||
+    !/^\/[^/]+$/.test(url.pathname)
+  ) {
+    throw new Error('Hosted backups require a dedicated belgobeton_backup PostgreSQL login.');
+  }
+  if (url.port === '6543') throw new Error('Use a direct or session URL for the hosted backup.');
+  url.search = '';
+  return url;
+}
 
 /**
  * Connection settings for a libpq tool: the password goes through PGPASSWORD, never the command line. GSS encryption
@@ -123,6 +156,26 @@ export function countStoreFiles(dir: string): number {
   return n;
 }
 
+function countHostedMirrorFiles(dir: string): number {
+  let count = 0;
+  for (const shard of readdirSync(dir, { withFileTypes: true })) {
+    if (!shard.isDirectory() || !/^[0-9a-f]{2}$/.test(shard.name))
+      throw new Error('FILE_STORE_DIR must contain only the exported sealed bucket mirror.');
+    for (const file of readdirSync(join(dir, shard.name), { withFileTypes: true })) {
+      const id = file.name.slice(0, -4);
+      if (
+        !file.isFile() ||
+        !file.name.endsWith('.bin') ||
+        !STORED_FILE_ID.test(id) ||
+        !id.startsWith(shard.name)
+      )
+        throw new Error('Unexpected file in the sealed bucket mirror.');
+      count++;
+    }
+  }
+  return count;
+}
+
 /** Writes `bytes` to `<file>.partial` then renames: a reader never sees a half-written file. */
 function writeAtomic(file: string, bytes: string, mode: number): void {
   writeFileSync(`${file}.partial`, bytes, { mode });
@@ -137,84 +190,141 @@ export async function createBackup(options: {
   dir: string;
   /** The real file store (a missing directory fails the backup). */
   fileStoreDir: string;
+  /** Dump only the KAYAS schemas and check the freshly exported bucket mirror against the dump snapshot. */
+  hosted?: boolean;
   ageBin?: string;
 }): Promise<{ manifestFile: string; manifest: AuditAnchor; files: string[] }> {
   const age = options.ageBin ?? 'age';
   requireTool(age, 'install age (macOS: brew install age; Debian/Ubuntu: apt install age)');
   requireTool('pg_dump', 'install the PostgreSQL client tools (pg_dump, psql)');
   requireTool('tar', 'tar is required to archive the stored documents');
-  const fileCountBefore = countStoreFiles(options.fileStoreDir); // fails early on a wrong path
+  const countFiles = options.hosted ? countHostedMirrorFiles : countStoreFiles;
+  const fileCountBefore = countFiles(options.fileStoreDir);
 
   // 0750 with the group of the directory (setgid, see scripts/ops/init-host.sh): the pull account can read, never write.
   mkdirSync(options.dir, { recursive: true, mode: 0o750 });
   const stamp = realClock.now().toISOString().replace(/[:.]/g, '-');
-  const dbFile = join(options.dir, `${stamp}.sql.age`);
+  const dbFile = join(options.dir, `${stamp}.${options.hosted ? 'dump' : 'sql'}.age`);
   const filesFile = join(options.dir, `${stamp}.files.tar.age`);
   const manifestFile = join(options.dir, `${stamp}${MANIFEST_SUFFIX}`);
-  const database = new URL(options.backupUrl).pathname.slice(1);
-
-  // Anchor first: every event up to it is in the dump; later ones may be too.
-  const pool = new pg.Pool({ connectionString: options.backupUrl, max: 1 });
-  let last: { id: string; hash: string } | undefined;
-  let count = 0;
+  const url = options.hosted ? hostedBackupUrl(options.backupUrl) : new URL(options.backupUrl);
+  const database = url.pathname.slice(1);
+  const client = new pg.Client(databaseConnectionOptions(url.href, Boolean(options.hosted)));
+  // pg_dump also reports an error if its transaction cannot import a disconnected session's snapshot.
+  client.on('error', () => undefined);
+  const partials = [`${dbFile}.partial`, `${filesFile}.partial`, `${manifestFile}.partial`];
+  let caDir: string | undefined;
+  let closed = false;
   try {
-    const latest = await pool.query<{ id: string; hash: string }>(
-      `select id::text, encode(hash, 'hex') as hash from audit_event order by id desc limit 1`,
+    await client.connect();
+    let dumpOptions = ['--format=plain'];
+    if (options.hosted) {
+      const { rows } = await client.query<{ safe: boolean }>(
+        `select current_user = 'belgobeton_backup' and rolbypassrls
+                  and not (rolsuper or rolcreaterole or rolcreatedb or rolreplication)
+                  and not exists (select 1 from pg_auth_members where member = pg_roles.oid)
+                  and current_setting('default_transaction_read_only') = 'on' as safe
+             from pg_roles where rolname = current_user`,
+      );
+      if (!rows[0]?.safe)
+        throw new Error('The hosted backup login must be a non-admin read-only BYPASSRLS role.');
+      await client.query('begin isolation level repeatable read read only');
+      const { rows: snapshot } = await client.query<{ id: string }>('select pg_export_snapshot() as id');
+      const expected = await client.query<StoredFile>(STORED_FILES_QUERY);
+      const missing = expected.rows.filter(({ id }) => {
+        const path = join(options.fileStoreDir, id.slice(0, 2), `${id}.bin`);
+        return !lstatSync(path, { throwIfNoEntry: false })?.isFile();
+      }).length;
+      if (missing)
+        throw new Error(
+          `Export a fresh hosted file-store mirror. It is missing ${missing} referenced files.`,
+        );
+      dumpOptions = [
+        '--format=custom',
+        '--strict-names',
+        '--no-large-objects',
+        '--no-publications',
+        '--no-subscriptions',
+        `--snapshot=${snapshot[0]!.id}`,
+        ...HOSTED_SCHEMAS.map((schema) => `--schema=${schema}`),
+      ];
+      let ca = 'system';
+      if (process.env.KAYAS_DATABASE_CA) {
+        caDir = mkdtempSync(join(tmpdir(), 'kayas-backup-ca-'));
+        ca = join(caDir, 'root.crt');
+        writeFileSync(ca, process.env.KAYAS_DATABASE_CA.replaceAll('\\n', '\n'), { mode: 0o600 });
+      }
+      url.searchParams.set('sslmode', 'verify-full');
+      url.searchParams.set('sslrootcert', ca);
+      url.searchParams.set('connect_timeout', '10');
+    }
+
+    // Standalone anchors precede the dump. A hosted anchor and all its referenced objects share the exported snapshot.
+    const latest = await client.query<{ id: string; hash: string }>(
+      `select id::text, encode(hash, 'hex') as hash from public.audit_event order by id desc limit 1`,
     );
-    last = latest.rows[0];
-    const counted = await pool.query<{ n: number }>(`select count(*)::int as n from audit_event`);
-    count = counted.rows[0]?.n ?? 0;
-  } finally {
-    await pool.end();
-  }
-
-  const partials: string[] = [];
-  try {
-    // Database first, documents second: a file is written before the row that points to it, so the archive holds a file for every
-    // row of the dump (it may hold a few more).
-    const conn = libpq(options.backupUrl);
-    const dump = spawn('pg_dump', [...conn.args, '--format=plain', '--quote-all-identifiers'], {
+    const counted = await client.query<{ n: number }>(`select count(*)::int as n from public.audit_event`);
+    if (!options.hosted) {
+      await client.end();
+      closed = true;
+    }
+    const conn = libpq(url.href);
+    const dump = spawn('pg_dump', [...conn.args, ...dumpOptions, '--quote-all-identifiers'], {
       env: conn.env,
     });
-    partials.push(`${dbFile}.partial`);
     const sealDb = spawn(age, ['-r', options.recipient, '-o', `${dbFile}.partial`], {
       stdio: ['pipe', 'ignore', 'pipe'],
     });
-    dump.stdout.pipe(sealDb.stdin);
-    await Promise.all([run(dump, 'pg_dump'), run(sealDb, 'age (database)')]);
+    await Promise.all([
+      run(dump, 'pg_dump'),
+      run(sealDb, 'age (database)'),
+      pipeline(dump.stdout, sealDb.stdin),
+    ]);
     renameSync(`${dbFile}.partial`, dbFile);
+    if (options.hosted) {
+      await client.end();
+      closed = true;
+    }
 
     const tar = spawn('tar', ['-C', options.fileStoreDir, '-cf', '-', '.'], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
-    partials.push(`${filesFile}.partial`);
     const sealFiles = spawn(age, ['-r', options.recipient, '-o', `${filesFile}.partial`], {
       stdio: ['pipe', 'ignore', 'pipe'],
     });
-    tar.stdout.pipe(sealFiles.stdin);
-    await Promise.all([run(tar, 'tar (documents)'), run(sealFiles, 'age (documents)')]);
+    await Promise.all([
+      run(tar, 'tar (documents)'),
+      run(sealFiles, 'age (documents)'),
+      pipeline(tar.stdout!, sealFiles.stdin),
+    ]);
     renameSync(`${filesFile}.partial`, filesFile);
+    for (const f of [dbFile, filesFile]) chmodSync(f, 0o640);
+    const fileCountAfter = countFiles(options.fileStoreDir);
+    if (options.hosted && fileCountAfter !== fileCountBefore)
+      throw new Error('The hosted file-store mirror changed during backup. Export the mirror again.');
+    const manifest: AuditAnchor = {
+      schema: 2,
+      createdAt: realClock.now().toISOString(),
+      database,
+      ...(options.hosted ? { databaseFormat: 'pg-custom' as const } : {}),
+      artifacts: {
+        database: { file: dbFile.split('/').pop()!, ...(await sha256File(dbFile)) },
+        files: { file: filesFile.split('/').pop()!, ...(await sha256File(filesFile)) },
+      },
+      fileCount: Math.max(fileCountBefore, fileCountAfter),
+      lastEventId: latest.rows[0]?.id ?? null,
+      lastHash: latest.rows[0]?.hash ?? null,
+      counts: { audit_event: counted.rows[0]?.n ?? 0 },
+    };
+    writeAtomic(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, 0o640);
+    return { manifestFile, manifest, files: [dbFile, filesFile, manifestFile] };
   } catch (error) {
     for (const f of [...partials, dbFile, filesFile]) rmSync(f, { force: true });
     throw error;
+  } finally {
+    if (!closed) await client.end();
+    if (caDir) rmSync(caDir, { recursive: true, force: true });
   }
-
-  for (const f of [dbFile, filesFile]) chmodSync(f, 0o640);
-  const manifest: AuditAnchor = {
-    schema: 2,
-    createdAt: realClock.now().toISOString(),
-    database,
-    artifacts: {
-      database: { file: dbFile.split('/').pop()!, ...(await sha256File(dbFile)) },
-      files: { file: filesFile.split('/').pop()!, ...(await sha256File(filesFile)) },
-    },
-    fileCount: Math.max(fileCountBefore, countStoreFiles(options.fileStoreDir)),
-    lastEventId: last?.id ?? null,
-    lastHash: last?.hash ?? null,
-    counts: { audit_event: count },
-  };
-  writeAtomic(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`, 0o640);
-  return { manifestFile, manifest, files: [dbFile, filesFile, manifestFile] };
 }
 
 export function readManifest(file: string): AuditAnchor {
@@ -223,6 +333,8 @@ export function readManifest(file: string): AuditAnchor {
     throw new Error(
       'This is an old backup manifest without the stored documents: it cannot be restored as a complete backup.',
     );
+  if (m.databaseFormat !== undefined && m.databaseFormat !== 'pg-custom')
+    throw new Error('Unsupported database archive format.');
   return m as AuditAnchor;
 }
 
@@ -430,7 +542,14 @@ export async function ingestSets(options: {
     .sort();
   for (const name of sets.slice(0, Math.max(0, sets.length - options.keep))) {
     const base = name.slice(0, -MANIFEST_SUFFIX.length);
-    for (const suffix of ['.sql.age', '.files.tar.age', MANIFEST_SUFFIX, RECEIPT_SUFFIX, RECEIPT_SIG_SUFFIX])
+    for (const suffix of [
+      '.sql.age',
+      '.dump.age',
+      '.files.tar.age',
+      MANIFEST_SUFFIX,
+      RECEIPT_SUFFIX,
+      RECEIPT_SIG_SUFFIX,
+    ])
       rmSync(join(options.store, `${base}${suffix}`), { force: true });
   }
   return { ok: problems.length === 0, problems, newest, added };
@@ -438,8 +557,8 @@ export async function ingestSets(options: {
 
 function copyAtomic(from: string, to: string): void {
   const temp = `${to}.incoming`;
-  const bytes = readFileSync(from);
-  writeFileSync(temp, bytes, { mode: 0o600 });
+  copyFileSync(from, temp);
+  chmodSync(temp, 0o600);
   renameSync(temp, to);
 }
 
@@ -464,7 +583,6 @@ export async function restoreCheck(options: {
 }): Promise<RestoreReport> {
   const age = options.ageBin ?? 'age';
   requireTool(age, 'install age (macOS: brew install age; Debian/Ubuntu: apt install age)');
-  requireTool('psql', 'install the PostgreSQL client tools (pg_dump, psql)');
   requireTool('tar', 'tar is required to open the stored documents');
 
   const checks: RestoreReport['checks'] = [];
@@ -478,11 +596,13 @@ export async function restoreCheck(options: {
     return done();
   }
 
+  const hosted = manifest.databaseFormat === 'pg-custom';
+  requireTool(hosted ? 'pg_restore' : 'psql', 'install the PostgreSQL client tools');
   if (options.publicKeyFile) {
     const receipt = verifyReceipt(options.manifestFile, options.publicKeyFile);
     checks.push({ name: 'independent signature (pull receipt)', ok: receipt.ok, detail: receipt.detail });
     if (!receipt.ok) return done();
-  } else if (options.allowUnsigned) {
+  } else if (options.allowUnsigned && !hosted) {
     checks.push({ name: 'independent signature (pull receipt)', ok: true, detail: 'SKIPPED (development)' });
   } else {
     checks.push({
@@ -502,25 +622,46 @@ export async function restoreCheck(options: {
   if (!verified.ok) return done();
   const dir = join(options.manifestFile, '..');
 
-  const admin = new pg.Client({ connectionString: options.adminUrl });
+  const adminUrl = new URL(options.adminUrl);
+  if (hosted) {
+    if (!['127.0.0.1', 'localhost', '[::1]'].includes(adminUrl.hostname) || adminUrl.pathname !== '/postgres')
+      throw new Error('Restore a hosted set on an isolated PostgreSQL instance on this machine.');
+    adminUrl.search = '';
+  }
+  const admin = new pg.Client({ connectionString: adminUrl.href });
   await admin.connect();
-  const scratchUrl = new URL(options.adminUrl);
-  scratchUrl.pathname = `/${RESTORE_TEST_DATABASE}`;
+  const scratchName = hosted ? `kayas_restore_${randomUUID().replaceAll('-', '')}` : RESTORE_TEST_DATABASE;
+  const scratchDatabase = admin.escapeIdentifier(scratchName);
+  const scratchUrl = new URL(adminUrl);
+  scratchUrl.pathname = `/${scratchName}`;
   const scratchDir = mkdtempSync(join(tmpdir(), 'kayas-restore-'));
+  let created = false;
   try {
-    await admin.query(`drop database if exists "${RESTORE_TEST_DATABASE}" with (force)`);
-    await admin.query(`create database "${RESTORE_TEST_DATABASE}" owner belgobeton_migrator`);
+    if (!hosted) await admin.query(`drop database if exists ${scratchDatabase} with (force)`);
+    await admin.query(
+      `create database ${scratchDatabase} owner belgobeton_migrator${hosted ? ' template template0' : ''}`,
+    );
+    created = true;
 
     try {
       const conn = libpq(scratchUrl.toString());
       const open = spawn(age, ['-d', '-i', options.identityFile], { stdio: ['pipe', 'pipe', 'pipe'] });
-      const load = spawn('psql', [...conn.args, '-v', 'ON_ERROR_STOP=1', '--quiet'], {
+      const loader = hosted ? 'pg_restore' : 'psql';
+      // Even template0 contains the public schema. The hosted dump may recreate it, so let
+      // pg_restore clear existing objects in this newly allocated scratch database.
+      const flags = hosted
+        ? ['--clean', '--if-exists', '--no-owner', '--no-privileges', '--exit-on-error']
+        : ['-X', '-v', 'ON_ERROR_STOP=1', '--quiet'];
+      const load = spawn(loader, [...conn.args, ...flags], {
         env: conn.env,
         stdio: ['pipe', 'ignore', 'pipe'],
       });
-      createReadStream(join(dir, manifest.artifacts.database.file)).pipe(open.stdin!);
-      open.stdout!.pipe(load.stdin!);
-      await Promise.all([run(open, 'age -d (database)'), run(load, 'psql')]);
+      await Promise.all([
+        run(open, 'age -d (database)'),
+        run(load, loader),
+        pipeline(createReadStream(join(dir, manifest.artifacts.database.file)), open.stdin!),
+        pipeline(open.stdout!, load.stdin!),
+      ]);
       checks.push({ name: 'decrypt and restore the database', ok: true });
     } catch (error) {
       checks.push({ name: 'decrypt and restore the database', ok: false, detail: (error as Error).message });
@@ -530,9 +671,12 @@ export async function restoreCheck(options: {
     try {
       const open = spawn(age, ['-d', '-i', options.identityFile], { stdio: ['pipe', 'pipe', 'pipe'] });
       const untar = spawn('tar', ['-xf', '-', '-C', scratchDir], { stdio: ['pipe', 'ignore', 'pipe'] });
-      createReadStream(join(dir, manifest.artifacts.files.file)).pipe(open.stdin!);
-      open.stdout!.pipe(untar.stdin!);
-      await Promise.all([run(open, 'age -d (documents)'), run(untar, 'tar -x')]);
+      await Promise.all([
+        run(open, 'age -d (documents)'),
+        run(untar, 'tar -x'),
+        pipeline(createReadStream(join(dir, manifest.artifacts.files.file)), open.stdin!),
+        pipeline(open.stdout!, untar.stdin!),
+      ]);
       const n = countStoreFiles(scratchDir);
       checks.push({
         name: 'stored documents restored',
@@ -544,7 +688,9 @@ export async function restoreCheck(options: {
       return done();
     }
 
-    if (!options.fieldKeys) {
+    const fileHashes = new Map<string, { sha256: string; size_bytes: number }>();
+    const keys = options.fieldKeys ? parseKeyring(options.fieldKeys) : null;
+    if (!keys) {
       checks.push({
         name: 'stored documents open with the escrowed keys',
         ok: false,
@@ -552,12 +698,13 @@ export async function restoreCheck(options: {
           'set FIELD_ENCRYPTION_KEYS from the key escrow: the age key alone does not open the documents',
       });
     } else {
-      const store = createDiskStore(scratchDir, parseKeyring(options.fieldKeys));
+      const store = createDiskStore(scratchDir, keys);
       let opened = 0;
       let bad = 0;
       for (const id of await store.ids()) {
         try {
-          await store.get(id);
+          const bytes = await store.get(id);
+          if (hosted) fileHashes.set(id, { sha256: hashOf(bytes), size_bytes: bytes.length });
           opened += 1;
         } catch {
           bad += 1;
@@ -565,7 +712,7 @@ export async function restoreCheck(options: {
       }
       checks.push({
         name: 'stored documents open with the escrowed keys',
-        ok: bad === 0,
+        ok: bad === 0 && (!hosted || opened === manifest.fileCount),
         detail: `${opened} opened, ${bad} failed`,
       });
     }
@@ -611,13 +758,53 @@ export async function restoreCheck(options: {
         ok: anchored,
         detail: `event ${manifest.lastEventId ?? '(none)'}`,
       });
+      if (hosted && keys) {
+        const { rows } = await db.query<StoredFile>(STORED_FILES_QUERY);
+        const mismatches = rows.filter(({ id, sha256, size_bytes }) => {
+          const restored = fileHashes.get(id);
+          return restored?.sha256 !== sha256 || restored.size_bytes !== size_bytes;
+        }).length;
+        checks.push({
+          name: 'restored files match database metadata',
+          ok: mismatches === 0,
+          detail: `${rows.length - mismatches}/${rows.length}`,
+        });
+        const { rows: originals } = await db.query<{ sha256: string; min: number; max: number }>(
+          `select sha256, min(byte_size) as min, max(byte_size) as max
+             from history.original_file group by sha256`,
+        );
+        let opened = 0;
+        for (const { sha256, min, max } of originals) {
+          const { rows } = await db.query<{ sealed: Buffer }>(
+            'select sealed from history.original_blob where sha256 = $1',
+            [sha256],
+          );
+          try {
+            const bytes = keys.decryptBytes(
+              rows[0]!.sealed,
+              Buffer.from(`history.original:${sha256}`, 'utf8'),
+            );
+            if (bytes.length === min && bytes.length === max && hashOf(bytes) === sha256) opened++;
+          } catch {
+            // A corrupt or missing original remains outside the verified count.
+          }
+        }
+        checks.push({
+          name: 'historical originals open with the escrowed keys',
+          ok: opened === originals.length,
+          detail: `${opened}/${originals.length}`,
+        });
+      }
     } finally {
       await db.end();
     }
     return done();
   } finally {
     rmSync(scratchDir, { recursive: true, force: true });
-    await admin.query(`drop database if exists "${RESTORE_TEST_DATABASE}" with (force)`);
-    await admin.end();
+    try {
+      if (created) await admin.query(`drop database if exists ${scratchDatabase} with (force)`);
+    } finally {
+      await admin.end();
+    }
   }
 }

@@ -8,7 +8,7 @@ import {
   instrumentFailure,
   parseDepositInput,
 } from '@/modules/ledger';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import {
   alertKey,
   type CashOption,
@@ -114,7 +114,7 @@ export async function applyOption(
     renderDrafts: (drafts: DraftSpec[]) => string;
   },
 ): Promise<Result<AppliedDecision, ApplyError>> {
-  await require(appPool, actor, 'cash.decide');
+  await requirePermission(appPool, actor, 'cash.decide');
   const parsed = applySchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;
@@ -194,7 +194,7 @@ export interface DecisionView {
 
 /** The decisions taken, newest first (owner and support read). */
 export async function listDecisions(appPool: pg.Pool, actor: SessionUser): Promise<DecisionView[]> {
-  await require(appPool, actor, 'cash.read');
+  await requirePermission(appPool, actor, 'cash.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;

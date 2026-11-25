@@ -8,7 +8,7 @@ import {
   isMalformedId,
   isUniqueViolation,
   parameterOrDefault,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import {
@@ -376,7 +376,7 @@ export async function getDispatchDay(
   /** The business day: from today on, the orders overdue in the last two weeks and still to load are planned with the day's. */
   deps: { today?: string; plantId?: string | null } = {},
 ): Promise<Result<DispatchDay, 'INVALID'>> {
-  await require(appPool, actor, 'dispatch.read');
+  await requirePermission(appPool, actor, 'dispatch.read');
   if (!isRealDate(date)) return err('INVALID');
   return ok(
     await inRequest(appPool, actor, async (tx) => ({
@@ -411,7 +411,7 @@ export async function saveDispatch(
   input: unknown,
   deps: { today?: string } = {},
 ): Promise<Result<SavedDispatch, DispatchError>> {
-  await require(appPool, actor, 'dispatch.write');
+  await requirePermission(appPool, actor, 'dispatch.write');
   const parsed = parseDispatchInput(input);
   if (!parsed.ok) return err('INVALID');
   const { date, rotations: wanted, overlapReason } = parsed.value;
@@ -593,7 +593,7 @@ export async function reassignTrip(
   },
   deps: { today?: string } = {},
 ): Promise<Result<ReassignedTrip, DispatchError>> {
-  await require(appPool, actor, 'dispatch.write');
+  await requirePermission(appPool, actor, 'dispatch.write');
   const reason = input.reason?.trim() ?? '';
   if (reason.length < 3 || reason.length > 500) return err('INVALID');
   try {
@@ -671,7 +671,7 @@ export async function postponeTrip(
   actor: SessionUser,
   input: { tripId: string; reason: string },
 ): Promise<Result<true, DispatchError>> {
-  await require(appPool, actor, 'dispatch.write');
+  await requirePermission(appPool, actor, 'dispatch.write');
   const reason = input.reason?.trim() ?? '';
   if (reason.length < 3 || reason.length > 500) return err('INVALID');
   try {
@@ -716,7 +716,7 @@ export interface DriverRow {
 }
 
 export async function listDrivers(appPool: pg.Pool, actor: SessionUser): Promise<DriverRow[]> {
-  await require(appPool, actor, 'dispatch.read');
+  await requirePermission(appPool, actor, 'dispatch.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<DriverRow>(`select id, code, name, status from driver order by code`),
   );
@@ -729,7 +729,7 @@ export async function createDriver(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<DriverRow, 'INVALID' | 'CONFLICT'>> {
-  await require(appPool, actor, 'drivers.write');
+  await requirePermission(appPool, actor, 'drivers.write');
   const parsed = parseDriverInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -758,7 +758,7 @@ export async function archiveDriver(
   actor: SessionUser,
   driverId: string,
 ): Promise<Result<true, 'NOT_FOUND'>> {
-  await require(appPool, actor, 'drivers.write');
+  await requirePermission(appPool, actor, 'drivers.write');
   try {
     const { rowCount } = await inRequest(appPool, actor, (tx) =>
       tx.query(`update driver set status = 'archived' where id = $1 and status = 'active'`, [driverId]),
@@ -782,7 +782,7 @@ export async function listTruckDefaultDrivers(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<TruckDefaultDriver[]> {
-  await require(appPool, actor, 'dispatch.read');
+  await requirePermission(appPool, actor, 'dispatch.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ id: string; code: string; status: 'active' | 'archived'; default_driver_id: string | null }>(
       `select id, code, status, default_driver_id from truck order by code`,
@@ -799,7 +799,7 @@ export async function setTruckDefaultDriver(
   actor: SessionUser,
   input: { truckId: string; driverId: string | null },
 ): Promise<Result<true, 'NOT_FOUND' | 'INVALID'>> {
-  await require(appPool, actor, 'drivers.write');
+  await requirePermission(appPool, actor, 'drivers.write');
   try {
     const { rowCount } = await inRequest(appPool, actor, (tx) =>
       tx.query(`update truck set default_driver_id = $2 where id = $1`, [input.truckId, input.driverId]),
@@ -842,7 +842,7 @@ export async function getOfficeDispatch(
   actor: SessionUser,
   date: string,
 ): Promise<Result<OfficeRotation[], 'INVALID'>> {
-  await require(appPool, actor, 'dispatch.read_office');
+  await requirePermission(appPool, actor, 'dispatch.read_office');
   if (!isRealDate(date)) return err('INVALID');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{

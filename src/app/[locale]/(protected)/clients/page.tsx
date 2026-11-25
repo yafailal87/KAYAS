@@ -4,6 +4,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { loadKayasHistory, loadLocalPilot } from '@/app/shell/crm/local-pilot-data';
 import { clientsHref } from '@/i18n/client-paths';
 import { getPool } from '@/lib/db/pools';
+import { hostedKayasArchiveEnabled } from '@/lib/kayas-archive-profile';
 import { localPilotEnabled } from '@/lib/local-pilot';
 import { listClientDirectoryFinance } from '@/modules/ledger';
 import { listClients, listZones } from '@/modules/master-data';
@@ -32,9 +33,14 @@ export default async function ClientsPage({
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'parties.read');
   const pilot = localPilotEnabled();
+  const hosted = hostedKayasArchiveEnabled();
+  const history = await loadKayasHistory(user);
+  if (history && q.view !== 'live') {
+    return (
+      <KayasHistoryClients locale={locale} query={q} review={history} user={user} showLiveLink={hosted} />
+    );
+  }
   if (pilot && q.view !== 'live') {
-    const history = await loadKayasHistory(user);
-    if (history) return <KayasHistoryClients locale={locale} query={q} review={history} user={user} />;
     return (
       <LocalPilotClients
         locale={locale}
@@ -65,12 +71,12 @@ export default async function ClientsPage({
   ]);
   const path = clientsHref(locale);
   const selected = clients.find(({ id }) => id === q.record);
-  const pilotLabels = pilot ? await getTranslations('historyImport.archive') : null;
+  const archiveLabels = pilot || history ? await getTranslations('historyImport.archive') : null;
   return (
     <div>
-      {pilotLabels && (
+      {archiveLabels && (
         <Link href={path} className="text-sm underline" prefetch={false}>
-          {pilotLabels('history')}
+          {archiveLabels('history')}
         </Link>
       )}
       <ClientsManager

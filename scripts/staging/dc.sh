@@ -35,7 +35,7 @@ else
   if grep -q -E '^(REHEARSAL_IMAGE|STAGING_PLATFORM|STAGING_BIND_IP|STAGING_HTTP_PORT|STAGING_HTTPS_PORT)=' .env.staging; then
     echo "staging dc.sh: .env.staging carries rehearsal-only settings but not STAGING_REHEARSAL=1. Refused." >&2; exit 1
   fi
-  kayas_read_approved "staging dc.sh"
+  kayas_read_approved "staging dc.sh" "" staging
   kayas_require_release_checkout "staging dc.sh"
 fi
 image="$RELEASE_IMAGE"; platform="$RELEASE_PLATFORM"

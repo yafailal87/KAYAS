@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 /**
  * Document counters (T19 item 3, D246): numbering continues from the last number of the paper or Excel series. Owner and app_admin
@@ -23,7 +23,7 @@ export async function getDocCounter(
   prefix: CounterPrefix,
   year: number,
 ): Promise<number | null> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ n: number | null }>('select public.get_doc_counter($1, $2) as n', [prefix, year]),
   );
@@ -35,7 +35,7 @@ export async function setDocCounter(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ last: number }, CounterError>> {
-  await require(appPool, actor, 'opening.write');
+  await requirePermission(appPool, actor, 'opening.write');
   const p = schema.safeParse(input);
   if (!p.success) return err<CounterError>('INVALID');
   try {

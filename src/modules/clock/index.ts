@@ -29,7 +29,7 @@ export {
   scheduledHandler,
   startJobScheduler,
 } from './service/job-scheduler';
-export { casablancaInstant, type JobInstant, jobInstantsBetween } from './domain/instants';
+export { casablancaInstant, hostedJobInstants, type JobInstant, jobInstantsBetween } from './domain/instants';
 export { advanceClock, type AdvanceDeps, type AdvanceResult, type ScriptedEvent } from './service/advance';
 export {
   type AdvanceActionResult,

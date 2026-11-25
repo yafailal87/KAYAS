@@ -5,7 +5,7 @@ import { realClock } from '@/modules/clock';
 import type { SessionUser } from '@/modules/platform-security';
 import { parseSupplierInput, type Supplier } from '../domain/supplier';
 import { defaultFieldCipher, type FieldCipher } from './field-cipher';
-import { inRequest, isMalformedId, isUniqueViolation, require } from './request';
+import { inRequest, isMalformedId, isUniqueViolation, require as requirePermission } from './request';
 
 export type SupplierError = 'INVALID' | 'DUPLICATE_ICE' | 'NOT_FOUND';
 
@@ -44,7 +44,7 @@ export async function listSuppliers(
   actor: SessionUser,
   { cipher = defaultFieldCipher() }: SupplierDeps = {},
 ): Promise<Supplier[]> {
-  await require(appPool, actor, 'parties.read');
+  await requirePermission(appPool, actor, 'parties.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<SupplierRow>(`select ${COLUMNS} from supplier order by code`),
   );
@@ -64,7 +64,7 @@ export async function createSupplier(
   input: unknown,
   { cipher = defaultFieldCipher() }: SupplierDeps = {},
 ): Promise<Result<Supplier, SupplierError>> {
-  await require(appPool, actor, 'parties.write');
+  await requirePermission(appPool, actor, 'parties.write');
   const parsed = parseSupplierInput(input);
   if (!parsed.ok) return err('INVALID');
   const value = parsed.value;
@@ -99,7 +99,7 @@ export async function updateSupplier(
   input: unknown,
   { cipher = defaultFieldCipher() }: SupplierDeps = {},
 ): Promise<Result<Supplier, SupplierError>> {
-  await require(appPool, actor, 'parties.write');
+  await requirePermission(appPool, actor, 'parties.write');
   const parsed = parseSupplierInput(input);
   if (!parsed.ok) return err('INVALID');
   const value = parsed.value;
@@ -140,7 +140,7 @@ export async function archiveSupplier(
   actor: SessionUser,
   id: string,
 ): Promise<Result<true, 'NOT_FOUND'>> {
-  await require(appPool, actor, 'parties.archive');
+  await requirePermission(appPool, actor, 'parties.archive');
   try {
     return await inRequest(appPool, actor, async (tx) => {
       const { rows } = await tx.query(

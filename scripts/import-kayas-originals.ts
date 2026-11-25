@@ -1,3 +1,5 @@
+// Imports and encrypts the original documents of the local KAYAS CRM.
+// node --import ./scripts/register-ts-paths.mjs scripts/import-kayas-originals.ts <dossier> <application.env> <administration.env>
 import { createHash, randomUUID } from 'node:crypto';
 import { constants, readFileSync } from 'node:fs';
 import { open, readdir } from 'node:fs/promises';
@@ -6,6 +8,9 @@ import { parseEnv } from 'node:util';
 import pg from 'pg';
 import { parseKeyring, type Keyring } from '../src/lib/crypto/keyring.ts';
 import { localPilotEnabled } from '../src/lib/local-pilot.ts';
+import { handleHelp } from './cli-help.ts';
+
+handleHelp(import.meta.url);
 
 class ImportRefused extends Error {}
 

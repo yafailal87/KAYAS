@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 /**
  * T17 G11 (SPEC-cost-margin §8; D237): the fuel check. The door (fuel_check: owner and app_admin only) compares, per truck and month, the litres the norm says the truck should burn
@@ -38,7 +38,7 @@ export async function loadFuelCheck(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<FuelCheckRow[], FuelCheckError>> {
-  await require(appPool, actor, 'fuel_check.read');
+  await requirePermission(appPool, actor, 'fuel_check.read');
   const parsed = inputSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;

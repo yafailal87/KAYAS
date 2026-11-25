@@ -3,7 +3,7 @@ import {
   inRequest,
   isMalformedId,
   recordMoneyExport,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 
@@ -34,7 +34,7 @@ export async function getDeliveryNote(
   actor: SessionUser,
   deliveryId: string,
 ): Promise<DeliveryNote | null> {
-  await require(appPool, actor, 'deliveries.read');
+  await requirePermission(appPool, actor, 'deliveries.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<{

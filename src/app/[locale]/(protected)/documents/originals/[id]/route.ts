@@ -1,9 +1,10 @@
 import { getPool } from '@/lib/db/pools';
-import { localPilotEnabled } from '@/lib/local-pilot';
+import { streamAttachmentBytes } from '@/lib/files/attachment-response';
 import { recordLibraryOpen } from '@/modules/ledger';
 import { authorize } from '@/modules/platform-security';
 import { currentAuthState } from '@/modules/platform-security/next';
-import { canReadOriginalDocuments, openOriginalDocument } from '@/app/shell/crm/original-documents';
+import { canReadOriginalDocuments, kayasArchiveEnabled } from '@/app/shell/crm/archive-access';
+import { openOriginalDocument } from '@/app/shell/crm/original-documents';
 
 const mediaTypes = new Set([
   'application/pdf',
@@ -20,11 +21,11 @@ function attachment(filename: string) {
   return `attachment; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
-// @permission documents.read and owner on the local review instance; re-check on each download.
+// @permission documents.read and owner on an archive-enabled instance; re-check on each download.
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const notFound = () =>
     new Response(null, { status: 404, headers: { 'cache-control': 'private, no-store' } });
-  if (!localPilotEnabled()) return notFound();
+  if (!kayasArchiveEnabled()) return notFound();
 
   const pool = getPool('app');
   const auth = await authorize('documents.read', { getState: currentAuthState, appPool: pool });
@@ -35,7 +36,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!document) return notFound();
 
   await recordLibraryOpen(pool, auth.user, `original:${document.id}`);
-  return new Response(new Uint8Array(document.bytes), {
+  return new Response(streamAttachmentBytes(document.bytes), {
     headers: {
       'content-type': mediaTypes.has(document.mediaType) ? document.mediaType : 'application/octet-stream',
       'content-length': String(document.byteSize),

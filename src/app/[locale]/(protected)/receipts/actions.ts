@@ -1,5 +1,7 @@
 'use server';
 
+import { attachmentOf } from '@/app/attachment-staging';
+import { AttachmentUploadError } from '@/lib/files/attachment-upload';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import type { Effect } from '@/modules/ledger';
@@ -60,9 +62,9 @@ export async function attachArrivalFileAction(
     appPool: getPool('app'),
   });
   if (!allowed.ok) return { ok: false, error: allowed.reason };
-  const file = data.get('file');
-  if (!(file instanceof File) || file.size === 0) return { ok: false, error: 'EMPTY' };
   try {
+    const upload = await attachmentOf(data, allowed.user.id, 'arrival');
+    if (!upload) return { ok: false, error: 'EMPTY' };
     const result = await attachArrivalFile(
       getPool('app'),
       allowed.user,
@@ -70,12 +72,13 @@ export async function attachArrivalFileAction(
         confirmationId: String(data.get('confirmationId') ?? ''),
         kind: String(data.get('kind') ?? '') as 'weighbridge_ticket' | 'delivery_note',
       },
-      { declaredType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) },
+      upload,
       { store: defaultFileStore() },
     );
     return result.ok ? { ok: true } : { ok: false, error: result.error };
   } catch (error) {
     if (error instanceof ForbiddenError) return { ok: false, error: 'FORBIDDEN' };
+    if (error instanceof AttachmentUploadError) return { ok: false, error: 'INVALID' };
     throw error;
   }
 }

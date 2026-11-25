@@ -6,7 +6,7 @@ import {
   inRequest,
   isMalformedId,
   isUniqueViolation,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import {
@@ -62,7 +62,7 @@ export async function listTrips(
   actor: SessionUser,
   date: string,
 ): Promise<Result<TripView[], 'INVALID'>> {
-  await require(appPool, actor, 'trips.read');
+  await requirePermission(appPool, actor, 'trips.read');
   if (!isRealDate(date)) return err('INVALID');
   const { rows, stageRows } = await inRequest(appPool, actor, async (tx) => ({
     stageRows: await readStageRows(tx, date),
@@ -220,7 +220,7 @@ export async function recordTripStep(
   input: unknown,
   deps: { today: string; now: Date },
 ): Promise<Result<RecordedStep, TripError>> {
-  await require(appPool, actor, 'trips.track');
+  await requirePermission(appPool, actor, 'trips.track');
   const parsed = stepSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const { tripId, step } = parsed.data;
@@ -315,7 +315,7 @@ export async function correctTripStage(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ at: string }, 'INVALID' | 'FORBIDDEN' | 'NOT_FOUND' | 'OUT_OF_ORDER'>> {
-  await require(appPool, actor, 'trips.correct');
+  await requirePermission(appPool, actor, 'trips.correct');
   const parsed = correctionSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const { tripId, step, at, reason } = parsed.data;
@@ -344,7 +344,7 @@ export async function confirmTripDelivered(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ confirmed: boolean }, 'INVALID' | 'FORBIDDEN' | 'NOT_FOUND' | 'NO_LOAD'>> {
-  await require(appPool, actor, 'trips.track');
+  await requirePermission(appPool, actor, 'trips.track');
   const parsed = z.object({ tripId: z.uuid() }).safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {
@@ -368,7 +368,7 @@ export async function getTripStages(
   actor: SessionUser,
   date: string,
 ): Promise<Result<{ date: string; trips: { id: string; stages: StageView[] }[] }, 'INVALID'>> {
-  await require(appPool, actor, 'trips.read');
+  await requirePermission(appPool, actor, 'trips.read');
   if (!isRealDate(date)) return err('INVALID');
   const byTrip = await inRequest(appPool, actor, (tx) => readStageRows(tx, date));
   return ok({
@@ -390,7 +390,7 @@ export async function confirmTripStage(
   input: unknown,
   deps: { now: Date },
 ): Promise<Result<{ confirmed: boolean }, 'INVALID' | 'FORBIDDEN' | 'NOT_FOUND'>> {
-  await require(appPool, actor, 'trips.track');
+  await requirePermission(appPool, actor, 'trips.track');
   const parsed = z.object({ tripId: z.uuid(), step: z.enum(['departed', 'back']) }).safeParse(input);
   if (!parsed.success) return err('INVALID');
   try {
@@ -434,7 +434,7 @@ export async function listDeliveryExceptions(
   actor: SessionUser,
   range: { from: string; to: string },
 ): Promise<Result<DeliveryException[], 'INVALID'>> {
-  await require(appPool, actor, 'trips.read');
+  await requirePermission(appPool, actor, 'trips.read');
   if (!isRealDate(range.from) || !isRealDate(range.to)) return err('INVALID');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
@@ -479,7 +479,7 @@ export async function countHeldDeliveries(
   actor: SessionUser,
   range: { from: string; to: string },
 ): Promise<Result<number, 'INVALID'>> {
-  await require(appPool, actor, 'invoices.queue');
+  await requirePermission(appPool, actor, 'invoices.queue');
   if (!isRealDate(range.from) || !isRealDate(range.to)) return err('INVALID');
   // R18-08: the range is bounded (the database enforces the same): from <= to, at most 62 days
   if (range.from > range.to || (Date.parse(range.to) - Date.parse(range.from)) / 86_400_000 > 62)

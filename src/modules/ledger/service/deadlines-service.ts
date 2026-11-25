@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import { byDeadline, type Deadline, deadlineStatus } from '../domain/deadlines';
 import { invoiceIssueDeadline } from '../domain/invoice';
 
@@ -13,7 +13,7 @@ export async function legalDeadlines(
   actor: SessionUser,
   deps: { asOf: string },
 ): Promise<Deadline[]> {
-  await require(appPool, actor, 'due_items.read');
+  await requirePermission(appPool, actor, 'due_items.read');
   const asOf = deps.asOf;
   return inRequest(appPool, actor, async (tx) => {
     const toIssue = await tx.query<{ code: string; client: string; first_load: string }>(

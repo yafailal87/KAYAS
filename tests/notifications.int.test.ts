@@ -202,11 +202,37 @@ describe('web push carries no content', () => {
     expect(saved.ok).toBe(true);
     await sendTestNotification(app, u.office_purchases!);
     const calls: { url: string; init: RequestInit }[] = [];
+    let enter!: () => void;
+    const entered = new Promise<void>((resolve) => {
+      enter = resolve;
+    });
+    let resume!: () => void;
+    const resumed = new Promise<void>((resolve) => {
+      resume = resolve;
+    });
+    let held = false;
     const fake = (async (url: string, init: RequestInit) => {
       calls.push({ url, init });
+      if (url === endpoint && !held) {
+        held = true;
+        enter();
+        await resumed;
+      }
       return new Response(null, { status: 201 });
     }) as unknown as typeof fetch;
-    const first = await flushPush({ systemPool: system, vapid, fetch: fake });
+    const sending = flushPush({ systemPool: system, vapid, fetch: fake });
+    try {
+      await Promise.race([entered, sending]);
+      expect(await flushPush({ systemPool: system, vapid, fetch: fake })).toEqual({
+        sent: 0,
+        failed: 0,
+        removed: 0,
+      });
+    } finally {
+      resume();
+      await sending;
+    }
+    const first = await sending;
     expect(first.sent).toBeGreaterThanOrEqual(1);
     const mine = calls.find((c) => c.url === endpoint)!;
     expect(mine.init.body).toBeUndefined();

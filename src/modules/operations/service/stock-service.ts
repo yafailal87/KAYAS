@@ -6,7 +6,7 @@ import {
   inRequest,
   isMalformedId,
   isUniqueViolation,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { plantIdOf, usePlant } from '@/modules/master-data';
@@ -48,7 +48,7 @@ export async function getStockLevels(
   actor: SessionUser,
   opts: { plantId?: string | null } = {},
 ): Promise<StockLevel[]> {
-  await require(appPool, actor, 'stock.read');
+  await requirePermission(appPool, actor, 'stock.read');
   const plantId = opts.plantId ?? null;
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
@@ -100,7 +100,7 @@ export async function setOpeningStock(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, OpeningStockError>> {
-  await require(appPool, actor, 'stock.opening');
+  await requirePermission(appPool, actor, 'stock.opening');
   const parsed = parseOpeningStockInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -131,7 +131,7 @@ export async function listOpeningStock(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<{ componentId: string; plantId: string | null; date: string; qtyBase: number }[]> {
-  await require(appPool, actor, 'stock.read');
+  await requirePermission(appPool, actor, 'stock.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ component_id: string; plant_id: string | null; d: string; qty: string }>(
       `select component_id, plant_id, to_char(movement_date, 'YYYY-MM-DD') as d, qty_base::text as qty
@@ -154,7 +154,7 @@ export async function setStockThreshold(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, ThresholdError>> {
-  await require(appPool, actor, 'stock.threshold');
+  await requirePermission(appPool, actor, 'stock.threshold');
   const parsed = parseThresholdInput(input);
   if (!parsed.ok) return err('INVALID');
   const id = randomUUID();
@@ -207,7 +207,7 @@ export async function adjustStockAfterCount(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<StockCountResult, StockCountError>> {
-  await require(appPool, actor, 'stock.count');
+  await requirePermission(appPool, actor, 'stock.count');
   const parsed = countSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;
@@ -260,7 +260,7 @@ export interface StockAdjustment {
 
 /** The corrections after a count, newest first. Plant, owner, partner and support read (quantities only). */
 export async function listStockAdjustments(appPool: pg.Pool, actor: SessionUser): Promise<StockAdjustment[]> {
-  await require(appPool, actor, 'stock.read');
+  await requirePermission(appPool, actor, 'stock.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -315,7 +315,7 @@ export async function getReorderThresholds(
   actor: SessionUser,
   input: { plantId: string; today: string; windowDays?: number },
 ): Promise<ReorderThreshold[]> {
-  await require(appPool, actor, 'stock.read');
+  await requirePermission(appPool, actor, 'stock.read');
   const windowDays = input.windowDays ?? 30;
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{

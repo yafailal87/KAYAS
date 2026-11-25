@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { getEnv } from '../server-env';
+import { databaseConnectionOptions, hostedDatabaseTls } from './connection-options';
 
 export type PoolRole = 'app' | 'auth' | 'system';
 
@@ -15,7 +16,13 @@ const pools = new Map<PoolRole, pg.Pool>();
 export function getPool(role: PoolRole): pg.Pool {
   let pool = pools.get(role);
   if (!pool) {
-    pool = new pg.Pool({ connectionString: getEnv()[URL_OF[role]], max: 10 });
+    const onVercel = process.env.VERCEL === '1';
+    pool = new pg.Pool({
+      ...databaseConnectionOptions(getEnv()[URL_OF[role]], hostedDatabaseTls()),
+      max: onVercel ? 2 : 10,
+      ...(onVercel ? { idleTimeoutMillis: 5000, allowExitOnIdle: true } : {}),
+    });
+    pool.on('error', () => console.error('Idle database connection failed', role));
     pools.set(role, pool);
   }
   return pool;

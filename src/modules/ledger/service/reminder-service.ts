@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 /**
  * The client reminder (relance) log (T19 item 2, D245). A reminder is a NOTE that somebody phoned or wrote to a client about money owed:
@@ -27,7 +27,7 @@ export async function logClientReminder(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, ReminderError>> {
-  await require(appPool, actor, 'reminders.write');
+  await requirePermission(appPool, actor, 'reminders.write');
   const p = schema.safeParse(input);
   if (!p.success) return err<ReminderError>('INVALID');
   try {
@@ -51,7 +51,7 @@ export async function listClientReminders(
   clientId: string | null = null,
   limit = 500,
 ): Promise<ReminderView[]> {
-  await require(appPool, actor, 'reminders.read');
+  await requirePermission(appPool, actor, 'reminders.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       o_id: string;

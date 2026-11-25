@@ -1,3 +1,4 @@
+import { attachmentResponse } from '@/lib/files/attachment-response';
 import { defaultFileStore } from '@/lib/files/server-store';
 import { getPool } from '@/lib/db/pools';
 import { openDeliveryScan } from '@/modules/operations';
@@ -16,14 +17,5 @@ export async function GET(_request: Request, ctx: { params: Promise<{ id: string
     return opened.error === 'NOT_FOUND' ? notFound() : new Response('Unavailable', { status: 409 });
   const { contentType, bytes, blNo } = opened.value;
   const extension = contentType === 'application/pdf' ? 'pdf' : contentType.slice(6).replace('jpeg', 'jpg');
-  return new Response(new Uint8Array(bytes), {
-    headers: {
-      'content-type': contentType,
-      // A PDF is only ever downloaded; an image may be shown, inside a sandbox that runs nothing.
-      'content-disposition': `${contentType === 'application/pdf' ? 'attachment' : 'inline'}; filename="${blNo}-signe.${extension}"`,
-      'x-content-type-options': 'nosniff',
-      'content-security-policy': "default-src 'none'; sandbox",
-      'cache-control': 'private, no-store',
-    },
-  });
+  return attachmentResponse(bytes, contentType, `${blNo}-signe.${extension}`);
 }

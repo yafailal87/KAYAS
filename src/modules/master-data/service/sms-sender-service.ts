@@ -10,7 +10,7 @@ import {
   SMS_SENDER_REASONS,
 } from '../domain/sms-phone';
 import { defaultFieldCipher, type FieldCipher } from './field-cipher';
-import { inRequest, isMalformedId, require } from './request';
+import { inRequest, isMalformedId, require as requirePermission } from './request';
 
 export type SmsSenderError = 'INVALID' | 'NOT_ALLOWED' | 'NUMBER_IN_USE';
 
@@ -57,7 +57,7 @@ export async function registerSmsSender(
   input: unknown,
   deps: SmsSenderDeps,
 ): Promise<Result<{ id: string }, SmsSenderError>> {
-  await require(appPool, actor, 'sms.sender.manage');
+  await requirePermission(appPool, actor, 'sms.sender.manage');
   const parsed = registerSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;
@@ -87,7 +87,7 @@ export async function endSmsSender(
   actor: SessionUser,
   input: { id: string; validTo: string; reason: (typeof SMS_SENDER_END_REASONS)[number] },
 ): Promise<Result<true, SmsSenderError>> {
-  await require(appPool, actor, 'sms.sender.manage');
+  await requirePermission(appPool, actor, 'sms.sender.manage');
   if (!SMS_SENDER_END_REASONS.includes(input.reason)) return err('INVALID');
   try {
     await inRequest(appPool, actor, (tx) =>
@@ -104,7 +104,7 @@ export async function listSmsSenders(
   actor: SessionUser,
   deps: { cipher?: FieldCipher } = {},
 ): Promise<SmsSender[]> {
-  await require(appPool, actor, 'sms.sender.manage');
+  await requirePermission(appPool, actor, 'sms.sender.manage');
   const cipher = deps.cipher ?? defaultFieldCipher();
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
@@ -141,7 +141,7 @@ export async function setTruckGpsUnit(
   truckId: string,
   unitId: string | null,
 ): Promise<Result<true, 'INVALID' | 'DUPLICATE'>> {
-  await require(appPool, actor, 'sms.sender.manage');
+  await requirePermission(appPool, actor, 'sms.sender.manage');
   const unit = unitId === null ? null : unitId.trim();
   if (unit !== null && (unit.length < 1 || unit.length > 40)) return err('INVALID');
   try {

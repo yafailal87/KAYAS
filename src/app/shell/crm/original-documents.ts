@@ -5,9 +5,9 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { parseKeyring } from '@/lib/crypto/keyring';
 import { getPool } from '@/lib/db/pools';
-import { localPilotEnabled } from '@/lib/local-pilot';
 import { getEnv } from '@/lib/server-env';
-import { can, inRequest, type SessionUser } from '@/modules/platform-security';
+import { inRequest, type SessionUser } from '@/modules/platform-security';
+import { canReadOriginalDocuments } from './archive-access';
 
 export interface OriginalDocument {
   id: string;
@@ -19,10 +19,6 @@ export interface OriginalDocument {
 
 const columns = `f.id, f.relative_path AS "relativePath", f.filename, f.media_type AS "mediaType",
                  f.byte_size AS "byteSize"`;
-
-export function canReadOriginalDocuments(user: SessionUser): boolean {
-  return localPilotEnabled() && user.role === 'owner' && can(user.role, 'documents.read');
-}
 
 export function originalDocumentHref(locale: string, id: string): string {
   return `/${locale}/documents/originals/${id}`;

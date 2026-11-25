@@ -19,6 +19,7 @@ import {
   rotateColumn,
 } from '@/modules/platform-security/service/key-rotation';
 import { createDiskStore } from '@/lib/files/store';
+import { createSupabaseStore, readSupabaseBucketConfig, supabaseBucket } from '@/lib/files/supabase-store';
 import { countStoreFiles } from './backup-lib';
 import { handleHelp } from './cli-help';
 
@@ -63,12 +64,16 @@ try {
   // Stored documents (BL scans, supplier invoice photos) are sealed with FIELD_ENCRYPTION_KEYS too.
   // A wrong or missing FILE_STORE_DIR used to read as "no files" and let the rotation report success without touching the documents
   // (CODEX-REVIEW-R9 item 2): it is now an error, and the count is printed so the operator can compare it with the store.
-  const total = countStoreFiles(env.FILE_STORE_DIR);
-  console.log(`stored files found in ${env.FILE_STORE_DIR}: ${total}`);
-  const store = createDiskStore(env.FILE_STORE_DIR, parseKeyring(env.FIELD_ENCRYPTION_KEYS));
+  const fileKeys = parseKeyring(env.FIELD_ENCRYPTION_KEYS);
+  if (!env.SUPABASE_URL) countStoreFiles(env.FILE_STORE_DIR);
+  const store = env.SUPABASE_URL
+    ? createSupabaseStore(supabaseBucket(readSupabaseBucketConfig(process.env)), fileKeys)
+    : createDiskStore(env.FILE_STORE_DIR, fileKeys);
+  const ids = await store.ids();
+  console.log(`stored files found: ${ids.length}`);
   let stale = 0;
   let moved = 0;
-  for (const id of await store.ids()) {
+  for (const id of ids) {
     if (checkOnly) stale += (await store.onRetiredKey(id)) ? 1 : 0;
     else if (await store.rotate(id)) moved += 1;
   }

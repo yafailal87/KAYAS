@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
 import type { FieldCipher } from '@/modules/master-data';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import {
   deriveStages,
   type StageRow,
@@ -405,7 +405,7 @@ export interface OpenEmergency {
 
 /** The emergencies of the day and the last day's: who, where, at which step. Quantities and names, no price. */
 export async function listEmergencies(appPool: pg.Pool, actor: SessionUser): Promise<OpenEmergency[]> {
-  await require(appPool, actor, 'field.emergencies');
+  await requirePermission(appPool, actor, 'field.emergencies');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{
       id: string;
@@ -461,7 +461,7 @@ export async function instructDriver(
   input: unknown,
   cipher: FieldCipher,
 ): Promise<Result<{ id: string }, 'INVALID' | 'NOT_FOUND'>> {
-  await require(appPool, actor, 'field.instruct');
+  await requirePermission(appPool, actor, 'field.instruct');
   const parsed = instructSchema.safeParse(input);
   if (!parsed.success) return err('INVALID');
   const v = parsed.data;
@@ -499,7 +499,7 @@ export async function createPumpJob(
   },
   cipher: FieldCipher,
 ): Promise<Result<{ id: string }, 'INVALID'>> {
-  await require(appPool, actor, 'field.pump_plan');
+  await requirePermission(appPool, actor, 'field.pump_plan');
   const ok_ =
     /^\d{4}-\d{2}-\d{2}$/.test(input.date) &&
     z.uuid().safeParse(input.pumpId).success &&

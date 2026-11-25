@@ -2,7 +2,7 @@
 
 > Formerly BELGOBETON (renamed 8 Nov 2026, decision 204; brand rules in [docs/BRAND-KAYAS.md](docs/BRAND-KAYAS.md)).
 
-Secure operations brain for a ready-mix concrete company (pilot, **fake data only**).
+Secure operations CRM for a ready-mix concrete company. The demonstration uses fictitious data. The dedicated installation follows the data and security gates in the deployment guide.
 Start with the [project brief and file map](docs/PROJECT-OVERVIEW.md), the [spec index](CAPABILITY-MAP.md) and the [task plan](tasks/plan.md).
 
 ## Requirements
@@ -49,6 +49,10 @@ corepack pnpm test:coverage                # unit + integration; master-data/dom
 Every script in `scripts/` answers `--help` (its header comment); `scripts/cli-smoke.test.ts` runs them all, plus `docker compose config`, in `pnpm test`.
 
 Roles: `belgobeton_migrator` owns the schema and runs migrations; `belgobeton_app`, `belgobeton_auth` and `belgobeton_system` have no elevated attributes, own nothing and get only explicit grants. Services reach the database only through `withRlsContext()` (`src/lib/db/rls-context.ts`).
+
+## Hébergement Vercel
+
+Le CRM Next.js peut s'exécuter sur Vercel avec PostgreSQL et les pièces jointes privées dans Supabase. Le [guide Vercel et Supabase](docs/VERCEL-SUPABASE.md) couvre les variables, les migrations, le premier compte et les vérifications de mise en service.
 
 ## Accounts and browser tests
 

@@ -4,7 +4,7 @@ import {
   inRequest,
   isMalformedId,
   parameterOrDefault,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import {
@@ -170,7 +170,7 @@ export async function setTripEstimate(
   actor: SessionUser,
   input: { plantId: string; zoneId: string | null; stage: EstimateStage; minutes: number; reason: string },
 ): Promise<Result<{ id: string }, EstimateError>> {
-  await require(appPool, actor, 'dispatch.write');
+  await requirePermission(appPool, actor, 'dispatch.write');
   if (!(ESTIMATE_STAGES as readonly string[]).includes(input.stage) || !Number.isInteger(input.minutes))
     return err('INVALID');
   try {

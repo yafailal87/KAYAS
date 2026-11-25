@@ -1,7 +1,7 @@
 import type pg from 'pg';
 import { centimes } from '@/lib/money';
 import { type Deadline, getCashPosition, legalDeadlines, regularizationDeadline } from '@/modules/ledger';
-import { inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 import type { BouncedFact, InstrumentFact, MoneyFacts, PlanItemFact } from '../domain';
 import type { PaymentMethod } from '../domain';
 
@@ -33,7 +33,7 @@ export async function loadMoneyFacts(
   actor: SessionUser,
   today: string,
 ): Promise<MoneyFacts> {
-  await require(appPool, actor, 'cash.read');
+  await requirePermission(appPool, actor, 'cash.read');
   const position = await getCashPosition(appPool, actor);
   const deadlines: Deadline[] = await legalDeadlines(appPool, actor, { asOf: today });
 

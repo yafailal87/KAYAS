@@ -2,7 +2,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { parseCentimes } from '@/lib/money';
 import { err, ok, type Result } from '@/lib/result';
-import { can, inRequest, require, type SessionUser } from '@/modules/platform-security';
+import { can, inRequest, require as requirePermission, type SessionUser } from '@/modules/platform-security';
 
 /**
  * Outgoing payment control (T19 item 5, D247). The rules are in the doors and in the trigger of migration 0245: prepared by one user, validated by ANOTHER
@@ -64,7 +64,7 @@ async function run<T>(
 }
 
 export async function preparePayment(appPool: pg.Pool, actor: SessionUser, input: unknown) {
-  await require(appPool, actor, 'payments.prepare');
+  await requirePermission(appPool, actor, 'payments.prepare');
   const p = prepareSchema.safeParse(input);
   if (!p.success) return err<PaymentControlError>('INVALID');
   const v = p.data;
@@ -86,7 +86,7 @@ export async function preparePayment(appPool: pg.Pool, actor: SessionUser, input
 }
 
 export async function decidePayment(appPool: pg.Pool, actor: SessionUser, input: unknown) {
-  await require(appPool, actor, 'payments.decide');
+  await requirePermission(appPool, actor, 'payments.decide');
   const p = z
     .object({
       id: z.uuid(),
@@ -109,7 +109,11 @@ export async function listPaymentRequests(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<PaymentRequestView[]> {
-  await require(appPool, actor, can(actor.role, 'payments.prepare') ? 'payments.prepare' : 'payments.decide');
+  await requirePermission(
+    appPool,
+    actor,
+    can(actor.role, 'payments.prepare') ? 'payments.prepare' : 'payments.decide',
+  );
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Record<string, string | null | undefined>>(
       `select o_id, o_supplier_id, o_supplier_code, o_supplier_name, o_method, o_amount::text amt, o_number, o_bank, to_char(o_written, 'YYYY-MM-DD') w,
@@ -142,7 +146,7 @@ export async function listPaymentApprovals(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<PaymentRequestView[]> {
-  await require(appPool, actor, 'approvals.decide');
+  await requirePermission(appPool, actor, 'approvals.decide');
   return (await listPaymentRequests(appPool, actor)).filter(
     (r) => r.state === 'prepared' && r.level === 'owner',
   );
@@ -165,7 +169,7 @@ export async function listDueTomorrow(
   actor: SessionUser,
   today: string,
 ): Promise<DueTomorrow[]> {
-  await require(appPool, actor, 'payments.prepare');
+  await requirePermission(appPool, actor, 'payments.prepare');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Record<string, string | null | undefined>>(
       `select o_id, o_supplier_code, o_supplier_name, o_method, o_number, o_bank, o_amount::text amt, to_char(o_due, 'YYYY-MM-DD') due from public.outgoing_due_tomorrow($1::date)`,
@@ -199,7 +203,7 @@ export async function listSmallPaymentsForReview(
   actor: SessionUser,
   day: string,
 ): Promise<SmallPaymentReview[]> {
-  await require(appPool, actor, 'payments.decide');
+  await requirePermission(appPool, actor, 'payments.decide');
   if (!can(actor.role, 'payments.prepare')) return [];
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Record<string, string | boolean | null>>(

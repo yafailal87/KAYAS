@@ -7,7 +7,7 @@ import {
   inRequest,
   isMalformedId,
   parameterOrDefault,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 import { type Effect, visibleEffects } from '../domain/effects';
@@ -100,7 +100,7 @@ export async function createQuote(
   input: unknown,
   deps: { today: string },
 ): Promise<Result<CreatedQuote, QuoteError>> {
-  await require(appPool, actor, 'quotes.write');
+  await requirePermission(appPool, actor, 'quotes.write');
   const parsed = parseQuoteInput(input);
   if (!parsed.ok) return err('INVALID');
   try {
@@ -205,7 +205,7 @@ const toView = (r: Row): QuoteView => ({
 
 /** The quotes, newest first. Owner and support (money). */
 export async function listQuotes(appPool: pg.Pool, actor: SessionUser): Promise<QuoteView[]> {
-  await require(appPool, actor, 'quotes.read');
+  await requirePermission(appPool, actor, 'quotes.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Row>(`${SELECT} order by q.quote_date desc, q.code desc`),
   );
@@ -217,7 +217,7 @@ export async function getQuote(
   actor: SessionUser,
   quoteId: string,
 ): Promise<QuoteView | null> {
-  await require(appPool, actor, 'quotes.read');
+  await requirePermission(appPool, actor, 'quotes.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<Row>(`${SELECT} where q.id = $1`, [quoteId]),

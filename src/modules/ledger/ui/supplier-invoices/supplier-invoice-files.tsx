@@ -1,5 +1,6 @@
 'use client';
 
+import { AttachmentUploadError, stageAttachment } from '@/lib/files/attachment-upload';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useState } from 'react';
@@ -31,6 +32,7 @@ export function SupplierInvoiceFiles({
     setBusy(true);
     setMessage(null);
     try {
+      await stageAttachment(data, 'invoice');
       const result = await attach(data);
       if (result.ok) return router.refresh();
       setMessage(
@@ -45,6 +47,10 @@ export function SupplierInvoiceFiles({
             REFUSED: t('fileLimit'),
           } as Record<string, string>
         )[result.error] ?? t('error'),
+      );
+    } catch (error) {
+      setMessage(
+        t(error instanceof AttachmentUploadError && error.code === 'TOO_LARGE' ? 'fileTooLarge' : 'error'),
       );
     } finally {
       setBusy(false);

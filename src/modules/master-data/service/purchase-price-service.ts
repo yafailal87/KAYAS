@@ -10,7 +10,7 @@ import {
   type PricePoint,
   type PurchasePrice,
 } from '../domain/purchase-price';
-import { inRequest, isMalformedId, require } from './request';
+import { inRequest, isMalformedId, require as requirePermission } from './request';
 import { resolveRecetteFor } from './recette-service';
 
 export type PurchasePriceError =
@@ -44,7 +44,7 @@ export async function listPurchasePrices(
   actor: SessionUser,
   componentId?: string,
 ): Promise<PurchasePrice[]> {
-  await require(appPool, actor, 'purchase_prices.read');
+  await requirePermission(appPool, actor, 'purchase_prices.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<PriceRow>(
@@ -66,7 +66,7 @@ export async function createPurchasePrice(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<PurchasePrice, PurchasePriceError>> {
-  await require(appPool, actor, 'purchase_prices.write');
+  await requirePermission(appPool, actor, 'purchase_prices.write');
   const parsed = parsePurchasePriceInput(input);
   if (!parsed.ok) return err('INVALID');
   const v = parsed.value;
@@ -125,7 +125,7 @@ export async function proposePriceFromLastPurchase(
   actor: SessionUser,
   componentId: string,
 ): Promise<PurchasePrice | null> {
-  await require(appPool, actor, 'purchase_prices.write');
+  await requirePermission(appPool, actor, 'purchase_prices.write');
   return (await listPurchasePrices(appPool, actor, componentId))[0] ?? null;
 }
 
@@ -139,7 +139,7 @@ export async function componentCostPerM3For(
   concreteTypeId: string,
   date: string,
 ): Promise<Result<Centimes, 'NO_RECETTE' | 'NO_PRICE'>> {
-  await require(appPool, actor, 'margins.read');
+  await requirePermission(appPool, actor, 'margins.read');
   const recette = await resolveRecetteFor(appPool, actor, concreteTypeId, date);
   if (!recette.ok) return err(recette.error);
   const componentIds = recette.value.lines.map((l) => l.componentId);

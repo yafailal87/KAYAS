@@ -1,7 +1,12 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 
 // R7 (REQUIREMENTS-V1 §9, §12): the gate every number-bearing document a client asks for must pass, the timing of the final invoice and the
 // continuation of the invoice numbering. Reviewed database doors; a request holds no amount.
@@ -61,7 +66,7 @@ export async function requestDocument(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<{ id: string }, DocumentRequestError>> {
-  await require(appPool, actor, 'documents.request');
+  await requirePermission(appPool, actor, 'documents.request');
   const p = requestInput.safeParse(input);
   if (!p.success) return err('INVALID');
   try {
@@ -84,7 +89,7 @@ export async function listMyDocumentRequests(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<MyDocumentRequest[]> {
-  await require(appPool, actor, 'documents.request');
+  await requirePermission(appPool, actor, 'documents.request');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query('select * from public.my_document_requests()'),
   );
@@ -103,7 +108,7 @@ export async function listPendingDocumentRequests(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<PendingDocumentRequest[]> {
-  await require(appPool, actor, 'approvals.read');
+  await requirePermission(appPool, actor, 'approvals.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query('select * from public.document_requests_pending()'),
   );
@@ -125,7 +130,7 @@ export async function decideDocumentRequest(
   actor: SessionUser,
   input: unknown,
 ): Promise<Result<true, DocumentRequestError>> {
-  await require(appPool, actor, 'documents.decide');
+  await requirePermission(appPool, actor, 'documents.decide');
   const p = z.object({ id: z.uuid(), approve: z.boolean() }).safeParse(input);
   if (!p.success) return err('INVALID');
   try {
@@ -157,7 +162,7 @@ export async function consumeDocumentCopy(
   actor: SessionUser,
   input: { requestId: string; kind: keyof typeof COPY_REQUEST_KIND; docRef: string },
 ): Promise<boolean> {
-  await require(appPool, actor, 'documents.request');
+  await requirePermission(appPool, actor, 'documents.request');
   if (!z.uuid().safeParse(input.requestId).success) return false;
   try {
     await inRequest(appPool, actor, (tx) =>
@@ -182,7 +187,7 @@ export async function releaseDocumentRequest(
 ): Promise<
   Result<{ kind: DocumentRequestKind; partyCode: string; docRef: string | null }, DocumentRequestError>
 > {
-  await require(appPool, actor, 'documents.request');
+  await requirePermission(appPool, actor, 'documents.request');
   if (!z.uuid().safeParse(id).success) return err('INVALID');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
@@ -198,7 +203,7 @@ export async function releaseDocumentRequest(
 }
 
 export async function getInvoiceTiming(appPool: pg.Pool, actor: SessionUser): Promise<InvoiceTiming> {
-  await require(appPool, actor, 'documents.read');
+  await requirePermission(appPool, actor, 'documents.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ t: InvoiceTiming }>('select public.invoice_timing() as t'),
   );
@@ -210,7 +215,7 @@ export async function setInvoiceTiming(
   actor: SessionUser,
   timing: unknown,
 ): Promise<Result<true, DocumentRequestError>> {
-  await require(appPool, actor, 'documents.policy');
+  await requirePermission(appPool, actor, 'documents.policy');
   const p = z.enum(INVOICE_TIMINGS).safeParse(timing);
   if (!p.success) return err('INVALID');
   try {
@@ -227,7 +232,7 @@ export async function getInvoiceSequence(
   actor: SessionUser,
   year: number,
 ): Promise<number | null> {
-  await require(appPool, actor, 'documents.sequence');
+  await requirePermission(appPool, actor, 'documents.sequence');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ last_value: number }>(
       `select last_value from doc_sequence where prefix = 'FA' and year = $1`,
@@ -243,7 +248,7 @@ export async function setInvoiceSequence(
   actor: SessionUser,
   input: { year: number; last: number },
 ): Promise<Result<true, DocumentRequestError>> {
-  await require(appPool, actor, 'documents.sequence');
+  await requirePermission(appPool, actor, 'documents.sequence');
   const p = z
     .object({ year: z.number().int().min(2000).max(2999), last: z.number().int().min(1).max(99_999_999) })
     .safeParse(input);

@@ -1,7 +1,12 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 
 // R6 (REQUIREMENTS-V1 §8): the seven cancellation cases. Every write is one reviewed database door that reads the real state of the
 // order and its rotations; this service only validates the input and maps the refusals. Quantities and times only, no amount.
@@ -40,7 +45,7 @@ export interface CancellationCase {
 }
 
 export async function listCancellations(appPool: pg.Pool, actor: SessionUser): Promise<CancellationCase[]> {
-  await require(appPool, actor, 'cancellations.read');
+  await requirePermission(appPool, actor, 'cancellations.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query(
       `select c.id, c.case_no, o.code as order_code, t.seq as trip_seq, d.bl_no, c.plant_id, c.status, c.decision, c.reason,
@@ -87,7 +92,7 @@ export async function cancelUnproducedOrder(
   input: { orderId: string; reason?: string },
   deps: { today: string },
 ): Promise<Result<{ id: string }, CancellationError>> {
-  await require(appPool, actor, 'cancellations.open');
+  await requirePermission(appPool, actor, 'cancellations.open');
   const p = z.object({ orderId: z.uuid(), reason: reasonText.optional() }).safeParse(input);
   if (!p.success || !day.safeParse(deps.today).success) return err('INVALID');
   try {
@@ -111,7 +116,7 @@ export async function openTripCase(
   input: { tripId: string; caseNo: number; reason?: string; unloadedL?: number; sampleTaken?: boolean },
   deps: { now: Date },
 ): Promise<Result<{ id: string }, CancellationError>> {
-  await require(appPool, actor, 'cancellations.open');
+  await requirePermission(appPool, actor, 'cancellations.open');
   const p = z
     .object({
       tripId: z.uuid(),
@@ -154,7 +159,7 @@ export async function listRedirectCandidates(
   caseId: string,
   deps: { now: Date },
 ): Promise<RedirectCandidate[]> {
-  await require(appPool, actor, 'cancellations.read');
+  await requirePermission(appPool, actor, 'cancellations.read');
   if (!z.uuid().safeParse(caseId).success) return [];
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query('select * from public.redirect_candidates($1, $2)', [caseId, deps.now.toISOString()]),
@@ -187,7 +192,7 @@ export async function decideCancellation(
   input: z.input<typeof decision>,
   deps: { now: Date },
 ): Promise<Result<true, CancellationError>> {
-  await require(appPool, actor, 'cancellations.decide');
+  await requirePermission(appPool, actor, 'cancellations.decide');
   const p = decision.safeParse(input);
   if (!p.success) return err('INVALID');
   const v = p.data;
@@ -221,7 +226,7 @@ export async function setCancellationPolicy(
   actor: SessionUser,
   input: { plantMayDecide: boolean; clientCharged: boolean },
 ): Promise<Result<true, CancellationError>> {
-  await require(appPool, actor, 'cancellations.policy');
+  await requirePermission(appPool, actor, 'cancellations.policy');
   try {
     await inRequest(appPool, actor, (tx) =>
       tx.query('select public.set_cancellation_policy($1, $2)', [input.plantMayDecide, input.clientCharged]),
@@ -236,7 +241,7 @@ export async function getCancellationPolicy(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<{ plantMayDecide: boolean; clientCharged: boolean }> {
-  await require(appPool, actor, 'cancellations.read');
+  await requirePermission(appPool, actor, 'cancellations.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ plant_may_decide: boolean; client_charged: boolean }>('select * from cancellation_policy'),
   );

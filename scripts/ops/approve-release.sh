@@ -3,15 +3,24 @@
 # the summary of the "Build and publish image" run (it prints them for exactly this) AFTER checking that the run is green for that commit, including its
 # integration job (the image job needs it, so a digest exists only if integration passed). This script cannot reach GitHub; it validates the SHAPE,
 # that the commit exists in this checkout, and refuses to replace an existing approval unless --replace is given.
-#   ./scripts/ops/approve-release.sh <commit 40 hex> ghcr.io/<owner>/kayas@sha256:<digest> linux/amd64 <run id>  [--replace]
+#   ./scripts/ops/approve-release.sh <commit 40 hex> ghcr.io/<owner>/kayas@sha256:<digest> linux/amd64 <run id> [--staging] [--replace]
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 . ./scripts/ops/release-lib.sh
-commit="${1:?usage: approve-release.sh <commit> <image> <platform> <run id> [--replace]}" image="${2:?image}" platform="${3:?platform}" run_id="${4:?run id}"
-replace="${5:-}"
+commit="${1:?usage: approve-release.sh <commit> <image> <platform> <run id> [--staging] [--replace]}" image="${2:?image}" platform="${3:?platform}" run_id="${4:?run id}"
+shift 4
+stack=prod
+replace=""
+for option in "$@"; do
+  case "$option" in
+    --staging) stack=staging ;;
+    --replace) replace=--replace ;;
+    *) echo "approve-release.sh: unknown option" >&2; exit 2 ;;
+  esac
+done
 kayas_reject_overrides approve-release.sh
 [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "approve-release.sh: the commit must be 40 lowercase hex characters" >&2; exit 2; }
-kayas_check_image "$image" approve-release.sh || exit 2
+kayas_check_image "$image" approve-release.sh "$stack" || exit 2
 [ "$platform" = linux/amd64 ] || { echo "approve-release.sh: the platform must be linux/amd64" >&2; exit 2; }
 [[ "$run_id" =~ ^[0-9]{1,20}$ ]] || { echo "approve-release.sh: the run id must be numeric" >&2; exit 2; }
 git cat-file -e "$commit^{commit}" 2>/dev/null || { echo "approve-release.sh: this checkout does not contain commit $commit (git fetch it first)" >&2; exit 1; }

@@ -13,6 +13,7 @@ file-store/
 playwright-report/
 test-results/
 .next-e2e/
+.next-vercel-check*/
 .next-training/
 
 # test and run logs

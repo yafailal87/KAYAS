@@ -8,7 +8,7 @@ import {
   inRequest,
   isMalformedId,
   recordAuditEvent,
-  require,
+  require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
 
@@ -118,7 +118,7 @@ export async function listTripBlPhotos(
   actor: SessionUser,
   date: string,
 ): Promise<TripBlPhoto[]> {
-  await require(appPool, actor, 'driver_bl_photos.read');
+  await requirePermission(appPool, actor, 'driver_bl_photos.read');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
       tx.query<{ id: string; trip_id: string; seq: number; taken_at: Date; order_code: string }>(
@@ -152,7 +152,7 @@ export async function openDriverBlPhoto(
   photoId: string,
   deps: { store: FileStore },
 ): Promise<Result<OpenedPhoto, 'NOT_FOUND' | 'CORRUPT'>> {
-  await require(appPool, actor, 'driver_bl_photos.read');
+  await requirePermission(appPool, actor, 'driver_bl_photos.read');
   if (!z.uuid().safeParse(photoId).success) return err('NOT_FOUND');
   return inRequest(appPool, actor, async (tx): Promise<Result<OpenedPhoto, 'NOT_FOUND' | 'CORRUPT'>> => {
     const { rows } = await tx.query<{ id: string; content_type: string; sha256: string; code: string }>(

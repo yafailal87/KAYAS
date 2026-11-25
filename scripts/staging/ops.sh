@@ -21,7 +21,7 @@ if grep -q -E '^STAGING_REHEARSAL=1$' .env.staging 2>/dev/null; then
   RELEASE_COMMIT="$(git rev-parse HEAD 2>/dev/null || echo rehearsal)"
   [[ "$RELEASE_IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "ops.sh: the rehearsal image must be a local image id" >&2; exit 1; }
 else
-  kayas_read_approved ops.sh
+  kayas_read_approved ops.sh "" staging
   kayas_require_release_checkout ops.sh
 fi
 JOB_TTY=no

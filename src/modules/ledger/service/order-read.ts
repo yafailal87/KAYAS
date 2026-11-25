@@ -1,5 +1,10 @@
 import type pg from 'pg';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import { paginate, parseSort, sortRows, type SearchParams } from '@/ui/list-model';
 import { type ItemState, itemState } from '../domain/plan-state';
 
@@ -118,7 +123,7 @@ export async function listOrders(
   actor: SessionUser,
   deps: { today: string },
 ): Promise<OrderRow[]> {
-  await require(appPool, actor, 'orders.read_money');
+  await requirePermission(appPool, actor, 'orders.read_money');
   return inRequest(appPool, actor, async (tx) =>
     readOrderTracking(tx, await readOrderIndex(tx, deps.today, null)),
   );
@@ -132,7 +137,7 @@ export async function listOrderPage(
   actor: SessionUser,
   deps: { today: string; query: SearchParams; recordId: string },
 ) {
-  await require(appPool, actor, 'orders.read_money');
+  await requirePermission(appPool, actor, 'orders.read_money');
   return inRequest(appPool, actor, async (tx) => {
     const orders = await readOrderIndex(tx, deps.today, null);
     const counts = { open: 0, late: 0, settled: 0, cancelled: 0 };
@@ -203,7 +208,7 @@ export async function getOrderDetail(
   orderId: string,
   deps: { today: string },
 ): Promise<OrderDetail | null> {
-  await require(appPool, actor, 'orders.read_money');
+  await requirePermission(appPool, actor, 'orders.read_money');
   try {
     return await inRequest(appPool, actor, async (tx): Promise<OrderDetail | null> => {
       const [list] = await readOrderTracking(tx, await readOrderIndex(tx, deps.today, orderId));

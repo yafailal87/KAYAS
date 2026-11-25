@@ -1,7 +1,12 @@
 import type pg from 'pg';
 import { z } from 'zod';
 import { err, ok, type Result } from '@/lib/result';
-import { inRequest, isMalformedId, require, type SessionUser } from '@/modules/platform-security';
+import {
+  inRequest,
+  isMalformedId,
+  require as requirePermission,
+  type SessionUser,
+} from '@/modules/platform-security';
 import { ANOMALY_KINDS, type AnomalyKind, type AnomalyRow, flagAnomaly } from '../domain/anomaly';
 
 // R10 (REQUIREMENTS-V1 §11): the deterministic reports and the field surveys. Database functions only; no model, no amount.
@@ -25,7 +30,7 @@ export async function getAnomalyReport(
   input: { from: string; to: string },
   deps: { now: Date },
 ): Promise<Result<AnomalyRow[], ReportError>> {
-  await require(appPool, actor, 'reports.anomalies');
+  await requirePermission(appPool, actor, 'reports.anomalies');
   if (!day.safeParse(input.from).success || !day.safeParse(input.to).success) return err('INVALID');
   try {
     const { rows } = await inRequest(appPool, actor, (tx) =>
@@ -77,7 +82,7 @@ export async function createSurvey(
   actor: SessionUser,
   input: { audience: string; title: string; questions: unknown },
 ): Promise<Result<{ id: string }, ReportError>> {
-  await require(appPool, actor, 'surveys.manage');
+  await requirePermission(appPool, actor, 'surveys.manage');
   const p = z
     .object({
       audience: z.enum(SURVEY_AUDIENCES),
@@ -101,7 +106,7 @@ export async function createSurvey(
 }
 
 export async function closeSurvey(appPool: pg.Pool, actor: SessionUser, id: string): Promise<boolean> {
-  await require(appPool, actor, 'surveys.manage');
+  await requirePermission(appPool, actor, 'surveys.manage');
   if (!z.uuid().safeParse(id).success) return false;
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ ok: boolean }>('select public.close_survey($1) as ok', [id]),
@@ -116,7 +121,7 @@ export interface OpenSurvey {
 }
 /** The surveys waiting for the caller's role that the caller has not answered. */
 export async function listMySurveys(appPool: pg.Pool, actor: SessionUser): Promise<OpenSurvey[]> {
-  await require(appPool, actor, 'surveys.answer');
+  await requirePermission(appPool, actor, 'surveys.answer');
   const { rows } = await inRequest(appPool, actor, (tx) => tx.query('select * from public.my_surveys()'));
   return rows.map((r) => ({ id: r.id, title: r.title, questions: r.questions }));
 }
@@ -127,7 +132,7 @@ export async function answerSurvey(
   id: string,
   answers: Record<string, boolean | number | string>,
 ): Promise<Result<true, ReportError>> {
-  await require(appPool, actor, 'surveys.answer');
+  await requirePermission(appPool, actor, 'surveys.answer');
   if (!z.uuid().safeParse(id).success) return err('INVALID');
   try {
     await inRequest(appPool, actor, (tx) =>
@@ -148,7 +153,7 @@ export interface SurveySummary {
   createdAt: string;
 }
 export async function listSurveys(appPool: pg.Pool, actor: SessionUser): Promise<SurveySummary[]> {
-  await require(appPool, actor, 'surveys.results');
+  await requirePermission(appPool, actor, 'surveys.results');
   const { rows } = await inRequest(appPool, actor, (tx) => tx.query('select * from public.surveys_list()'));
   return rows.map((r) => ({
     id: r.id,
@@ -177,7 +182,7 @@ export async function getSurveyResults(
   actor: SessionUser,
   id: string,
 ): Promise<SurveyResults | null> {
-  await require(appPool, actor, 'surveys.results');
+  await requirePermission(appPool, actor, 'surveys.results');
   if (!z.uuid().safeParse(id).success) return null;
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ r: SurveyResults | null }>('select public.survey_results($1) as r', [id]),
