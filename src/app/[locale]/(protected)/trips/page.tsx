@@ -5,7 +5,7 @@ import { listTripBlPhotos } from '@/modules/field';
 import { addDaysIso, isRealDate } from '@/modules/ledger';
 import { listDeliveryExceptions, listTrips } from '@/modules/operations';
 import { TripBoard } from '@/modules/operations/ui/trip-board';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Button, Input, PageHeader } from '@/ui';
 import { TripLive } from '@/modules/operations/ui/trip-live';
@@ -35,7 +35,7 @@ export default async function TripsPage({
   // The photos of signed BLs the drivers sent for this day (a link each; the file is opened through its own checked route).
   const [trips, photos, exceptions, t] = await Promise.all([
     listTrips(pool, user, date),
-    can(user.role, 'driver_bl_photos.read') ? listTripBlPhotos(pool, user, date) : [],
+    canActor(user, 'driver_bl_photos.read') ? listTripBlPhotos(pool, user, date) : [],
     listDeliveryExceptions(pool, user, { from: addDaysIso(date, -7), to: date }),
     getTranslations('operations.trips'),
   ]);
@@ -63,8 +63,8 @@ export default async function TripsPage({
       <TripLive date={date} />
       <TripBoard
         trips={trips.value}
-        canTrack={can(user.role, 'trips.track')}
-        canCorrect={can(user.role, 'trips.correct')}
+        canTrack={canActor(user, 'trips.track')}
+        canCorrect={canActor(user, 'trips.correct')}
         date={date}
         record={recordTripStepAction}
         correct={correctTripStageAction}

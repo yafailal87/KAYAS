@@ -4,7 +4,14 @@ import { CLIENT_PATH_HEADER, clientsHref, matchClientsPath } from './i18n/client
 import { LOCAL_PILOT_PATH_HEADER } from './i18n/local-pilot-paths';
 import { routing } from './i18n/routing';
 import { firstBootAllows } from './lib/first-boot';
-import { kayasPublicArchiveEnabled, publicArchiveAllows } from './lib/kayas-archive-profile';
+import {
+  isPublicEditorMutation,
+  kayasPublicArchiveEnabled,
+  kayasPublicEditorEnabled,
+  publicArchiveAllows,
+  publicEditorAllows,
+  PUBLIC_EDITOR_MUTATION_HEADER,
+} from './lib/kayas-archive-profile';
 import { localPilotEnabled, localPilotHost } from './lib/local-pilot';
 import { contentSecurityPolicy, newNonce, securityHeaders } from './lib/security-headers';
 
@@ -26,10 +33,14 @@ export default function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   const asset = /\.[a-zA-Z0-9]+$/.test(path);
 
-  if (kayasPublicArchiveEnabled()) {
+  const publicEditor = kayasPublicEditorEnabled();
+  const publicMutation =
+    publicEditor && isPublicEditorMutation(request.method, path, request.headers, process.env.APP_BASE_URL);
+  if (kayasPublicArchiveEnabled() || publicEditor) {
     const staticAsset =
       asset && (path === '/app.webmanifest' || /^\/(?:brand|fonts|icons)\/[a-zA-Z0-9_./-]+$/.test(path));
-    if (!publicArchiveAllows(request.method, path)) {
+    const allowed = publicEditor ? publicEditorAllows : publicArchiveAllows;
+    if (!publicMutation && !allowed(request.method, path)) {
       if (staticAsset && (request.method === 'GET' || request.method === 'HEAD')) {
         return NextResponse.next();
       }
@@ -74,6 +85,8 @@ export default function proxy(request: NextRequest) {
   const nonce = newNonce();
   const csp = contentSecurityPolicy({ nonce, dev: process.env.NODE_ENV === 'development', https });
   const headers = new Headers(request.headers);
+  headers.delete(PUBLIC_EDITOR_MUTATION_HEADER);
+  if (publicMutation) headers.set(PUBLIC_EDITOR_MUTATION_HEADER, 'true');
   headers.set('x-nonce', nonce);
   headers.set('Content-Security-Policy', csp);
 
@@ -93,6 +106,7 @@ export default function proxy(request: NextRequest) {
   } else {
     response = handleRouting(new NextRequest(request, { headers }));
   }
+  if (publicEditor) response.headers.set('Cache-Control', 'private, no-store');
   response.headers.set('Content-Security-Policy', csp);
   for (const [name, value] of Object.entries(fixed)) response.headers.set(name, value);
   return response;

@@ -7,7 +7,7 @@ import {
   listSelectableConcreteTypes,
 } from '@/modules/master-data';
 import { RecettesManager } from '@/modules/master-data/ui/recettes/recettes-manager';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 
@@ -39,7 +39,7 @@ export default async function RecettesPage({ params }: { params: Promise<{ local
           .filter((c) => c.status === 'active')
           .map((c) => ({ id: c.id, nameFr: c.nameFr, nameAr: c.nameAr, baseUnit: c.baseUnit }))}
         plants={plants.filter((p) => p.status === 'active').map((p) => ({ id: p.id, name: p.name }))}
-        editable={can(user.role, 'recettes.write')}
+        editable={canActor(user, 'recettes.write')}
       />
     </div>
   );

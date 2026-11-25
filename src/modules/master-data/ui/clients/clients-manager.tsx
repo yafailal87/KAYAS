@@ -24,9 +24,10 @@ import { ClientForm, EMPTY_CLIENT } from './client-form';
 export interface ClientListRow {
   id: string;
   code: string;
+  archiveCode?: string | null;
   name: string;
-  kind: 'company' | 'person';
-  status: 'active' | 'archived';
+  kind: 'company' | 'person' | null;
+  status: 'active' | 'archived' | null;
   activity?: 'ongoing' | 'dormant';
   revenueHtCentimes?: number;
   remainingCentimes?: number;
@@ -66,7 +67,7 @@ export function ClientsManager({
 }) {
   const t = useTranslations('masterData.clients');
   const list = useTranslations('list');
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(typeof q.q === 'string' ? q.q : '');
   const [creating, setCreating] = useState(false);
   const [activityFilter, setActivityFilter] = useState<ClientListRow['activity']>();
   const [overdueOnly, setOverdueOnly] = useState(false);
@@ -76,10 +77,14 @@ export function ClientsManager({
     (client) =>
       (!showActivityFilters || !activityFilter || client.activity === activityFilter) &&
       (!showFinance || !overdueOnly || client.hasOverduePayment) &&
-      [client.name, client.code].some((value) => normalizeName(value).includes(query)),
+      [client.name, client.code, client.archiveCode].some((value) =>
+        normalizeName(value ?? '').includes(query),
+      ),
   );
-  const kindLabel = (row: ClientListRow) => t(row.kind === 'company' ? 'kindCompany' : 'kindPerson');
-  const statusLabel = (row: ClientListRow) => t(row.status === 'archived' ? 'archivedBadge' : 'activeBadge');
+  const kindLabel = (row: ClientListRow) =>
+    row.kind === null ? '—' : t(row.kind === 'company' ? 'kindCompany' : 'kindPerson');
+  const statusLabel = (row: ClientListRow) =>
+    row.status === null ? '—' : t(row.status === 'archived' ? 'archivedBadge' : 'activeBadge');
   const columns: { key: ClientSortKey; label: string; numeric?: boolean; hidden?: boolean }[] = [
     { key: 'code', label: t('code') },
     { key: 'kind', label: t('kind') },
@@ -235,7 +240,7 @@ export function ClientsManager({
               <tr className="record-row" key={client.id} data-testid={`client-${client.name}`}>
                 <Td>
                   <bdi dir="ltr" className="client-code">
-                    {client.code}
+                    {client.code || '—'}
                   </bdi>
                 </Td>
                 <Td>{kindLabel(client)}</Td>
@@ -265,7 +270,7 @@ export function ClientsManager({
                 <Td>
                   <span
                     className="client-state"
-                    data-state={client.status}
+                    data-state={client.status ?? undefined}
                     data-testid={client.status === 'archived' ? 'client-archived' : undefined}
                   >
                     {statusLabel(client)}

@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { can, type Permission } from '../domain/permissions';
+import { canActor, isPublicEditorWrite, type Permission } from '../domain/permissions';
 import { auditAuthEvent } from './audit';
 import type { AuthState, SessionUser } from './session-gate';
 
@@ -10,6 +10,8 @@ export interface GuardDeps {
   getState: () => Promise<AuthState>;
   /** Pool used to audit denials (belgobeton_app). */
   appPool: pg.Pool;
+  /** Render after a Next.js action may inherit the action's request headers. */
+  pageRender?: true;
 }
 
 /** Records a refused permission check against the authenticated user (SPEC §6). */
@@ -35,13 +37,18 @@ export async function auditDenied(
  */
 export async function authorize(
   permission: Permission,
-  { getState, appPool }: GuardDeps,
+  { getState, appPool, pageRender }: GuardDeps,
 ): Promise<Authorization> {
   const state = await getState();
   if (state.kind !== 'authenticated') return { ok: false, reason: 'UNAUTHENTICATED' };
-  if (!can(state.user.role, permission)) {
-    await auditDenied(appPool, state.user, permission);
+  const { user } = state;
+  const publicWrite = Boolean(user.publicEditor) && isPublicEditorWrite(permission);
+  const wrongPublicMethod =
+    user.publicEditor && !pageRender && Boolean(user.publicEditorMutation) !== publicWrite;
+  if (!canActor(user, permission) || wrongPublicMethod) {
+    // The public boundary does not persist unsolicited denial events from anonymous traffic.
+    if (!user.publicEditor) await auditDenied(appPool, user, permission);
     return { ok: false, reason: 'FORBIDDEN' };
   }
-  return { ok: true, user: state.user };
+  return { ok: true, user: publicWrite && !pageRender ? { ...user, publicEditorWrite: true } : user };
 }

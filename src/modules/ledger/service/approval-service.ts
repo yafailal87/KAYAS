@@ -237,7 +237,7 @@ export interface ClientCreditLimit {
 
 /** Every active client with its credit limit, if any (owner and app_admin: a limit is an amount). */
 export async function listCreditLimits(appPool: pg.Pool, actor: SessionUser): Promise<ClientCreditLimit[]> {
-  await requirePermission(appPool, actor, 'credit_limit.write');
+  await requirePermission(appPool, actor, 'credit_limit.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<{ id: string; code: string; name: string; limit_centimes: string | null }>(
       `select c.id, c.code, c.name, l.limit_centimes::text

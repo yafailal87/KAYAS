@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listTruckStatusLog, listTrucks } from '@/modules/master-data';
 import { TrucksManager } from '@/modules/master-data/ui/trucks/trucks-manager';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 
@@ -25,8 +25,8 @@ export default async function TrucksPage({ params }: { params: Promise<{ locale:
       <TrucksManager
         trucks={trucks}
         logs={logs}
-        canEdit={can(user.role, 'trucks.write')}
-        canLog={can(user.role, 'trucks.status.write')}
+        canEdit={canActor(user, 'trucks.write')}
+        canLog={canActor(user, 'trucks.status.write')}
       />
     </div>
   );

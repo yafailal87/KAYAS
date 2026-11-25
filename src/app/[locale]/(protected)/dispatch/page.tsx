@@ -17,7 +17,7 @@ import { TruckDefaults } from '@/modules/operations/ui/truck-defaults';
 
 /** 2026-10-23 → 23/10/2026 */
 const formatDate = (iso: string): string => iso.split('-').reverse().join('/');
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Button, EmptyState, Input, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
 import {
@@ -60,8 +60,8 @@ export default async function DispatchPage({
         </p>
       </div>
     );
-  const canWrite = can(user.role, 'dispatch.write');
-  const canDrivers = can(user.role, 'drivers.write');
+  const canWrite = canActor(user, 'dispatch.write');
+  const canDrivers = canActor(user, 'drivers.write');
   // T5: the timing of the day, for the roles that may read it (the database refuses every other role, and a plant manager sees his plant).
   const timingRoles: readonly string[] = ['owner', 'app_admin', 'plant_manager'];
   const canReadTiming = timingRoles.includes(user.role);

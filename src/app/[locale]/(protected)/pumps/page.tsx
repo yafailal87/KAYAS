@@ -4,7 +4,7 @@ import { getPool } from '@/lib/db/pools';
 import { isRealDate } from '@/modules/ledger';
 import { getPumpCoordination, listPumpOptions } from '@/modules/operations';
 import { PumpBoard } from '@/modules/operations/ui/pump-board';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Button, Input, PageHeader } from '@/ui';
 import { markPumpedAction, reschedulePumpAction, resolveConflictAction, schedulePumpAction } from './actions';
@@ -48,7 +48,7 @@ export default async function PumpsPage({
         conflicts={day.conflicts}
         pumps={options.pumps}
         operators={options.operators}
-        editable={can(user.role, 'pumps.plan')}
+        editable={canActor(user, 'pumps.plan')}
         markPumped={markPumpedAction}
         schedule={schedulePumpAction}
         reschedule={reschedulePumpAction}

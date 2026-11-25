@@ -2,8 +2,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getPool } from '@/lib/db/pools';
 import { readPublicArchive } from '@/lib/db/public-archive';
-import { kayasPublicArchiveEnabled } from '@/lib/kayas-archive-profile';
+import { kayasPublicArchiveEnabled, kayasPublicEditorEnabled } from '@/lib/kayas-archive-profile';
 import { getEnv } from '@/lib/server-env';
+import {
+  requirePublicEditorActor,
+  verifyPublicEditorSqlIdentity,
+} from '@/modules/platform-security/auth/public-editor-actor';
 
 // @permission none (readiness for the reverse proxy and the monitor: the database answers and every migration of this build is
 // applied. The answer is a status word only: no build id, no count, no host, no error text. A training instance adds the word
@@ -24,9 +28,15 @@ export async function GET(): Promise<Response> {
     // R18-03: the reserved-account admission has not (yet) passed: not ready. (Unset outside a running server, e.g. in a unit test.)
     const admission = (globalThis as { __kayasAdmission?: string }).__kayasAdmission;
     if (admission !== undefined && admission !== 'done') throw new Error('admission pending');
-    if (kayasPublicArchiveEnabled()) {
+    const publicEditor = kayasPublicEditorEnabled();
+    if (publicEditor) {
+      const { user } = await requirePublicEditorActor();
+      await verifyPublicEditorSqlIdentity(user);
+    }
+    if (kayasPublicArchiveEnabled() || publicEditor) {
       const archive = await readPublicArchive((tx) =>
-        tx.query('select 1 from history.source_archive limit 1'),
+        tx.query(`select 1 from history.source_archive
+          where current_user = 'belgobeton_public_archive' limit 1`),
       );
       if (!archive?.rowCount) throw new Error('Public archive not ready');
     }

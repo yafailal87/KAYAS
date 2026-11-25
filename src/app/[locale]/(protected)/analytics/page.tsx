@@ -4,7 +4,7 @@ import { getPool } from '@/lib/db/pools';
 import { isRealDate } from '@/modules/ledger';
 import { type Dimension, getVolumeAnalytics, type ReportPeriod } from '@/modules/operations';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Button, EmptyState, Input, Money, PageHeader, Select, Table, Td, Th } from '@/ui';
 
@@ -48,7 +48,7 @@ export default async function AnalyticsPage({
   return (
     <div className="space-y-8">
       <PageHeader title={t('title')} />
-      {can(user.role, 'history.read') && (
+      {canActor(user, 'history.read') && (
         <p className="text-sm">
           <a href={`/${locale}/history`} className="underline" data-testid="analytics-history-link">
             {th('analyticsLink')}

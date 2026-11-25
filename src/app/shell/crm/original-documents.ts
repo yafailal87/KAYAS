@@ -26,6 +26,7 @@ export function originalDocumentHref(locale: string, id: string): string {
 }
 
 async function readArchive<T>(user: SessionUser, read: (tx: pg.PoolClient) => Promise<T>): Promise<T | null> {
+  if (user.publicEditor) return readPublicArchive(read);
   if (!canReadOriginalDocuments(user)) return null;
   return inRequest(getPool('app'), user, async (tx) => {
     const { rows } = await tx.query<{ archive: string | null }>(

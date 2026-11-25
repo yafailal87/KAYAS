@@ -12,7 +12,7 @@ import {
 } from '@/modules/ledger';
 import { PrintQuoteButton } from '@/modules/ledger/ui/quotes/print-button';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { buttonClass, Money, PageHeader, RecordDialog, Table, Td, Th } from '@/ui';
 import { printQuoteAction } from './actions';
@@ -37,7 +37,7 @@ export async function QuoteRecord({
   const today = (await getRequestClock()).today();
   const company = await getCompanyProfile(pool, user, { today });
   const t = await getTranslations('ledger.quotes');
-  const canConvert = can(user.role, 'orders.write') && quoteIsOpen(quote, today);
+  const canConvert = canActor(user, 'orders.write') && quoteIsOpen(quote, today);
   const title = (
     <>
       {t('document')} <bdi dir="ltr">{quote.code}</bdi>

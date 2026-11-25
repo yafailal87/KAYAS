@@ -106,7 +106,7 @@ export async function searchDocuments(
       for (const r of rows)
         found.push({ kind: source.kind, code: r.code, path: pathFor(actor.role, source.kind, r.id) });
     }
-    if (found.length === 0)
+    if (!actor.publicEditor && found.length === 0)
       await recordAuditEvent(tx, { action: 'permission_denied', table: 'document_search', reason: q.value });
     return ok(uniqueRelated(found));
   });

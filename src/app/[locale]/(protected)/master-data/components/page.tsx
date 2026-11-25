@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listComponents, listPurchaseUnits } from '@/modules/master-data';
 import { ComponentsManager } from '@/modules/master-data/ui/components/components-manager';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 
@@ -22,7 +22,7 @@ export default async function ComponentsPage({ params }: { params: Promise<{ loc
   return (
     <div>
       <PageHeader title={t('title')} />
-      <ComponentsManager components={views} editable={can(user.role, 'components.write')} />
+      <ComponentsManager components={views} editable={canActor(user, 'components.write')} />
     </div>
   );
 }

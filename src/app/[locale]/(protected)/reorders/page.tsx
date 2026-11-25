@@ -3,7 +3,7 @@ import { getPool } from '@/lib/db/pools';
 import { getStockLevels, listReorderRequests } from '@/modules/operations';
 import { formatStockQty } from '@/modules/operations/ui/format';
 import { ReorderCreateForm, ReorderRowActions } from '@/modules/operations/ui/reorder-board';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { EmptyState, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
 import { cancelReorderAction, createReorderAction, linkReorderAction, seenReorderAction } from './actions';
@@ -15,8 +15,8 @@ export default async function ReordersPage({ params }: { params: Promise<{ local
   const user = await requirePagePermission(locale, 'reorder.read');
   const t = await getTranslations('operations.reorders');
   const requests = await listReorderRequests(getPool('app'), user);
-  const canCreate = can(user.role, 'reorder.create');
-  const canHandle = can(user.role, 'reorder.handle');
+  const canCreate = canActor(user, 'reorder.create');
+  const canHandle = canActor(user, 'reorder.handle');
   const options = canCreate
     ? (await getStockLevels(getPool('app'), user, { plantId: null })).map((l) => ({
         id: l.componentId,

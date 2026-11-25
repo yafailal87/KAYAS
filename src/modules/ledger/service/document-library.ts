@@ -6,7 +6,7 @@ import {
   type DocumentKind,
   inRequest,
   isMalformedId,
-  recordAuditEvent,
+  recordMoneyExport,
   require as requirePermission,
   type SessionUser,
 } from '@/modules/platform-security';
@@ -182,7 +182,5 @@ export async function getInvoiceForPrint(
 }
 
 export async function recordLibraryOpen(appPool: pg.Pool, actor: SessionUser, what: string): Promise<void> {
-  await inRequest(appPool, actor, (tx) =>
-    recordAuditEvent(tx, { action: 'export', table: `library:${what}` }),
-  );
+  await recordMoneyExport(appPool, actor, `library:${what}`);
 }

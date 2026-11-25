@@ -184,6 +184,7 @@ export const PERMISSIONS = {
   // Approvals inbox (R3): provisional prices and held orders. Owner and app_admin decide; support reads.
   'approvals.read': MONEY_READ,
   'approvals.decide': MONEY_WRITE,
+  'credit_limit.read': MONEY_WRITE,
   'credit_limit.write': MONEY_WRITE,
   // Whether an order waits, and a client's standing as two flags: no figure, so the offices read them.
   // R5: the notification centre is for every signed-in internal account (a driver or pump operator reaches push only through the phone app's own session door).
@@ -361,6 +362,7 @@ export const PERMISSIONS = {
   // T15 G3 (SPEC-sms-channel §4): who registers a driver phone number and a vehicle's GPS unit (the numbers are personal data: owner and app_admin only)
   'sms.sender.manage': ['owner', 'app_admin'],
   // T16 G5 (SPEC-cost-margin §9, D236): cost rates, fuel norms, delivered transport and the price grid are cost data for the owner roles only (any widening needs a later numbered decision)
+  'costs.read': ['owner', 'app_admin'],
   'costs.manage': ['owner', 'app_admin'],
   // T17 G8 (D239): the selling-price GRID as a reference next to an order's price. A selling price, not a cost: office_sales reads it (door price_grid_list); no cost figure comes with it
   // T17 G9 (SPEC-cost-margin §9, §10): the margin read doors and the /margins screen: costs, margins and snapshots are owner and app_admin only (D236)
@@ -389,6 +391,7 @@ export const PERMISSIONS = {
   // D245: the client reminder (relance) log: read and write by the Responsable, the owner and app_admin
   // D245/D247 (T19 item 6): the charges register: the Assistante records and pays; the Responsable validates the middle band; the owner approves the upper band
   // D247 (T19 item 5): outgoing payments are PREPARED by the Assistante, VALIDATED by another user (the Responsable) or APPROVED by the owner, then issued
+  'payments.read': ['owner', 'app_admin', 'office_sales', 'office_purchases'],
   'payments.prepare': ['owner', 'app_admin', 'office_purchases'],
   'payments.decide': ['owner', 'app_admin', 'office_sales'],
   // T19 item 4: how a client's orders are made (its PO number mandatory, HT or TTC basis)
@@ -448,4 +451,102 @@ export function rolesWith(permission: Permission): readonly Role[] {
 
 export function can(role: Role, permission: Permission): boolean {
   return (rolesWith(permission) as readonly string[]).includes(role);
+}
+
+/** Ordinary changes exposed through the public CRM editor. Each action still validates its input. */
+const PUBLIC_EDITOR_WRITES = new Set<Permission>(['parties.write', 'zones.write', 'quotes.write']);
+
+const PUBLIC_EDITOR_READS = new Set<Permission>([
+  'parameters.read',
+  'parties.read',
+  'components.read',
+  'recettes.read',
+  'purchase_prices.read',
+  'selling_prices.read',
+  'plants.read',
+  'pumps.read',
+  'trucks.read',
+  'zones.read',
+  'orders.read',
+  'orders.read_money',
+  'orders.chain',
+  'search.number',
+  'money_accounts.read',
+  'statements.read',
+  'statements.client',
+  'statements.supplier',
+  'aging.client',
+  'aging.supplier',
+  'forecast.client',
+  'forecast.supplier',
+  'opening.read',
+  'instruments.read',
+  'instruments.read_in',
+  'instruments.read_out',
+  'quotes.read',
+  'approvals.read',
+  'transfers.read',
+  'timeline.read',
+  'dayclose.read',
+  'cancellations.read',
+  'documents.read',
+  'documents.invoice',
+  'reference_prices.read',
+  'orders.approval_state',
+  'clients.balance_status',
+  'invoices.read',
+  'supplier_invoices.read',
+  'avoirs.read',
+  'invoices.queue',
+  'purchases.read',
+  'purchases.read_money',
+  'corrections.read',
+  'company.read',
+  'deliveries.read',
+  'deliveries.excess_read',
+  'delivery_files.read',
+  'dispatch.read',
+  'trips.read',
+  'reports.consumption',
+  'fuel.read',
+  'fuel.money',
+  'analytics.read',
+  'analytics.money',
+  'history.read',
+  'history.view',
+  'history.money',
+  'stock.read',
+  'bl_margins.read',
+  'pump_check.read',
+  'fuel_check.read',
+  'grid.read',
+  'reorder.read',
+  'receipts.read',
+  'margins.read',
+  'cash.read',
+  'cash.view',
+  'charges.read',
+  'reminders.read',
+  'accounting.export',
+  'effects.money',
+  'costs.read',
+  'credit_limit.read',
+  'payments.read',
+  'alerts.risk.read',
+  'due_items.read',
+  'alerts.stock.read',
+  'accounts.colour.read',
+  'reports.anomalies',
+  'surveys.read',
+  'surveys.results',
+]);
+
+export function isPublicEditorWrite(permission: Permission): boolean {
+  return PUBLIC_EDITOR_WRITES.has(permission);
+}
+
+/** The technical actor inherits only these capabilities from its SQL role. */
+export function canActor(actor: { role: Role; publicEditor?: true }, permission: Permission): boolean {
+  if (!can(actor.role, permission)) return false;
+  return !actor.publicEditor || PUBLIC_EDITOR_READS.has(permission) || isPublicEditorWrite(permission);
 }

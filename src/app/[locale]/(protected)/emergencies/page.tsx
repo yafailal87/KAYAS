@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listEmergencies } from '@/modules/field';
 import { EmergenciesBoard } from '@/modules/field/ui/emergencies-board';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 import { instructAction } from './actions';
@@ -19,8 +19,8 @@ export default async function EmergenciesPage({ params }: { params: Promise<{ lo
       <PageHeader title={t('title')} />
       <EmergenciesBoard
         emergencies={emergencies}
-        canInstruct={can(user.role, 'field.instruct')}
-        instruct={can(user.role, 'field.instruct') ? instructAction : null}
+        canInstruct={canActor(user, 'field.instruct')}
+        instruct={canActor(user, 'field.instruct') ? instructAction : null}
       />
     </div>
   );

@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { getRequestClock } from '@/app/request-clock';
 import { clientsHref } from '@/i18n/client-paths';
 import { getPool } from '@/lib/db/pools';
+import type { KayasHistoryClient } from '@/lib/kayas-history';
 import {
   getClient,
   listSellingPrices,
@@ -18,10 +19,11 @@ import { ClientDetail } from '@/modules/master-data/ui/clients/client-detail';
 import { ClientContactsPanel } from '@/modules/master-data/ui/clients/client-contacts-panel';
 import { OverridesPanel } from '@/modules/master-data/ui/selling-prices/overrides-panel';
 import { SitesPanel } from '@/modules/master-data/ui/sites/sites-panel';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Money, PageHeader, RecordDialog } from '@/ui';
 import type { SearchParams } from '@/ui/list-model';
+import { KayasArchivedClientRecord } from '../kayas-history-clients';
 import { loadClientDocuments } from './client-document-data';
 import { ClientDocumentsPanel } from './client-documents';
 import { ClientFinancePanel, loadClientFinance } from './client-finance';
@@ -40,16 +42,18 @@ export async function ClientRecord({
   id,
   closeHref,
   query = {},
+  archive,
 }: {
   locale: string;
   id: string;
   closeHref?: string;
   query?: SearchParams;
+  archive?: { client: KayasHistoryClient; filters: SearchParams };
 }) {
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'parties.read');
   // Price overrides are money: only the owner and support read them (DECISIONS 81).
-  const showOverrides = can(user.role, 'selling_prices.read');
+  const showOverrides = canActor(user, 'selling_prices.read');
   if (showOverrides) await recordMoneyView(getPool('app'), user, 'screen:client-overrides');
   const [client, zones, sites, types, prices] = await Promise.all([
     getClient(getPool('app'), user, id),
@@ -60,9 +64,9 @@ export async function ClientRecord({
   ]);
   if (!client) notFound();
   const pool = getPool('app');
-  const canEdit = can(user.role, 'parties.write') && client.status === 'active';
+  const canEdit = canActor(user, 'parties.write') && client.status === 'active';
   const [aliases, terms] = await Promise.all([
-    can(user.role, 'parties.write') ? listClientAliases(getPool('app'), user, id) : Promise.resolve([]),
+    canActor(user, 'parties.write') ? listClientAliases(getPool('app'), user, id) : Promise.resolve([]),
     getClientTerms(getPool('app'), user, id),
   ]);
   const typeCode = new Map(types.map((type) => [type.id, type.code]));
@@ -76,7 +80,7 @@ export async function ClientRecord({
       — <bdi>{client.name}</bdi>
     </>
   );
-  const statement = can(user.role, 'statements.client') && (
+  const statement = canActor(user, 'statements.client') && (
     <Link
       href={`/${locale}/statements/client/${id}`}
       className="text-sm underline"
@@ -108,8 +112,8 @@ export async function ClientRecord({
         }}
         archived={client.status === 'archived'}
         zones={zones.map(({ id: zoneId, name }) => ({ id: zoneId, name }))}
-        canOverride={can(user.role, 'parties.ice_override')}
-        canArchive={can(user.role, 'parties.archive')}
+        canOverride={canActor(user, 'parties.ice_override')}
+        canArchive={canActor(user, 'parties.archive')}
         compact={!!closeHref}
         canEdit={canEdit}
       />
@@ -131,12 +135,12 @@ export async function ClientRecord({
       editable={canEdit}
     />
   );
-  const salesPanel = can(user.role, 'parties.write') && terms && (
+  const salesPanel = canActor(user, 'parties.write') && terms && (
     <ClientSalesPanel
       clientId={client.id}
       aliases={aliases.map((a) => a.alias)}
       terms={terms}
-      canEditTerms={can(user.role, 'client_terms.write')}
+      canEditTerms={canActor(user, 'client_terms.write')}
       addAlias={addAliasAction}
       setTerms={setTermsAction}
     />
@@ -152,20 +156,21 @@ export async function ClientRecord({
         reason: p.reason ?? '',
       }))}
       types={types}
-      editable={can(user.role, 'client_price_override.write') && client.status === 'active'}
+      editable={canActor(user, 'client_price_override.write') && client.status === 'active'}
     />
   );
   if (closeHref) {
     const today = (await getRequestClock()).today();
-    const showDocuments = can(user.role, 'documents.read');
+    const showDocuments = canActor(user, 'documents.read');
     const [operations, finance, documents, reminders] = await Promise.all([
       loadClientOperations(pool, user, { clientId: id, today }),
       loadClientFinance(user, id),
       loadClientDocuments(pool, user, locale, id, new Map(sites.map((s) => [s.id, s.label]))),
-      can(user.role, 'reminders.read') ? listClientReminders(pool, user, id) : null,
+      canActor(user, 'reminders.read') ? listClientReminders(pool, user, id) : null,
     ]);
     const historicalFinanceUnverified =
-      operations.historicalDeliveries.length > 0 &&
+      (operations.historicalDeliveries.length > 0 ||
+        archive?.client.documents.some(({ kind }) => kind === 'invoice' || kind === 'payment')) &&
       finance !== null &&
       finance.remainingCentimes === 0 &&
       finance.clearedCentimes === 0 &&
@@ -242,6 +247,15 @@ export async function ClientRecord({
       operations.orders !== null ||
       operations.deliveries !== null ||
       operations.historicalDeliveries.length > 0;
+    const legacyArchiveTab =
+      archive &&
+      query.record === archive.client.key &&
+      typeof query.tab === 'string' &&
+      ['sites', 'deliveries', 'finance', 'documents'].includes(query.tab);
+    const archiveQuery = legacyArchiveTab
+      ? { ...query, tab: 'source-history', archiveTab: query.tab, archiveSite: query.clientOpsSite }
+      : query;
+    const history = archive && (await getTranslations('historyImport'));
     return (
       <RecordDialog
         className="client-record-dialog"
@@ -257,7 +271,7 @@ export async function ClientRecord({
       >
         <ClientRecordTabs
           label={t('clients.recordTabs.label')}
-          initialTab={typeof query.tab === 'string' ? query.tab : 'details'}
+          initialTab={typeof archiveQuery.tab === 'string' ? archiveQuery.tab : 'details'}
           summary={
             summaryItems.length > 0 && (
               <dl className="client-record-summary">
@@ -341,10 +355,28 @@ export async function ClientRecord({
                   operations={operations}
                   finance={finance}
                   reminders={reminders}
-                  canLogReminder={can(user.role, 'reminders.write')}
+                  canLogReminder={canActor(user, 'reminders.write')}
                 />
               ),
             },
+            ...(archive && history
+              ? [
+                  {
+                    id: 'source-history',
+                    label: history('link'),
+                    content: (
+                      <KayasArchivedClientRecord
+                        locale={locale}
+                        client={archive.client}
+                        user={user}
+                        filters={archive.filters}
+                        query={archiveQuery}
+                        embedded
+                      />
+                    ),
+                  },
+                ]
+              : []),
             ...(salesPanel ? [{ id: 'sales', label: t('clients.sales.terms'), content: salesPanel }] : []),
             ...(overridesPanel
               ? [{ id: 'prices', label: t('clients.recordTabs.prices'), content: overridesPanel }]

@@ -10,7 +10,7 @@ import {
   type PendingDocumentRequest,
 } from '@/modules/ledger';
 import { DocumentRequestsBoard } from '@/modules/ledger/ui/document-requests-board';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { buttonClass, PageHeader } from '@/ui';
 import { decideDocumentRequestAction, requestDocumentAction, releaseDocumentRequestAction } from './actions';
@@ -22,14 +22,14 @@ export default async function DocumentRequestsPage({ params }: { params: Promise
   if (!getEnv().DOCUMENTS_V1_ENABLED) notFound();
   const user = await requirePagePermission(locale, 'documents.read');
   const pool = getPool('app');
-  const mine: MyDocumentRequest[] = can(user.role, 'documents.request')
+  const mine: MyDocumentRequest[] = canActor(user, 'documents.request')
     ? await listMyDocumentRequests(pool, user)
     : [];
-  const pending: PendingDocumentRequest[] = can(user.role, 'approvals.read')
+  const pending: PendingDocumentRequest[] = canActor(user, 'approvals.read')
     ? await listPendingDocumentRequests(pool, user)
     : [];
   const t = await getTranslations();
-  const canConfigure = can(user.role, 'documents.policy') || can(user.role, 'documents.sequence');
+  const canConfigure = canActor(user, 'documents.policy') || canActor(user, 'documents.sequence');
   return (
     <div>
       <PageHeader
@@ -49,8 +49,8 @@ export default async function DocumentRequestsPage({ params }: { params: Promise
       <DocumentRequestsBoard
         mine={mine}
         pending={pending}
-        canRequest={can(user.role, 'documents.request')}
-        canDecide={can(user.role, 'documents.decide')}
+        canRequest={canActor(user, 'documents.request')}
+        canDecide={canActor(user, 'documents.decide')}
         actions={{
           request: requestDocumentAction,
           use: releaseDocumentRequestAction,

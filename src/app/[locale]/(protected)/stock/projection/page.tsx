@@ -4,7 +4,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { formatDay, qtyText } from '@/modules/owner-dashboard';
 import { requirePagePermission } from '@/modules/platform-security/next';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { loadReorder } from '@/modules/rules-engine';
 import { EmptyState, Money, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
 
@@ -21,7 +21,7 @@ export default async function StockProjectionPage({ params }: { params: Promise<
     const c = view.risk.components.find((x) => x.componentId === id);
     return c ? (locale === 'ar' ? c.nameAr : c.nameFr) : id;
   };
-  const showMoney = can(user.role, 'purchase_prices.read');
+  const showMoney = canActor(user, 'purchase_prices.read');
   return (
     <div>
       <PageHeader title={t('title')} />

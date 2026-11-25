@@ -5,7 +5,7 @@ import { getPool } from '@/lib/db/pools';
 import { getEnv } from '@/lib/server-env';
 import { listCancellations } from '@/modules/operations';
 import { CancellationsBoard } from '@/modules/operations/ui/cancellations-board';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { buttonClass, PageHeader } from '@/ui';
 import { candidatesAction, decideCaseAction } from './actions';
@@ -23,7 +23,7 @@ export default async function CancellationsPage({ params }: { params: Promise<{ 
       <PageHeader
         title={t('cancellations.title')}
         actions={
-          can(user.role, 'cancellations.policy') && (
+          canActor(user, 'cancellations.policy') && (
             <Link
               href={`/${locale}/configuration/cancellations`}
               className={buttonClass('secondary')}
@@ -36,7 +36,7 @@ export default async function CancellationsPage({ params }: { params: Promise<{ 
       />
       <CancellationsBoard
         cases={cases}
-        canDecide={can(user.role, 'cancellations.decide')}
+        canDecide={canActor(user, 'cancellations.decide')}
         decide={decideCaseAction}
         candidates={candidatesAction}
       />

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseKeyring } from './crypto/keyring';
-import { kayasPublicArchiveEnabled } from './kayas-archive-profile';
+import { kayasPublicArchiveEnabled, kayasPublicEditorEnabled } from './kayas-archive-profile';
 
 export interface AuthSecret {
   version: number;
@@ -92,6 +92,8 @@ const envObject = z.object({
   SIMULATION_ENABLED: flag,
   REAL_DATA: flag,
   KAYAS_PUBLIC_ARCHIVE: flag,
+  KAYAS_PUBLIC_EDITOR: flag,
+  KAYAS_PUBLIC_EDITOR_ACTOR_ID: z.uuidv7().optional(),
   // T1: the hands-on training instance (fictitious data only, see docs/checkpoints/CP-TRAINING.md). It lets the training accounts sign in
   // with a password alone, shows a permanent banner, and switches off imports and every outbound integration. It is refused with
   // APP_ENV=production and with REAL_DATA=true, and a database that holds the training seed refuses to boot without it.
@@ -387,7 +389,18 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
   if (result.success) {
     if (source.VERCEL === '1') assertVercelEnv(result.data, source);
-    if (result.data.KAYAS_PUBLIC_ARCHIVE) assertPublicArchiveEnv(result.data, source);
+    const env = result.data;
+    if (env.KAYAS_PUBLIC_ARCHIVE && !kayasPublicArchiveEnabled(source)) {
+      throw new Error(
+        'KAYAS_PUBLIC_ARCHIVE requires hosted Vercel production, REAL_DATA=true and FIRST_BOOT=false, without KAYAS_PUBLIC_EDITOR',
+      );
+    }
+    if (env.KAYAS_PUBLIC_EDITOR && (!kayasPublicEditorEnabled(source) || !env.KAYAS_PUBLIC_EDITOR_ACTOR_ID)) {
+      throw new Error(
+        'KAYAS_PUBLIC_EDITOR requires hosted Vercel production, REAL_DATA=true, FIRST_BOOT=false and KAYAS_PUBLIC_EDITOR_ACTOR_ID, without KAYAS_PUBLIC_ARCHIVE',
+      );
+    }
+    if (env.KAYAS_PUBLIC_ARCHIVE || env.KAYAS_PUBLIC_EDITOR) assertPublicArchiveDatabase(env);
     return result.data;
   }
 
@@ -434,14 +447,9 @@ function assertVercelEnv(env: Env, source: Record<string, string | undefined>): 
   if (problems.length) throw new Error(`Invalid Vercel environment:\n  ${problems.join('\n  ')}`);
 }
 
-function assertPublicArchiveEnv(env: Env, source: Record<string, string | undefined>): void {
-  if (!kayasPublicArchiveEnabled(source)) {
-    throw new Error(
-      'KAYAS_PUBLIC_ARCHIVE requires hosted Vercel production, REAL_DATA=true and FIRST_BOOT=false',
-    );
-  }
+function assertPublicArchiveDatabase(env: Env): void {
   if (!env.DATABASE_URL_PUBLIC_ARCHIVE) {
-    throw new Error('DATABASE_URL_PUBLIC_ARCHIVE is required for KAYAS_PUBLIC_ARCHIVE');
+    throw new Error('DATABASE_URL_PUBLIC_ARCHIVE is required for the public KAYAS profiles');
   }
   const archiveUrl = new URL(env.DATABASE_URL_PUBLIC_ARCHIVE);
   const appUrl = new URL(env.DATABASE_URL_APP);

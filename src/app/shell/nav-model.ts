@@ -1,14 +1,18 @@
 import { clientsHref } from '@/i18n/client-paths';
+import { publicEditorAllows } from '@/lib/kayas-archive-profile';
 import { canFinance } from '@/modules/finance/domain/permissions';
-import { can, type Permission, type Role } from '@/modules/platform-security/domain/permissions';
+import { canActor, type Permission, type Role } from '@/modules/platform-security/domain/permissions';
 
 /** One link of the navigation. `path` is relative to the locale ('' = home). */
+type NavActor = { role: Role; publicEditor?: true };
+type NavPermissionCheck = (permission: Permission) => boolean;
+
 interface NavDef {
   path: string;
   labelKey: string;
   testId: string;
   /** Permission needed to see the link; a function for the few role-only pages. */
-  allowed: Permission | ((role: Role) => boolean);
+  allowed: Permission | ((actor: NavActor, can: NavPermissionCheck) => boolean);
   feature?: keyof WorkspaceFeatures;
 }
 interface SectionDef<Id extends string = string> {
@@ -67,13 +71,13 @@ const CONFIGURATION: SectionDef<ConfigurationSectionId>[] = [
         path: '/credit-limits',
         labelKey: 'creditLimits.link',
         testId: 'credit-limits-link',
-        allowed: 'credit_limit.write',
+        allowed: 'credit_limit.read',
       },
       {
         path: '/costs',
         labelKey: 'costs.link',
         testId: 'costs-link',
-        allowed: 'costs.manage',
+        allowed: 'costs.read',
       },
     ],
   },
@@ -113,7 +117,7 @@ const CONFIGURATION: SectionDef<ConfigurationSectionId>[] = [
         path: '/configuration/stock',
         labelKey: 'configuration.stockThresholds',
         testId: 'stock-settings-link',
-        allowed: (role) => can(role, 'stock.read') && can(role, 'stock.threshold'),
+        allowed: (_, can) => can('stock.read') && can('stock.threshold'),
       },
     ],
   },
@@ -124,22 +128,21 @@ const CONFIGURATION: SectionDef<ConfigurationSectionId>[] = [
         path: '/configuration/invoicing',
         labelKey: 'configuration.invoiceSettings',
         testId: 'invoice-settings-link',
-        allowed: (role) =>
-          can(role, 'documents.read') && (can(role, 'documents.policy') || can(role, 'documents.sequence')),
+        allowed: (_, can) => can('documents.read') && (can('documents.policy') || can('documents.sequence')),
         feature: 'documents',
       },
       {
         path: '/configuration/cancellations',
         labelKey: 'configuration.cancellationSettings',
         testId: 'cancellation-settings-link',
-        allowed: (role) => can(role, 'cancellations.read') && can(role, 'cancellations.policy'),
+        allowed: (_, can) => can('cancellations.read') && can('cancellations.policy'),
         feature: 'cancellations',
       },
       {
         path: '/configuration/finance',
         labelKey: 'configuration.financeSettings',
         testId: 'finance-settings-link',
-        allowed: (role) => canFinance(role, 'finance.write'),
+        allowed: (actor) => !actor.publicEditor && canFinance(actor.role, 'finance.write'),
         feature: 'finance',
       },
     ],
@@ -166,13 +169,13 @@ const FINANCE: SectionDef[] = [
         path: '/forecast',
         labelKey: 'ledger.forecast.link',
         testId: 'forecast-link',
-        allowed: (role) => can(role, 'forecast.client') || can(role, 'forecast.supplier'),
+        allowed: (_, can) => can('forecast.client') || can('forecast.supplier'),
       },
       {
         path: '/finance',
         labelKey: 'shell.nav.financeWorkspace',
         testId: 'finance-link',
-        allowed: (role) => canFinance(role, 'finance.read'),
+        allowed: ({ role }) => canFinance(role, 'finance.read'),
         feature: 'finance',
       },
     ],
@@ -184,7 +187,7 @@ const FINANCE: SectionDef[] = [
         path: '/instruments',
         labelKey: 'ledger.instruments.link',
         testId: 'instruments-link',
-        allowed: (role) => can(role, 'instruments.read_in') || can(role, 'instruments.read_out'),
+        allowed: (_, can) => can('instruments.read_in') || can('instruments.read_out'),
       },
       {
         path: '/avoirs',
@@ -196,7 +199,7 @@ const FINANCE: SectionDef[] = [
         path: '/aging',
         labelKey: 'ledger.aging.link',
         testId: 'aging-link',
-        allowed: (role) => can(role, 'aging.client') || can(role, 'aging.supplier'),
+        allowed: (_, can) => can('aging.client') || can('aging.supplier'),
       },
       {
         path: '/reminders',
@@ -213,13 +216,13 @@ const FINANCE: SectionDef[] = [
         path: '/statements',
         labelKey: 'ledger.statements.link',
         testId: 'statements-link',
-        allowed: (role) => can(role, 'statements.client') || can(role, 'statements.supplier'),
+        allowed: (_, can) => can('statements.client') || can('statements.supplier'),
       },
       {
         path: '/finance/accounting',
         labelKey: 'shell.nav.financeExcel',
         testId: 'finance-accounting-link',
-        allowed: (role) => canFinance(role, 'finance.export'),
+        allowed: ({ role }) => canFinance(role, 'finance.export'),
         feature: 'finance',
       },
       {
@@ -342,10 +345,8 @@ const GROUPS: GroupDef[] = [
             path: '/documents/requests',
             labelKey: 'documentRequests.link',
             testId: 'document-requests-link',
-            allowed: (role) =>
-              can(role, 'documents.request') ||
-              can(role, 'documents.decide') ||
-              can(role, 'documents.policy'),
+            allowed: (_, can) =>
+              can('documents.request') || can('documents.decide') || can('documents.policy'),
           },
           {
             path: '/disclosures',
@@ -414,13 +415,13 @@ const GROUPS: GroupDef[] = [
             path: '/charges',
             labelKey: 'ledger.charges.link',
             testId: 'charges-link',
-            allowed: (role) => can(role, 'charges.read') || can(role, 'charges.decide'),
+            allowed: (_, can) => can('charges.read') || can('charges.decide'),
           },
           {
             path: '/payment-requests',
             labelKey: 'ledger.paymentRequests.link',
             testId: 'payment-requests-link',
-            allowed: (role) => can(role, 'payments.prepare') || can(role, 'payments.decide'),
+            allowed: 'payments.read',
           },
         ],
       },
@@ -673,9 +674,11 @@ export interface NavGroup {
   folders?: NavFolder[];
 }
 
-function allowed(item: NavDef, role: Role, features: WorkspaceFeatures): boolean {
+function allowed(item: NavDef, actor: NavActor, features: WorkspaceFeatures): boolean {
   if (item.feature && !features[item.feature]) return false;
-  return typeof item.allowed === 'function' ? item.allowed(role) : can(role, item.allowed);
+  if (actor.publicEditor && !publicEditorAllows('GET', `/fr${item.path}`)) return false;
+  const check = (permission: Permission) => canActor(actor, permission);
+  return typeof item.allowed === 'function' ? item.allowed(actor, check) : check(item.allowed);
 }
 
 function navLink(item: NavDef, locale: string, t: (key: string) => string): NavLink {
@@ -689,7 +692,7 @@ function navLink(item: NavDef, locale: string, t: (key: string) => string): NavL
 function buildSections<Id extends string>(
   definitions: SectionDef<Id>[],
   labelPrefix: string,
-  role: Role,
+  actor: NavActor,
   locale: string,
   t: (key: string) => string,
   features: WorkspaceFeatures,
@@ -699,7 +702,7 @@ function buildSections<Id extends string>(
       id: section.id,
       label: t(`${labelPrefix}.${section.id}`),
       links: section.items
-        .filter((item) => allowed(item, role, features))
+        .filter((item) => allowed(item, actor, features))
         .map((item) => navLink(item, locale, t)),
     }))
     .filter((section) => section.links.length > 0);
@@ -711,8 +714,9 @@ export function buildConfigurationSections(
   locale: string,
   t: (key: string) => string,
   features: WorkspaceFeatures,
+  publicEditor?: true,
 ) {
-  return buildSections(CONFIGURATION, 'configuration.sections', role, locale, t, features);
+  return buildSections(CONFIGURATION, 'configuration.sections', { role, publicEditor }, locale, t, features);
 }
 
 /** The navigation for a role: only the links it may open, groups with no link left are dropped. `t` resolves a message key. */
@@ -721,14 +725,16 @@ export function buildNav(
   locale: string,
   t: (key: string) => string,
   features: WorkspaceFeatures = { cancellations: false, documents: false, finance: false },
+  publicEditor?: true,
 ): NavGroup[] {
+  const actor = { role, publicEditor };
   return GROUPS.map((group) => {
     const folders =
       group.id === 'configuration'
-        ? buildConfigurationSections(role, locale, t, features)
-        : buildSections(group.folders ?? [], `shell.nav.${group.id}Folders`, role, locale, t, features);
+        ? buildConfigurationSections(role, locale, t, features, publicEditor)
+        : buildSections(group.folders ?? [], `shell.nav.${group.id}Folders`, actor, locale, t, features);
     const links = group.items
-      .filter((item) => allowed(item, role, features))
+      .filter((item) => allowed(item, actor, features))
       .map((item) => navLink(item, locale, t));
 
     if (group.id === 'configuration' && folders.length > 0) {

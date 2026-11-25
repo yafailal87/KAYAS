@@ -28,6 +28,7 @@ export default async function ConfigurationPage({ params }: { params: Promise<{ 
     locale,
     (key) => t(key as never),
     await workspaceFeatures(state.user.role),
+    state.user.publicEditor,
   );
   if (!sections.length) notFound();
 

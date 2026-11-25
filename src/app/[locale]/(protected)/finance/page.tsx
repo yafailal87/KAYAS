@@ -40,7 +40,7 @@ export default async function FinancePage({
     !(await financeEnabled(pool))
   )
     notFound();
-  if (!state.user.twoFactorEnabled && !state.user.localPilotPasswordSession)
+  if (!state.user.twoFactorEnabled && !state.user.localPilotPasswordSession && !state.user.publicEditor)
     return <FinanceEnrolment title={l.title} locale={raw} user={state.user} />;
   const clock = await getRequestClock(),
     today = clock.today(),
@@ -71,6 +71,7 @@ export default async function FinancePage({
       <PageHeader
         title={l.title}
         actions={
+          !state.user.publicEditor &&
           canFinance(state.user.role, 'finance.write') && (
             <Link
               href={`/${raw}/configuration/finance${period}`}

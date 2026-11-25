@@ -4,7 +4,7 @@ import { getPool } from '@/lib/db/pools';
 import { isRealDate } from '@/modules/ledger';
 import { listPlants } from '@/modules/master-data';
 import { loadPumpCheck, PUMP_CHECK_KINDS } from '@/modules/operations';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { EmptyState, FilterBar, PageHeader, StatusChips, StatusPill, Table, Td, Th } from '@/ui';
 
@@ -34,7 +34,7 @@ export default async function PumpCheckPage({
   const to = qTo && isRealDate(qTo) ? qTo : today;
   const from = qFrom && isRealDate(qFrom) ? qFrom : addDays(to, -6);
   const pool = getPool('app');
-  const owner = can(user.role, 'costs.manage');
+  const owner = canActor(user, 'costs.manage');
   const plants = owner ? (await listPlants(pool, user)).filter((p) => p.status === 'active') : [];
   const plantId = owner ? (first(q.plant) ?? null) : null;
   const res = await loadPumpCheck(pool, user, { from, to, plantId: plantId || null });

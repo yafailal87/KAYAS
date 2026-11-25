@@ -11,7 +11,7 @@ import {
   listSuppliers,
 } from '@/modules/master-data';
 import { PurchasePricesManager } from '@/modules/master-data/ui/purchase-prices/purchase-prices-manager';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 
@@ -33,7 +33,7 @@ export default async function PurchasePricesPage({ params }: { params: Promise<{
 
   // The derived cost is a margin figure: owner and partner only.
   let costs = null;
-  if (can(user.role, 'margins.read')) {
+  if (canActor(user, 'margins.read')) {
     const types = await listSelectableConcreteTypes(pool, user);
     costs = await Promise.all(
       types.map(async (type) => {
@@ -71,7 +71,7 @@ export default async function PurchasePricesPage({ params }: { params: Promise<{
         suppliers={suppliers.filter((s) => s.status === 'active').map((s) => ({ id: s.id, name: s.name }))}
         costs={costs}
         businessDate={businessDate}
-        editable={can(user.role, 'purchase_prices.write')}
+        editable={canActor(user, 'purchase_prices.write')}
       />
     </div>
   );

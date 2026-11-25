@@ -3,7 +3,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { getCompanyProfile, legalMentions, listCompanyProfiles } from '@/modules/ledger';
 import { CompanyForm } from '@/modules/ledger/ui/company/company-form';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Card, PageHeader, Table, Td } from '@/ui';
 import { saveCompanyAction } from './actions';
@@ -38,7 +38,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ locale
           <p data-testid="company-none">{t('none')}</p>
         )}
       </Card>
-      {can(user.role, 'company.write') && <CompanyForm current={current} save={saveCompanyAction} />}
+      {canActor(user, 'company.write') && <CompanyForm current={current} save={saveCompanyAction} />}
       {versions.length > 1 && (
         <section>
           <h2 className="mb-3 text-xl">{t('history')}</h2>

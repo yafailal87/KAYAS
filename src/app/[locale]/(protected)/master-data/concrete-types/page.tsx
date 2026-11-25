@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listConcreteTypes } from '@/modules/master-data';
 import { ConcreteTypesManager } from '@/modules/master-data/ui/concrete-types/concrete-types-manager';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 
@@ -15,7 +15,7 @@ export default async function ConcreteTypesPage({ params }: { params: Promise<{ 
   return (
     <div>
       <PageHeader title={t('title')} />
-      <ConcreteTypesManager types={types} editable={can(user.role, 'recettes.write')} />
+      <ConcreteTypesManager types={types} editable={canActor(user, 'recettes.write')} />
     </div>
   );
 }

@@ -3,7 +3,7 @@ import { getPool } from '@/lib/db/pools';
 import { historyExpenses, historyVolume } from '@/modules/importer';
 import { listPlants } from '@/modules/master-data';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { EmptyState, Money, PageHeader, Table, Td, Th } from '@/ui';
 
@@ -18,9 +18,9 @@ export default async function HistoryPage({ params }: { params: Promise<{ locale
   const pool = getPool('app');
   const t = await getTranslations('historyImport');
   const [volume, plants, expenses] = await Promise.all([
-    can(user.role, 'history.read') ? historyVolume(pool, user, { from: FROM, to: TO }) : Promise.resolve([]),
-    can(user.role, 'plants.read') ? listPlants(pool, user) : Promise.resolve([]),
-    can(user.role, 'history.money')
+    canActor(user, 'history.read') ? historyVolume(pool, user, { from: FROM, to: TO }) : Promise.resolve([]),
+    canActor(user, 'plants.read') ? listPlants(pool, user) : Promise.resolve([]),
+    canActor(user, 'history.money')
       ? historyExpenses(pool, user, { from: FROM, to: TO })
       : Promise.resolve(null),
   ]);

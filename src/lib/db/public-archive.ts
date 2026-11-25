@@ -1,11 +1,11 @@
 import 'server-only';
 
 import type pg from 'pg';
-import { kayasPublicArchiveEnabled } from '../kayas-archive-profile';
+import { kayasPublicArchiveEnabled, kayasPublicEditorEnabled } from '../kayas-archive-profile';
 import { getPool } from './pools';
 
 export async function readPublicArchive<T>(read: (tx: pg.PoolClient) => Promise<T>): Promise<T | null> {
-  if (!kayasPublicArchiveEnabled()) return null;
+  if (!kayasPublicArchiveEnabled() && !kayasPublicEditorEnabled()) return null;
   const client = await getPool('publicArchive').connect();
   try {
     await client.query('BEGIN READ ONLY');

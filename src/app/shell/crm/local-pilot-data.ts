@@ -12,6 +12,7 @@ import { canReadKayasHistory } from './archive-access';
 export type { LocalPilotClient, LocalPilotReview } from '@/lib/local-pilot-review';
 
 export async function loadKayasHistory(user: SessionUser): Promise<KayasHistory | null> {
+  if (user.publicEditor) return loadPublicKayasHistory();
   if (!canReadKayasHistory(user)) return null;
 
   return inRequest(getPool('app'), user, readKayasHistory);

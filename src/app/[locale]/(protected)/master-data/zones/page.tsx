@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listZones } from '@/modules/master-data';
 import { ZonesManager } from '@/modules/master-data/ui/zones/zones-manager';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 
@@ -15,7 +15,7 @@ export default async function ZonesPage({ params }: { params: Promise<{ locale: 
   return (
     <div>
       <PageHeader title={t('title')} />
-      <ZonesManager zones={zones} editable={can(user.role, 'zones.write')} />
+      <ZonesManager zones={zones} editable={canActor(user, 'zones.write')} />
     </div>
   );
 }

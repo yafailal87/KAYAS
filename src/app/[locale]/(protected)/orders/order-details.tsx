@@ -8,7 +8,7 @@ import { getOrderDetail, getRelatedDocuments, listOrderExtras } from '@/modules/
 import { CancelOrder } from '@/modules/ledger/ui/orders/cancel-order';
 import { listGridInForce } from '@/modules/master-data';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { buttonClass, Card, Money, PageHeader, RecordDialog, StatusPill, Table, Td, Th } from '@/ui';
 import { cancelOrderAction } from './actions';
@@ -61,7 +61,7 @@ export async function OrderDetails({
     </>
   );
   const actions =
-    can(user.role, 'ledger.reverse') && !o.cancelled ? (
+    canActor(user, 'ledger.reverse') && !o.cancelled ? (
       <CancelOrder orderId={o.id} cancel={cancelOrderAction} />
     ) : undefined;
   const content = (

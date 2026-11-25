@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
 import { realClock } from '@/modules/clock';
-import { needsStepUp, recordAuditEvent, type SessionUser } from '@/modules/platform-security';
+import {
+  needsStepUp,
+  recordAuditEvent,
+  recordMoneyExport,
+  type SessionUser,
+} from '@/modules/platform-security';
 import { canFinance, type FinancePermission } from '../domain/permissions';
 export type FinanceActor = Omit<SessionUser, 'role'> & { role: string };
 export interface FinanceSession {
@@ -22,7 +27,8 @@ export async function financeRequest<T>(
 ) {
   const pilotView =
     actor.role === 'owner' && actor.localPilotPasswordSession && permission !== 'finance.write';
-  if (!canFinance(actor.role, permission) || (!actor.twoFactorEnabled && !pilotView))
+  const publicRead = actor.publicEditor && permission !== 'finance.write' && !options;
+  if (!canFinance(actor.role, permission) || (!actor.twoFactorEnabled && !pilotView && !publicRead))
     throw new FinanceUnavailable();
   if (
     options &&
@@ -33,8 +39,9 @@ export async function financeRequest<T>(
   )
     throw new Error('STEP_UP_REQUIRED');
   const tx = await pool.connect();
+  let result: T;
   try {
-    await tx.query('BEGIN ISOLATION LEVEL READ COMMITTED');
+    await tx.query(publicRead ? 'BEGIN READ ONLY' : 'BEGIN ISOLATION LEVEL READ COMMITTED');
     // Same transaction-local identity contract as platform-security; accepts V1 roles before R2 lands here.
     await tx.query(
       `select set_config('app.user_id',$1,true),set_config('app.role',$2,true),set_config('app.request_id',$3,true),set_config('app.finance_step_up',$4,true)`,
@@ -54,19 +61,24 @@ export async function financeRequest<T>(
       !(await tx.query<{ enabled: boolean }>('select finance.enabled() enabled')).rows[0]?.enabled
     )
       throw new FinanceUnavailable();
-    const result = await fn(tx);
-    await recordAuditEvent(tx, {
-      action: permission === 'finance.export' ? 'export' : 'view',
-      table: permission === 'finance.export' ? 'finance_accounting_export' : 'finance_access',
-    });
+    result = await fn(tx);
+    if (!publicRead) {
+      await recordAuditEvent(tx, {
+        action: permission === 'finance.export' ? 'export' : 'view',
+        table: permission === 'finance.export' ? 'finance_accounting_export' : 'finance_access',
+      });
+    }
     await tx.query('COMMIT');
-    return result;
   } catch (error) {
     await tx.query('ROLLBACK');
     throw error;
   } finally {
     tx.release();
   }
+  if (publicRead && permission === 'finance.export') {
+    await recordMoneyExport(pool, actor as SessionUser, 'finance_accounting_export');
+  }
+  return result;
 }
 export async function financeEnabled(pool: pg.Pool): Promise<boolean> {
   try {

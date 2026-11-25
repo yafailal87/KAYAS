@@ -1282,6 +1282,13 @@
       "when": 1795448592023,
       "tag": "0259_kayas_archive",
       "breakpoints": true
+    },
+    {
+      "idx": 260,
+      "version": "7",
+      "when": 1795448652023,
+      "tag": "0260_kayas_archive_client_map",
+      "breakpoints": true
     }
   ]
 }

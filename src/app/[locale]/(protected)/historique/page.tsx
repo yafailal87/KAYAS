@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { z } from 'zod';
 import { getPool } from '@/lib/db/pools';
-import { can, SERVICE_AUDIT_ACTIONS } from '@/modules/platform-security';
+import { canActor, SERVICE_AUDIT_ACTIONS } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/auth/page-guard';
 import { listAuditEvents } from '@/modules/platform-security/service/audit-query';
 import { AuditHistory } from '@/modules/platform-security/ui/audit/audit-history';
@@ -38,7 +38,7 @@ export default async function HistoryPage({
   const f = filtersSchema.parse(
     Object.fromEntries(Object.entries(await searchParams).map(([k, v]) => [k, Array.isArray(v) ? v[0] : v])),
   );
-  const seesAll = can(viewer.role, 'audit.read_all');
+  const seesAll = canActor(viewer, 'audit.read_all');
 
   const [result, { rows: people }, t] = await Promise.all([
     listAuditEvents(getPool('app'), viewer, {

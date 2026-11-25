@@ -11,7 +11,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { ConfirmArrivalButton } from '@/modules/operations/ui/confirm-arrival-button';
 import { formatM3 } from '@/modules/operations/ui/format';
 import { ReceiveButton } from '@/modules/operations/ui/receive-button';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { EmptyState, PageHeader, StatusPill, Table, Td, Th } from '@/ui';
 import { attachArrivalFileAction, confirmArrivalAction, receiveAction } from './actions';
@@ -24,8 +24,8 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ local
   const purchases = (await listReceivable(getPool('app'), user)).filter((p) => !p.cancelled);
   // With plants set up a receipt has two steps: the plant confirms the arrival, then the office records it (D133).
   const twoStep = (await listPlants(getPool('app'), user)).some((p) => p.status === 'active');
-  const canConfirm = twoStep && can(user.role, 'receipts.confirm_arrival');
-  const canReceive = can(user.role, 'receipts.write') && !(twoStep && user.role === 'plant');
+  const canConfirm = twoStep && canActor(user, 'receipts.confirm_arrival');
+  const canReceive = canActor(user, 'receipts.write') && !(twoStep && user.role === 'plant');
   const t = await getTranslations('operations.receipts');
   // The last 30 days of arrivals with their state (§16.7): arrived, available for production, documented.
   const today = (await getRequestClock()).today();
@@ -119,7 +119,7 @@ export default async function ReceiptsPage({ params }: { params: Promise<{ local
                         <ReceiveButton
                           purchaseId={p.purchaseId}
                           code={p.code}
-                          canConfirmExcess={can(user.role, 'ledger.reverse')}
+                          canConfirmExcess={canActor(user, 'ledger.reverse')}
                           lines={p.lines.map((l) => ({
                             lineId: l.lineId,
                             name: locale === 'ar' ? l.nameAr : l.nameFr,

@@ -1,7 +1,7 @@
 import { getTranslations } from 'next-intl/server';
 import type { ChargeView } from '@/modules/ledger';
 import { ChargeActions } from '@/modules/ledger/ui/charges/charge-actions';
-import { can, type SessionUser } from '@/modules/platform-security';
+import { canActor, type SessionUser } from '@/modules/platform-security';
 import { Money, RecordDialog, StatusPill, type PillStatus } from '@/ui';
 import { addDocumentAction, decideChargeAction, payChargeAction } from './actions';
 
@@ -54,8 +54,8 @@ export async function ChargeDetails({
         <ChargeActions
           id={charge.id}
           status={charge.status}
-          canDecide={can(user.role, 'charges.decide')}
-          canWrite={can(user.role, 'charges.write')}
+          canDecide={canActor(user, 'charges.decide')}
+          canWrite={canActor(user, 'charges.write')}
           isOwner={user.role === 'owner' || user.role === 'app_admin'}
           noDocument={charge.noDocument}
           decide={decideChargeAction}

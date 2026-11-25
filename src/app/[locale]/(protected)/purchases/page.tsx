@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { listPurchases } from '@/modules/ledger';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
   CreateButton,
@@ -65,7 +65,7 @@ export default async function PurchasesPage({
             query={search}
             resetHref={path}
             actions={
-              can(user.role, 'purchases.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
+              canActor(user, 'purchases.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
             }
           />
         }

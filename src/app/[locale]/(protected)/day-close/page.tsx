@@ -6,7 +6,7 @@ import { getEnv } from '@/lib/server-env';
 import { canFinance, financeEnabled, getFinanceCash } from '@/modules/finance';
 import { listPlants } from '@/modules/master-data';
 import { getDayCloseStatus, listDayCloses } from '@/modules/operations';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { CloseDayForm } from '@/modules/operations/ui/close-day-form';
 import { Money, PageHeader, StatusPill } from '@/ui';
@@ -41,7 +41,7 @@ export default async function DayClosePage({ params }: { params: Promise<{ local
     cashByHolder = [...sums].map(([holder, centimes]) => ({ holder, centimes }));
   }
   const t = await getTranslations('dayClose');
-  const write = can(user.role, 'dayclose.write');
+  const write = canActor(user, 'dayclose.write');
   const canForce = user.role === 'owner' || user.role === 'app_admin';
   return (
     <div>

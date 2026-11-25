@@ -2,7 +2,7 @@ import Link from 'next/link';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listSupplierInvoices } from '@/modules/ledger';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
   CreateButton,
@@ -64,7 +64,7 @@ export default async function SupplierInvoicesPage({
             query={search}
             resetHref={path}
             actions={
-              can(user.role, 'supplier_invoices.write') && (
+              canActor(user, 'supplier_invoices.write') && (
                 <CreateButton href={`${path}/new`} label={t('newTitle')} />
               )
             }

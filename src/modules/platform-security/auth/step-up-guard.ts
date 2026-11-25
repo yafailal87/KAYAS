@@ -38,6 +38,7 @@ export async function withStepUp<T>(
 ): Promise<StepUpResult<T>> {
   const state = await getState();
   if (state.kind !== 'authenticated') return { ok: false, error: 'UNAUTHENTICATED' };
+  if (state.user.publicEditor) return { ok: false, error: STEP_UP_REQUIRED };
   // The central policy, always. If it cannot be read the answer is "step up", never the default of a weaker rule.
   let maxAgeMs: number;
   try {

@@ -11,7 +11,7 @@ import {
   listPlants,
   listZones,
 } from '@/modules/master-data';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 import { createOrderAction, previewOrderAction } from './actions';
@@ -44,7 +44,7 @@ export default async function NewOrderPage({
   for (const a of await listClientAliases(pool, user).catch(() => [])) {
     aliasesOf.set(a.clientId, [...(aliasesOf.get(a.clientId) ?? []), a.alias]);
   }
-  const quote = quoteId && can(user.role, 'quotes.read') ? await getQuote(pool, user, quoteId) : null;
+  const quote = quoteId && canActor(user, 'quotes.read') ? await getQuote(pool, user, quoteId) : null;
   const t = await getTranslations('ledger.orders');
   return (
     <div>
@@ -79,7 +79,7 @@ export default async function NewOrderPage({
             : null
         }
         createAction={createOrderAction}
-        previewAction={can(user.role, 'orders.read_money') ? previewOrderAction : undefined}
+        previewAction={canActor(user, 'orders.read_money') ? previewOrderAction : undefined}
       />
     </div>
   );

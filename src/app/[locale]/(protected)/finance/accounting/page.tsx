@@ -22,7 +22,7 @@ export default async function AccountingPage({ params }: { params: Promise<{ loc
     !(await financeEnabled(pool))
   )
     notFound();
-  if (!state.user.twoFactorEnabled && !state.user.localPilotPasswordSession)
+  if (!state.user.twoFactorEnabled && !state.user.localPilotPasswordSession && !state.user.publicEditor)
     return <FinanceEnrolment title={l.export} locale={raw} user={state.user} />;
   const clock = await getRequestClock(),
     today = clock.today(),

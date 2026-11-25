@@ -82,6 +82,28 @@ describe('Vercel server environment', () => {
     ).toThrow(/DATABASE_URL_PUBLIC_ARCHIVE/);
   });
 
+  it('requires an exact technical actor and a separate archive reader for the hosted editor', () => {
+    const editor = {
+      ...hosted,
+      REAL_DATA: 'true',
+      FIRST_BOOT: 'false',
+      KAYAS_PUBLIC_EDITOR: 'true',
+      KAYAS_PUBLIC_EDITOR_ACTOR_ID: '0193cdd1-118c-7a00-8000-6377e0249710',
+      DATABASE_URL_PUBLIC_ARCHIVE: hosted.DATABASE_URL_APP.replace(
+        'belgobeton_app',
+        'belgobeton_public_archive',
+      ),
+    };
+    expect(loadEnv(editor).KAYAS_PUBLIC_EDITOR).toBe(true);
+    expect(() => loadEnv({ ...editor, KAYAS_PUBLIC_EDITOR_ACTOR_ID: undefined })).toThrow(
+      /KAYAS_PUBLIC_EDITOR/,
+    );
+    expect(() => loadEnv({ ...editor, KAYAS_PUBLIC_ARCHIVE: 'true' })).toThrow(/KAYAS_PUBLIC_ARCHIVE/);
+    expect(() => loadEnv({ ...editor, DATABASE_URL_PUBLIC_ARCHIVE: undefined })).toThrow(
+      /DATABASE_URL_PUBLIC_ARCHIVE/,
+    );
+  });
+
   it('refuses real data on a Vercel preview and requires private storage on a deployment', () => {
     expect(() => loadEnv({ ...hosted, VERCEL_ENV: 'preview', REAL_DATA: 'true' })).toThrow(/REAL_DATA/);
     expect(() => loadEnv({ ...hosted, SUPABASE_FILE_BUCKET: undefined })).toThrow(/SUPABASE_FILE_BUCKET/);

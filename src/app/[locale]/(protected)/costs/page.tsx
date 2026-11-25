@@ -16,7 +16,7 @@ import {
 export default async function CostsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const user = await requirePagePermission(locale, 'costs.manage');
+  const user = await requirePagePermission(locale, 'costs.read');
   const t = await getTranslations('costs');
   const data = await loadCostScreen(getPool('app'), user);
   const assumed =
@@ -190,18 +190,20 @@ export default async function CostsPage({ params }: { params: Promise<{ locale: 
         </Table>
       )}
 
-      <CostForms
-        classes={data.classes}
-        trucks={data.trucks}
-        transports={data.transports.map((r) => ({
-          id: r.priceId,
-          label: `${r.componentCode} ${r.componentName} (${r.effectiveFrom})`,
-        }))}
-        replaceRate={replaceCostRateAction}
-        replaceFuel={replaceFuelNormAction}
-        replaceTransport={replacePurchaseTransportAction}
-        replaceGrid={replacePriceGridAction}
-      />
+      {!user.publicEditor && (
+        <CostForms
+          classes={data.classes}
+          trucks={data.trucks}
+          transports={data.transports.map((r) => ({
+            id: r.priceId,
+            label: `${r.componentCode} ${r.componentName} (${r.effectiveFrom})`,
+          }))}
+          replaceRate={replaceCostRateAction}
+          replaceFuel={replaceFuelNormAction}
+          replaceTransport={replacePurchaseTransportAction}
+          replaceGrid={replacePriceGridAction}
+        />
+      )}
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { getRequestClock } from '@/app/request-clock';
 import { getCashDay, getCashPosition, isRealDate } from '@/modules/ledger';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Card, EmptyState, FilterBar, Money, PageHeader, Table, Td, Th } from '@/ui';
 
@@ -26,7 +26,7 @@ export default async function CashPage({
   const [position, day] = await Promise.all([getCashPosition(pool, user), getCashDay(pool, user, date)]);
   const tl = await getTranslations('list');
   // the owner reads the whole position (bank included); the Assistante reads the cash accounts and the day only (D245)
-  const whole = can(user.role, 'cash.read');
+  const whole = canActor(user, 'cash.read');
   const t = await getTranslations('ledger.cash');
   const tAccounts = await getTranslations('ledger.accounts');
 

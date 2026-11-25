@@ -9,7 +9,7 @@ import {
   SURVEY_AUDIENCES,
   type SurveyResults,
 } from '@/modules/assistant';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Button, PageHeader } from '@/ui';
 import { answerSurveyAction, closeSurveyAction } from './actions';
@@ -23,13 +23,13 @@ export default async function SurveysPage({ params }: { params: Promise<{ locale
   const user = await requirePagePermission(locale, 'surveys.read');
   const pool = getPool('app');
   const t = await getTranslations('surveys');
-  const mine = can(user.role, 'surveys.answer') ? await listMySurveys(pool, user) : [];
-  const all = can(user.role, 'surveys.results') ? await listSurveys(pool, user) : [];
+  const mine = canActor(user, 'surveys.answer') ? await listMySurveys(pool, user) : [];
+  const all = canActor(user, 'surveys.results') ? await listSurveys(pool, user) : [];
   const results = new Map<string, SurveyResults | null>();
   for (const s of all) results.set(s.id, await getSurveyResults(pool, user, s.id));
   return (
     <div>
-      {can(user.role, 'surveys.manage') ? (
+      {canActor(user, 'surveys.manage') ? (
         <CreateSurveyForm audiences={SURVEY_AUDIENCES} />
       ) : (
         <PageHeader title={t('title')} />
@@ -73,7 +73,7 @@ export default async function SurveysPage({ params }: { params: Promise<{ locale
                 {q.text}: {Array.isArray(q.answers) ? q.answers.join(' | ') : JSON.stringify(q.answers)}
               </p>
             ))}
-            {can(user.role, 'surveys.manage') && s.status === 'open' && (
+            {canActor(user, 'surveys.manage') && s.status === 'open' && (
               <form action={closeSurveyAction}>
                 <input type="hidden" name="id" value={s.id} />
                 <Button type="submit">{t('close')}</Button>

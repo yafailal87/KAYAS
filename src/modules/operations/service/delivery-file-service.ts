@@ -172,7 +172,8 @@ export async function openDeliveryScan(
         );
         const row = rows[0];
         if (!row) return err('NOT_FOUND');
-        await recordAuditEvent(tx, { action: 'view', table: `file:bl_scan:${row.bl_no}`, rowId: row.id });
+        if (!actor.publicEditor)
+          await recordAuditEvent(tx, { action: 'view', table: `file:bl_scan:${row.bl_no}`, rowId: row.id });
         // A file altered on disk, moved under another id, or sealed with a key that is gone does not open.
         const bytes = await deps.store.get(row.id).catch(() => null);
         if (!bytes || createHash('sha256').update(bytes).digest('hex') !== row.sha256) return err('CORRUPT');

@@ -3,7 +3,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { type ChargeStatus, listCharges } from '@/modules/ledger';
 import { ChargeForm } from '@/modules/ledger/ui/charges/charge-form';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requireAnyPagePermission } from '@/modules/platform-security/next';
 import {
   CreateButton,
@@ -73,8 +73,8 @@ export default async function ChargesPage({
   const tl = await getTranslations('list');
   const tr = await getTranslations('recordList');
   const path = `/${locale}/charges`;
-  const reads = can(user.role, 'charges.read');
-  const writes = can(user.role, 'charges.write');
+  const reads = canActor(user, 'charges.read');
+  const writes = canActor(user, 'charges.write');
   const selectedId = first(record);
   const selected = all.find((charge) => charge.id === selectedId);
   const closeHref = recordHref(path, q);

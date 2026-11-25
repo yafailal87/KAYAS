@@ -9,7 +9,7 @@ import { setCreditLimitAction } from './actions';
 export default async function CreditLimitsPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const user = await requirePagePermission(locale, 'credit_limit.write');
+  const user = await requirePagePermission(locale, 'credit_limit.read');
   const rows = await listCreditLimits(getPool('app'), user);
   const t = await getTranslations('creditLimits');
   return (
@@ -29,11 +29,13 @@ export default async function CreditLimitsPage({ params }: { params: Promise<{ l
             <span className="w-32">
               {r.limitCentimes === null ? t('none') : <Money centimes={r.limitCentimes} />}
             </span>
-            <form action={setCreditLimitAction} className="flex gap-2">
-              <input type="hidden" name="clientId" value={r.clientId} />
-              <input name="limit" inputMode="decimal" placeholder={t('placeholder')} className="w-32" />
-              <Button type="submit">{t('save')}</Button>
-            </form>
+            {!user.publicEditor && (
+              <form action={setCreditLimitAction} className="flex gap-2">
+                <input type="hidden" name="clientId" value={r.clientId} />
+                <input name="limit" inputMode="decimal" placeholder={t('placeholder')} className="w-32" />
+                <Button type="submit">{t('save')}</Button>
+              </form>
+            )}
           </li>
         ))}
       </ul>

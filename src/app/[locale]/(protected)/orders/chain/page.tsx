@@ -4,7 +4,7 @@ import { getPool } from '@/lib/db/pools';
 import { getEnv } from '@/lib/server-env';
 import { getOrderChain, stageState, waitingFor } from '@/modules/ledger';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { EmptyState, PageHeader, paginate, Pagination, StatusPill, Table, Td, Th } from '@/ui';
 import type { SearchParams } from '@/ui/list-model';
@@ -25,7 +25,7 @@ export default async function OrderChainPage({
   setRequestLocale(locale);
   const user = await requirePagePermission(locale, 'orders.chain');
   const pool = getPool('app');
-  const money = can(user.role, 'orders.read_money');
+  const money = canActor(user, 'orders.read_money');
   if (money) await recordMoneyView(pool, user, 'screen:order-chain');
   const rows = await getOrderChain(pool, user);
   const t = await getTranslations('ledger.orderChain');
@@ -75,14 +75,14 @@ export default async function OrderChainPage({
               return (
                 <tr key={r.orderId} data-testid={`chain-${r.code}`} data-waiting={waiting ?? 'none'}>
                   <Td>
-                    {can(user.role, 'orders.read_money') ? (
+                    {canActor(user, 'orders.read_money') ? (
                       <Link href={`/${locale}/orders/${r.orderId}`} className="underline">
                         <bdi dir="ltr">{r.code}</bdi>
                       </Link>
                     ) : (
                       <bdi dir="ltr">{r.code}</bdi>
                     )}
-                    {getEnv().TRANSFERS_ENABLED && can(user.role, 'orders.read_money') && (
+                    {getEnv().TRANSFERS_ENABLED && canActor(user, 'orders.read_money') && (
                       <Link
                         href={`/${locale}/orders/timeline/${r.orderId}`}
                         className="ms-2 text-xs underline"

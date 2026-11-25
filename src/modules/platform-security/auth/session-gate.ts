@@ -18,6 +18,12 @@ export interface SessionUser {
   twoFactorEnabled: boolean;
   /** Present only after resolving the authenticated owner session on the local October pilot. */
   localPilotPasswordSession?: true;
+  /** Internal credential-free actor for the hosted public CRM. No browser session or MFA. */
+  publicEditor?: true;
+  /** Stamped by the proxy after validating a same-origin server-action request. */
+  publicEditorMutation?: true;
+  /** A successful explicit authorization for a public write. */
+  publicEditorWrite?: true;
   /** Logged in with a recovery code: must enrol a new authenticator before any sensitive action. */
   reenrolRequired: boolean;
   /**

@@ -3,7 +3,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { listQuotes, quoteIsOpen } from '@/modules/ledger';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
   CreateButton,
@@ -61,7 +61,7 @@ export default async function QuotesPage({
             query={search}
             resetHref={path}
             actions={
-              can(user.role, 'quotes.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
+              canActor(user, 'quotes.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
             }
           />
         }

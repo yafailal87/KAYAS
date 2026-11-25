@@ -1,8 +1,8 @@
-import { can, type SessionUser } from '@/modules/platform-security';
+import { canActor, type Permission, type SessionUser } from '@/modules/platform-security';
 
 /** The entry screens a role may use, as shortcuts (office has no figures to show, only things to enter). */
 export function homeShortcuts(user: SessionUser, locale: string, label: (key: string) => string) {
-  const all: [string, Parameters<typeof can>[1], string][] = [
+  const all: [string, Permission, string][] = [
     ['/orders/new', 'orders.write', 'newOrder'],
     ['/quotes/new', 'quotes.write', 'newQuote'],
     ['/payments/new', 'instruments.write', 'newPayment'],
@@ -12,6 +12,6 @@ export function homeShortcuts(user: SessionUser, locale: string, label: (key: st
     ['/receipts', 'receipts.write', 'receipts'],
   ];
   return all
-    .filter(([, permission]) => can(user.role, permission))
+    .filter(([, permission]) => canActor(user, permission))
     .map(([path, , key]) => ({ href: `/${locale}${path}`, label: label(key) }));
 }

@@ -43,19 +43,24 @@ export default async function ProtectedLayout({
     redirect(`/${locale}/login${query}`);
   }
   if (state?.kind === 'needs_enrolment') redirect(`/${locale}/enrol`);
+  const publicEditor = state?.user.publicEditor;
   const [t, demoRoles, features] = await Promise.all([
     getTranslations(),
-    state && localRoleMenu(state.user.email),
+    state && !publicEditor && localRoleMenu(state.user.email),
     state && workspaceFeatures(state.user.role),
   ]);
   const financeEnrolLabel =
-    state && getEnv().TRAINING_MODE && localRoleOrigin() && offersFinanceEnrolment(state.user)
+    state &&
+    !publicEditor &&
+    getEnv().TRAINING_MODE &&
+    localRoleOrigin() &&
+    offersFinanceEnrolment(state.user)
       ? t('training.enrolForFinance')
       : undefined;
   const archiveClients = clientsHref(locale);
   const groups: NavGroup[] =
     state && features
-      ? buildNav(state.user.role, locale, (key) => t(key as never), features)
+      ? buildNav(state.user.role, locale, (key) => t(key as never), features, publicEditor)
       : [
           {
             id: 'dashboard',
@@ -101,9 +106,10 @@ export default async function ProtectedLayout({
       homeHref={`/${locale}`}
       searchHref={state ? '/' + locale + '/search' : archiveClients}
       searchMinLength={state ? undefined : 1}
-      simBand={state && <SimBand key="simulation" locale={locale} />}
+      simBand={state && !publicEditor && <SimBand key="simulation" locale={locale} />}
       notifications={
-        state && (
+        state &&
+        !publicEditor && (
           <Suspense key="notifications" fallback={null}>
             <NotificationBell user={state.user} locale={locale} />
           </Suspense>
@@ -111,7 +117,7 @@ export default async function ProtectedLayout({
       }
       // With the flag off there is no entry point at all (AC-ASSIST-01).
       assistant={
-        state && getEnv().ASSISTANT_ENABLED
+        state && !publicEditor && getEnv().ASSISTANT_ENABLED
           ? {
               role: state.user.role,
               readOnly: getEnv().ASSISTANT_READ_ONLY,
@@ -151,7 +157,9 @@ export default async function ProtectedLayout({
       }
     >
       <Fragment key="page-content">
-        {state && <SecurityAlertBanner key="security-alert" user={state.user} locale={locale} />}
+        {state && !publicEditor && (
+          <SecurityAlertBanner key="security-alert" user={state.user} locale={locale} />
+        )}
         {children}
       </Fragment>
     </AppShell>

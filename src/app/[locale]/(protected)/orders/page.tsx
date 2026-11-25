@@ -3,7 +3,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { listOrderPage, ORDER_LIST_STATES } from '@/modules/ledger';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
   CreateButton,
@@ -51,7 +51,7 @@ export default async function OrdersPage({
     query: q,
     recordId: first(record),
   });
-  const createLabel = can(user.role, 'orders.write')
+  const createLabel = canActor(user, 'orders.write')
     ? (await getTranslations('ledger.orders'))('link')
     : null;
   const path = `/${locale}/orders`;

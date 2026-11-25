@@ -5,7 +5,7 @@ import { RelatedDocuments } from '@/modules/ledger/ui/related/related-documents'
 import { gapCount, getRelatedDocuments, getSupplierInvoice, getSupplierInvoiceMatch } from '@/modules/ledger';
 import { SupplierInvoiceFiles } from '@/modules/ledger/ui/supplier-invoices/supplier-invoice-files';
 import { SupplierInvoiceDecisions } from '@/modules/ledger/ui/supplier-invoices/supplier-invoice-decisions';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Money, PageHeader, RecordDialog, StatusPill, Table, Td, Th } from '@/ui';
 import { acceptGapsAction, approveAction, attachSupplierInvoiceFileAction, rejectAction } from '../actions';
@@ -31,7 +31,7 @@ export async function SupplierInvoiceRecord({
   if (!detail) notFound();
   const match = (await getSupplierInvoiceMatch(pool, user, id)) ?? [];
   const gaps = gapCount(match);
-  const canDecide = can(user.role, 'supplier_invoices.approve');
+  const canDecide = canActor(user, 'supplier_invoices.approve');
   const { invoice: i } = detail;
   const t = await getTranslations('ledger.supplierInvoices');
   const title = (
@@ -200,7 +200,7 @@ export async function SupplierInvoiceRecord({
           code={i.code}
           hrefBase={`/${locale}/supplier-invoices/${i.id}/files`}
           files={detail.files}
-          canAttach={can(user.role, 'supplier_invoices.write')}
+          canAttach={canActor(user, 'supplier_invoices.write')}
           attach={attachSupplierInvoiceFileAction}
         />
       </section>

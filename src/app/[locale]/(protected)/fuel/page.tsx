@@ -5,7 +5,7 @@ import { isRealDate } from '@/modules/ledger';
 import { listTrucks } from '@/modules/master-data';
 import { getFuelReport, listFuelFills } from '@/modules/operations';
 import { FuelFillForm, FuelPurchaseForm } from '@/modules/operations/ui/fuel-forms';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Button, EmptyState, Input, Money, PageHeader, Table, Td, Th } from '@/ui';
 import { recordFuelFillAction, recordFuelPurchaseAction } from './actions';
@@ -50,8 +50,8 @@ export default async function FuelPage({
     );
   const r = report.value;
   const fills = await listFuelFills(pool, user);
-  const canFill = can(user.role, 'fuel.write');
-  const canPurchase = can(user.role, 'fuel.purchase');
+  const canFill = canActor(user, 'fuel.write');
+  const canPurchase = canActor(user, 'fuel.purchase');
   const trucks = canFill ? (await listTrucks(pool, user)).filter((k) => k.status === 'active') : [];
   const costOf = (truckId: string) => r.money?.costs.find((c) => c.truckId === truckId);
 

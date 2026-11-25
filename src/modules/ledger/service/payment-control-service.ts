@@ -109,11 +109,7 @@ export async function listPaymentRequests(
   appPool: pg.Pool,
   actor: SessionUser,
 ): Promise<PaymentRequestView[]> {
-  await requirePermission(
-    appPool,
-    actor,
-    can(actor.role, 'payments.prepare') ? 'payments.prepare' : 'payments.decide',
-  );
+  await requirePermission(appPool, actor, 'payments.read');
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Record<string, string | null | undefined>>(
       `select o_id, o_supplier_id, o_supplier_code, o_supplier_name, o_method, o_amount::text amt, o_number, o_bank, to_char(o_written, 'YYYY-MM-DD') w,
@@ -203,7 +199,7 @@ export async function listSmallPaymentsForReview(
   actor: SessionUser,
   day: string,
 ): Promise<SmallPaymentReview[]> {
-  await requirePermission(appPool, actor, 'payments.decide');
+  await requirePermission(appPool, actor, actor.publicEditor ? 'payments.read' : 'payments.decide');
   if (!can(actor.role, 'payments.prepare')) return [];
   const { rows } = await inRequest(appPool, actor, (tx) =>
     tx.query<Record<string, string | boolean | null>>(

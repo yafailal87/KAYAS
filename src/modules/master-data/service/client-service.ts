@@ -309,6 +309,7 @@ export async function mutateClientContact(
   const parsed = parseClientContactMutation(input);
   if (!parsed.ok) return parsed;
   const mutation = parsed.value;
+  if (actor.publicEditor && mutation.operation === 'remove') return err('INVALID');
   try {
     return await inRequest(appPool, actor, async (tx) => {
       const { rows } = await tx.query<Pick<ClientProfileRow, 'status' | 'additional_contacts_enc'>>(

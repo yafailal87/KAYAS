@@ -9,6 +9,7 @@ import {
 import { clientsHref } from '@/i18n/client-paths';
 import type { KayasHistory, KayasHistoryClient, KayasHistoryDocument } from '@/lib/kayas-history';
 import { normalizeName } from '@/modules/master-data';
+import { ClientForm, EMPTY_CLIENT } from '@/modules/master-data/ui/clients/client-form';
 import { formatM3 } from '@/modules/operations/ui/format';
 import type { SessionUser } from '@/modules/platform-security';
 import {
@@ -30,8 +31,10 @@ import {
 } from '@/ui';
 import type { SearchParams } from '@/ui/list-model';
 import { ClientRecordTabs } from './[id]/client-record-tabs';
+import { linkArchivedClientAction } from './archive-client-actions';
 
 type SourceLinks = ReadonlyMap<string, string>;
+type ClientEdit = { zones: { id: string; name: string }[]; canOverride: boolean };
 
 function sourceReferences(source: string) {
   return source.split(' | ').map((label) => {
@@ -60,6 +63,30 @@ function HistorySource({ source, links }: { source: string; links: SourceLinks }
         );
       })}
     </bdi>
+  );
+}
+
+async function loadSourceLinks(
+  locale: string,
+  user: SessionUser | null,
+  rows: readonly { source?: string | null }[],
+): Promise<SourceLinks> {
+  const sourcePaths = new Set<string>();
+  for (const { source } of rows) {
+    if (!source) continue;
+    for (const { path } of sourceReferences(source)) {
+      if (path) sourcePaths.add(path);
+    }
+  }
+  const paths = [...sourcePaths];
+  const originals = user
+    ? await findOriginalDocuments(user, paths)
+    : await findPublicOriginalDocuments(paths);
+  return new Map(
+    originals.map(({ id, relativePath }) => [
+      relativePath.normalize('NFC'),
+      originalDocumentHref(locale, id),
+    ]),
   );
 }
 
@@ -101,28 +128,7 @@ export async function KayasHistoryClients({
   const documentPage = paginate(documents, filters);
   const page = withinArchive ? documentPage : clientPage;
   const selected = review.clients.find(({ key }) => key === query.record);
-  const rows = withinArchive
-    ? documentPage.rows
-    : selected
-      ? [selected, ...selected.sites, ...selected.documents, ...selected.deliveries]
-      : [];
-  const sourcePaths = new Set<string>();
-  for (const { source } of rows) {
-    if (!source) continue;
-    for (const { path } of sourceReferences(source)) {
-      if (path) sourcePaths.add(path);
-    }
-  }
-  const paths = [...sourcePaths];
-  const originals = user
-    ? await findOriginalDocuments(user, paths)
-    : await findPublicOriginalDocuments(paths);
-  const sourceLinks = new Map(
-    originals.map(({ id, relativePath }) => [
-      relativePath.normalize('NFC'),
-      originalDocumentHref(locale, id),
-    ]),
-  );
+  const sourceLinks = withinArchive ? await loadSourceLinks(locale, user, documentPage.rows) : new Map();
 
   return (
     <div className="clients-directory space-y-3" data-testid="kayas-client-history">
@@ -217,13 +223,13 @@ export async function KayasHistoryClients({
         />
       )}
       {selected && !withinArchive && (
-        <HistoryClientRecord
+        <KayasArchivedClientRecord
           key={selected.key}
+          locale={locale}
           client={selected}
-          path={path}
+          user={user}
           filters={filters}
           query={query}
-          sourceLinks={sourceLinks}
         />
       )}
     </div>
@@ -282,26 +288,34 @@ async function HistoryDocuments({
   );
 }
 
-async function HistoryClientRecord({
+export async function KayasArchivedClientRecord({
+  locale,
   client,
-  path,
+  user,
   filters,
   query,
-  sourceLinks,
+  edit,
+  embedded = false,
 }: {
+  locale: string;
   client: KayasHistoryClient;
-  path: string;
+  user: SessionUser | null;
   filters: SearchParams;
   query: SearchParams;
-  sourceLinks: SourceLinks;
+  edit?: ClientEdit;
+  embedded?: boolean;
 }) {
-  const [t, archive, pilot, sites] = await Promise.all([
+  const path = clientsHref(locale);
+  const [t, archive, pilot, sites, sourceLinks] = await Promise.all([
     getTranslations('masterData.clients'),
     getTranslations('historyImport.archive'),
     getTranslations('historyImport.pilot'),
     getTranslations('masterData.sites'),
+    loadSourceLinks(locale, user, [client, ...client.sites, ...client.documents, ...client.deliveries]),
   ]);
-  const activeSite = client.sites.find(({ key }) => query.clientOpsSite === key);
+  const activeSite = client.sites.find(
+    ({ key }) => (embedded ? query.archiveSite : query.clientOpsSite) === key,
+  );
   const deliveries = activeSite
     ? client.deliveries.filter((entry) =>
         activeSite.code
@@ -312,6 +326,10 @@ async function HistoryClientRecord({
   const payments = client.documents.filter(({ kind }) => kind === 'payment');
   const documents = client.documents.filter(({ kind }) => kind !== 'payment');
   const record = { ...filters, record: client.key };
+  const deliveryTab: Record<string, string> = embedded
+    ? { tab: 'source-history', archiveTab: 'deliveries' }
+    : { tab: 'deliveries' };
+  const siteFilter = embedded ? 'archiveSite' : 'clientOpsSite';
   const details = [
     [t('name'), client.name],
     [archive('plant'), pilot(`plants.${client.plant}`)],
@@ -324,7 +342,24 @@ async function HistoryClientRecord({
     {
       id: 'details',
       label: archive('details'),
-      content: (
+      content: edit ? (
+        <ClientForm
+          initial={{
+            ...EMPTY_CLIENT,
+            name: client.name,
+            phone: client.phone ?? '',
+            ice: client.ice ?? '',
+            billingAddress: client.address ?? '',
+          }}
+          zones={edit.zones}
+          submitLabel={t('save')}
+          canOverride={edit.canOverride}
+          onSubmit={linkArchivedClientAction.bind(null, client.key)}
+          testId="client-edit"
+          compact
+          requireKindSelection
+        />
+      ) : (
         <dl className="client-record-fields">
           {details.map(([label, value], index) => (
             <div key={label} className={index === 0 ? 'client-record-name-field' : undefined}>
@@ -366,12 +401,7 @@ async function HistoryClientRecord({
                       className="underline"
                       prefetch={false}
                       scroll={false}
-                      href={hrefWith(
-                        path,
-                        record,
-                        { tab: 'deliveries', clientOpsSite: site.key },
-                        'clientOpsSite',
-                      )}
+                      href={hrefWith(path, record, { ...deliveryTab, [siteFilter]: site.key }, siteFilter)}
                     >
                       {site.name}
                     </Link>
@@ -398,7 +428,7 @@ async function HistoryClientRecord({
               className="mb-3 inline-block text-sm underline"
               prefetch={false}
               scroll={false}
-              href={hrefWith(path, record, { tab: 'deliveries' })}
+              href={hrefWith(path, record, deliveryTab)}
             >
               {archive('allDeliveries')}
             </Link>
@@ -470,19 +500,24 @@ async function HistoryClientRecord({
       ),
     },
   ];
+  const initialTab = embedded ? query.archiveTab : query.tab;
+  const content = (
+    <ClientRecordTabs
+      label={t('recordTabs.label')}
+      tabs={tabs}
+      links={null}
+      summary={null}
+      initialTab={typeof initialTab === 'string' ? initialTab : 'details'}
+    />
+  );
+  if (embedded) return content;
   return (
     <RecordDialog
       className="client-record-dialog"
       title={<bdi>{client.name}</bdi>}
       closeHref={recordHref(path, filters)}
     >
-      <ClientRecordTabs
-        label={t('recordTabs.label')}
-        tabs={tabs}
-        links={null}
-        summary={null}
-        initialTab={typeof query.tab === 'string' ? query.tab : 'details'}
-      />
+      {content}
     </RecordDialog>
   );
 }

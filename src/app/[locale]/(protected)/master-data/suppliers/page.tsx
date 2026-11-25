@@ -2,7 +2,7 @@ import { setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listSuppliers } from '@/modules/master-data';
 import { SuppliersManager } from '@/modules/master-data/ui/suppliers/suppliers-manager';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 
 export default async function SuppliersPage({ params }: { params: Promise<{ locale: string }> }) {
@@ -24,8 +24,8 @@ export default async function SuppliersPage({ params }: { params: Promise<{ loca
           leadTimeDays: s.leadTimeDays,
           status: s.status,
         }))}
-        canWrite={can(user.role, 'parties.write')}
-        canArchive={can(user.role, 'parties.archive')}
+        canWrite={canActor(user, 'parties.write')}
+        canArchive={canActor(user, 'parties.archive')}
       />
     </div>
   );

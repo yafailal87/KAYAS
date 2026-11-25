@@ -3,7 +3,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { listInvoicePage } from '@/modules/ledger';
 import { CancelInvoice } from '@/modules/ledger/ui/invoices/cancel-invoice';
-import { can, INVOICE_ITEM, recordMoneyView, seesBalances } from '@/modules/platform-security';
+import { canActor, INVOICE_ITEM, recordMoneyView, seesBalances } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import {
   CreateButton,
@@ -52,7 +52,7 @@ export default async function InvoicesPage({
   ]);
   const { page, credits, cancelled, selectedId } = register;
   const today = clock.today();
-  const canCancel = can(user.role, 'ledger.reverse');
+  const canCancel = canActor(user, 'ledger.reverse');
   // F09: "overdue" is a balance statement; a role that does not see balances (the accountant) gets the invoice, not its payment standing.
   const showStanding = seesBalances(user.role, INVOICE_ITEM);
   const path = `/${locale}/invoices`;
@@ -65,7 +65,7 @@ export default async function InvoicesPage({
             query={search}
             resetHref={path}
             actions={
-              can(user.role, 'invoices.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
+              canActor(user, 'invoices.write') && <CreateButton href={`${path}/new`} label={t('newTitle')} />
             }
           />
         }

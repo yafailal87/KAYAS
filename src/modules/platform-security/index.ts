@@ -14,6 +14,7 @@ export {
 export { REENROL_REQUIRED, STEP_UP_REQUIRED, type StepUpResult, withStepUp } from './auth/step-up-guard';
 export {
   can,
+  canActor,
   type Permission,
   PERMISSIONS,
   POLICY_ROLES,

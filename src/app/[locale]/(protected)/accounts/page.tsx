@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listMoneyAccounts } from '@/modules/ledger';
 import { AccountsManager } from '@/modules/ledger/ui/accounts/accounts-manager';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 import { createMoneyAccountAction, setOpeningBalanceAction } from './actions';
@@ -20,7 +20,7 @@ export default async function AccountsPage({ params }: { params: Promise<{ local
       <PageHeader title={t('title')} />
       <AccountsManager
         accounts={accounts}
-        editable={can(user.role, 'money_accounts.write')}
+        editable={canActor(user, 'money_accounts.write')}
         createAction={createMoneyAccountAction}
         openingAction={setOpeningBalanceAction}
       />

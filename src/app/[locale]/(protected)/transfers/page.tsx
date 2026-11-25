@@ -4,7 +4,7 @@ import { getPool } from '@/lib/db/pools';
 import { getEnv } from '@/lib/server-env';
 import { listPlants } from '@/modules/master-data';
 import { getFuelTankLevels, listTransfers } from '@/modules/operations';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Button, PageHeader, StatusPill } from '@/ui';
 import {
@@ -28,7 +28,7 @@ export default async function TransfersPage({ params }: { params: Promise<{ loca
   ]);
   const name = (id: string) => plants.find((p) => p.id === id)?.name ?? id.slice(0, 8);
   const t = await getTranslations('transfers');
-  const write = can(user.role, 'transfers.write');
+  const write = canActor(user, 'transfers.write');
   return (
     <div>
       <PageHeader title={t('title')} />

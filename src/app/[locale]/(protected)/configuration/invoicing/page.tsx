@@ -5,7 +5,7 @@ import { getPool } from '@/lib/db/pools';
 import { getEnv } from '@/lib/server-env';
 import { getInvoiceTiming } from '@/modules/ledger';
 import { InvoiceSettingsForm } from '@/modules/ledger/ui/invoice-settings-form';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requireAnyPagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 import { setInvoiceSequenceAction, setInvoiceTimingAction } from '../../documents/requests/actions';
@@ -15,10 +15,10 @@ export default async function InvoiceSettingsPage({ params }: { params: Promise<
   setRequestLocale(locale);
   if (!getEnv().DOCUMENTS_V1_ENABLED) notFound();
   const user = await requireAnyPagePermission(locale, ['documents.policy', 'documents.sequence']);
-  if (!can(user.role, 'documents.read')) notFound();
+  if (!canActor(user, 'documents.read')) notFound();
   const [timing, clock, t] = await Promise.all([
-    can(user.role, 'documents.policy') ? getInvoiceTiming(getPool('app'), user) : undefined,
-    can(user.role, 'documents.sequence') ? getRequestClock() : undefined,
+    canActor(user, 'documents.policy') ? getInvoiceTiming(getPool('app'), user) : undefined,
+    canActor(user, 'documents.sequence') ? getRequestClock() : undefined,
     getTranslations('configuration'),
   ]);
   return (

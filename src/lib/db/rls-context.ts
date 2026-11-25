@@ -42,6 +42,7 @@ const contextSchema = z.object({
     .optional(),
   /** Run as usual, then roll everything back: what a draft's preview shows is what the service would do, and none of it stays. */
   rollback: z.boolean().optional(),
+  readOnly: z.boolean().optional(),
 });
 
 export type RlsContext = z.infer<typeof contextSchema>;
@@ -59,7 +60,7 @@ export async function withRlsContext<T>(
   const ctx = contextSchema.parse(context);
   const client = await pool.connect();
   try {
-    await client.query('BEGIN');
+    await client.query(ctx.readOnly ? 'BEGIN READ ONLY' : 'BEGIN');
     await client.query(
       `select set_config('app.user_id', $1, true), set_config('app.role', $2, true),
               set_config('app.request_id', $3, true),

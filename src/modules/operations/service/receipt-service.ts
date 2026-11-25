@@ -505,7 +505,12 @@ export async function openArrivalFile(
     );
     const row = rows[0];
     if (!row) return err('NOT_FOUND');
-    await recordAuditEvent(tx, { action: 'view', table: `file:receipt_arrival:${row.code}`, rowId: row.id });
+    if (!actor.publicEditor)
+      await recordAuditEvent(tx, {
+        action: 'view',
+        table: `file:receipt_arrival:${row.code}`,
+        rowId: row.id,
+      });
     const bytes = await deps.store.get(row.id).catch(() => null);
     if (!bytes || createHash('sha256').update(bytes).digest('hex') !== row.sha256) return err('CORRUPT');
     return ok({ contentType: row.content_type, bytes, kind: row.kind });

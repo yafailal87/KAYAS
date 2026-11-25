@@ -2,7 +2,7 @@ import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { listPlants, listSellingPrices, listSelectableConcreteTypes } from '@/modules/master-data';
 import { SellingPricesManager } from '@/modules/master-data/ui/selling-prices/selling-prices-manager';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 
@@ -37,7 +37,7 @@ export default async function SellingPricesPage({ params }: { params: Promise<{ 
             })),
         }))}
         plants={activePlants.length > 1 ? activePlants.map((p) => ({ id: p.id, name: p.name })) : []}
-        editable={can(user.role, 'selling_prices.write')}
+        editable={canActor(user, 'selling_prices.write')}
       />
     </div>
   );

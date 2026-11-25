@@ -7,7 +7,7 @@ import { InstrumentActions } from '@/modules/ledger/ui/instruments/instrument-ac
 import { InstrumentAllocate } from '@/modules/ledger/ui/instruments/instrument-allocate';
 import { InstrumentsTable } from '@/modules/ledger/ui/instruments/instruments-table';
 import { normalizeName } from '@/modules/master-data/domain/party';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requireAnyPagePermission } from '@/modules/platform-security/next';
 import { CreateButton, EmptyState, ListSearch, PageHeader } from '@/ui';
 import {
@@ -37,7 +37,7 @@ export default async function InstrumentsPage({
   ]);
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:instruments');
-  const editable = can(user.role, 'instruments.manage');
+  const editable = canActor(user, 'instruments.manage');
   const [instruments, clock, accounts, openInvoices, paramsQuery, t, list, payments] = await Promise.all([
     listInstruments(pool, user),
     getRequestClock(),
@@ -79,7 +79,7 @@ export default async function InstrumentsPage({
             maxLength={120}
             resetHref={`/${locale}/instruments`}
             actions={
-              can(user.role, 'instruments.write') && (
+              canActor(user, 'instruments.write') && (
                 <CreateButton
                   label={payments('title')}
                   href={`/${locale}/payments/new`}

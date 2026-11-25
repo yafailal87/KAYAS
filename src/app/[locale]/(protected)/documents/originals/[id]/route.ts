@@ -1,5 +1,5 @@
 import { getPool } from '@/lib/db/pools';
-import { kayasPublicArchiveEnabled } from '@/lib/kayas-archive-profile';
+import { kayasPublicArchiveEnabled, kayasPublicEditorEnabled } from '@/lib/kayas-archive-profile';
 import { streamAttachmentBytes } from '@/lib/files/attachment-response';
 import { recordLibraryOpen } from '@/modules/ledger';
 import { authorize } from '@/modules/platform-security';
@@ -29,7 +29,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!kayasArchiveEnabled()) return notFound();
 
   const { id } = await params;
-  if (kayasPublicArchiveEnabled()) {
+  if (kayasPublicArchiveEnabled() || kayasPublicEditorEnabled()) {
     const document = await openPublicOriginalDocument(id);
     return document ? originalResponse(document) : notFound();
   }

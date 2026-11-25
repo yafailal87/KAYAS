@@ -3,7 +3,7 @@ import { getPool } from '@/lib/db/pools';
 import { listAvoirCandidates, listAvoirs } from '@/modules/ledger';
 import { IssueAvoir } from '@/modules/ledger/ui/avoirs/issue-avoir';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { EmptyState, Money, PageHeader, Table, Td, Th } from '@/ui';
 import { issueAvoirAction } from './actions';
@@ -20,7 +20,7 @@ export default async function AvoirsPage({ params }: { params: Promise<{ locale:
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:avoirs');
   const [candidates, avoirs] = await Promise.all([listAvoirCandidates(pool, user), listAvoirs(pool, user)]);
-  const canIssue = can(user.role, 'avoirs.issue');
+  const canIssue = canActor(user, 'avoirs.issue');
   const t = await getTranslations('ledger.avoirs');
   const tPdf = await getTranslations('ledger.pdf');
   const tLoss = await getTranslations('operations.loss');

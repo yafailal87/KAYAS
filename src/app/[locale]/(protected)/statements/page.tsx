@@ -3,7 +3,7 @@ import { getRequestClock } from '@/app/request-clock';
 import { getPool } from '@/lib/db/pools';
 import { listAccounts } from '@/modules/ledger';
 import { AccountsTable } from '@/modules/ledger/ui/statements/accounts-table';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requireAnyPagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 
@@ -27,7 +27,7 @@ export default async function StatementsPage({ params }: { params: Promise<{ loc
         rows={rows}
         locale={locale}
         kinds={(['client', 'supplier'] as const).filter((k) =>
-          can(user.role, k === 'client' ? 'statements.client' : 'statements.supplier'),
+          canActor(user, k === 'client' ? 'statements.client' : 'statements.supplier'),
         )}
       />
     </div>

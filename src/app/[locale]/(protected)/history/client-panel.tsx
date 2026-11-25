@@ -2,12 +2,12 @@ import { getTranslations } from 'next-intl/server';
 import { getPool } from '@/lib/db/pools';
 import { historyClientVolume } from '@/modules/importer';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can, type SessionUser } from '@/modules/platform-security';
+import { canActor, type SessionUser } from '@/modules/platform-security';
 import { Table, Td, Th } from '@/ui';
 
 /** Quantities by month the history holds for one client, labelled "historical (imported)". No amount: the files carry none. Nothing when there is none. */
 export async function HistoryClientPanel({ user, clientId }: { user: SessionUser; clientId: string }) {
-  if (!can(user.role, 'history.read')) return null;
+  if (!canActor(user, 'history.read')) return null;
   const rows = await historyClientVolume(getPool('app'), user, clientId);
   if (rows.length === 0) return null;
   const t = await getTranslations('historyImport');

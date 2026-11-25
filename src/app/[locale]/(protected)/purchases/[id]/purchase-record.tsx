@@ -5,7 +5,7 @@ import { RelatedDocuments } from '@/modules/ledger/ui/related/related-documents'
 import { getPurchaseDetail, getRelatedDocuments } from '@/modules/ledger';
 import { CancelPurchase } from '@/modules/ledger/ui/purchases/cancel-purchase';
 import { formatM3 } from '@/modules/operations/ui/format';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { Card, Money, PageHeader, RecordDialog, StatusPill, Table, Td, Th } from '@/ui';
 import { cancelPurchaseAction } from '../actions';
@@ -40,7 +40,7 @@ export async function PurchaseRecord({
     </>
   );
   const actions =
-    can(user.role, 'ledger.reverse') && !p.reversed ? (
+    canActor(user, 'ledger.reverse') && !p.reversed ? (
       <CancelPurchase purchaseId={p.id} cancel={cancelPurchaseAction} />
     ) : undefined;
   const body = (

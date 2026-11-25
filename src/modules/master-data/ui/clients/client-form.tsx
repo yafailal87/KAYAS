@@ -44,6 +44,7 @@ export function ClientForm({
   onSaved,
   testId,
   compact = false,
+  requireKindSelection = false,
   secondaryAction,
 }: {
   initial: ClientFormValues;
@@ -54,17 +55,19 @@ export function ClientForm({
   onSaved?: () => void;
   testId: string;
   compact?: boolean;
+  requireKindSelection?: boolean;
   secondaryAction?: ReactNode;
 }) {
   const t = useTranslations('masterData.clients');
   const router = useRouter();
-  const [kind, setKind] = useState(initial.kind);
+  const [kind, setKind] = useState<ClientFormValues['kind'] | ''>(requireKindSelection ? '' : initial.kind);
   const [message, setMessage] = useState<string | null>(null);
   const [existing, setExisting] = useState<{ code: string; name: string } | null>(null);
   const [needsReason, setNeedsReason] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!kind) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const text = (name: string) => String(data.get(name) ?? '');
@@ -113,7 +116,13 @@ export function ClientForm({
           value={kind}
           onChange={(e) => setKind(e.target.value as ClientFormValues['kind'])}
           className={compact ? input : `${input} w-40`}
+          required
         >
+          {requireKindSelection && (
+            <option value="" disabled>
+              —
+            </option>
+          )}
           <option value="company">{t('kindCompany')}</option>
           <option value="person">{t('kindPerson')}</option>
         </select>

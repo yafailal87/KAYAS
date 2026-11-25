@@ -1,7 +1,7 @@
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import type { z } from 'zod';
 import { getPool } from '@/lib/db/pools';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/auth/page-guard';
 import { PARAMETER_KEYS, PARAMETERS, type ParameterKey } from '@/modules/platform-security/domain/parameters';
 import { readParameters } from '@/modules/platform-security/service/parameter-service';
@@ -35,7 +35,7 @@ export async function ParameterSettings({ locale, business }: { locale: string; 
           {t('parameters.restartNote')}
         </p>
       )}
-      <ParametersForm rows={rows} editable={can(user.role, 'parameters.write')} />
+      <ParametersForm rows={rows} editable={canActor(user, 'parameters.write')} />
     </div>
   );
 }

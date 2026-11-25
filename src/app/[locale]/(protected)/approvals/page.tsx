@@ -3,7 +3,7 @@ import { getPool } from '@/lib/db/pools';
 import { listApprovals, listPaymentApprovals, listPendingDisclosures } from '@/modules/ledger';
 import { DisclosureCards } from '@/modules/ledger/ui/approvals/disclosure-ui';
 import { ApprovalsInbox } from '@/modules/ledger/ui/approvals/approvals-inbox';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 import { decideDisclosureAction } from '../disclosures/actions';
@@ -22,12 +22,12 @@ export default async function ApprovalsPage({ params }: { params: Promise<{ loca
   const cards = await listApprovals(getPool('app'), user);
   const disclosures = await listPendingDisclosures(getPool('app'), user);
   // T19-close B (D247): outgoing payments above the upper limit wait for the owner here; the request page stays
-  const payments = can(user.role, 'approvals.decide') ? await listPaymentApprovals(getPool('app'), user) : [];
+  const payments = canActor(user, 'approvals.decide') ? await listPaymentApprovals(getPool('app'), user) : [];
   const t = await getTranslations('ledger.approvals');
   return (
     <div>
       <PageHeader title={t('title')} />
-      {can(user.role, 'approvals.decide') ? (
+      {canActor(user, 'approvals.decide') ? (
         <ApprovalsInbox
           cards={cards}
           payments={payments}
@@ -43,7 +43,7 @@ export default async function ApprovalsPage({ params }: { params: Promise<{ loca
           {t('readOnly', { count: cards.length })}
         </p>
       )}
-      {can(user.role, 'disclosure.decide') && (
+      {canActor(user, 'disclosure.decide') && (
         <DisclosureCards cards={disclosures} decide={decideDisclosureAction} />
       )}
     </div>

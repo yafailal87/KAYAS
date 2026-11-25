@@ -11,7 +11,7 @@ import { formatM3 } from '@/modules/operations/ui/format';
 import { LoadRowForm } from '@/modules/operations/ui/load-row-form';
 import { LossButton } from '@/modules/operations/ui/loss-button';
 import { MarkDeliveredButton } from '@/modules/operations/ui/mark-delivered-button';
-import { can } from '@/modules/platform-security';
+import { canActor } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { EmptyState, PageHeader, paginate, Pagination, StatusPill, Table, Td, Th } from '@/ui';
 import type { SearchParams } from '@/ui/list-model';
@@ -37,11 +37,11 @@ export default async function LoadsPage({
   const user = await requirePagePermission(locale, 'deliveries.read');
   const pool = getPool('app');
   const today = (await getRequestClock()).today();
-  const canLoad = can(user.role, 'deliveries.write');
-  const canCancel = can(user.role, 'deliveries.cancel');
-  const canLoss = can(user.role, 'deliveries.loss');
-  const canDeliver = can(user.role, 'deliveries.deliver');
-  const canScan = can(user.role, 'delivery_files.write');
+  const canLoad = canActor(user, 'deliveries.write');
+  const canCancel = canActor(user, 'deliveries.cancel');
+  const canLoss = canActor(user, 'deliveries.loss');
+  const canDeliver = canActor(user, 'deliveries.deliver');
+  const canScan = canActor(user, 'delivery_files.write');
   const [orders, deliveries, trucks] = await Promise.all([
     listLoadableOrders(pool, user, today),
     listDeliveries(pool, user),

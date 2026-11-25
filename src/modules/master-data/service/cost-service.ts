@@ -128,7 +128,7 @@ const n = (v: string | null): number | null => (v === null ? null : Number(v));
 
 /** Everything the screen shows, for the owner roles; the doors refuse every other role. */
 export async function loadCostScreen(appPool: pg.Pool, actor: SessionUser): Promise<CostScreen> {
-  await requirePermission(appPool, actor, 'costs.manage');
+  await requirePermission(appPool, actor, 'costs.read');
   return inRequest(appPool, actor, async (tx) => {
     const rates = await tx.query<Record<string, string | boolean | null>>(
       `select o_id, o_key, o_unit, o_value_centimes::text v, to_char(o_effective_from, 'YYYY-MM-DD') d, o_plant_code, o_is_assumption, o_source_note from public.cost_rates_list()`,

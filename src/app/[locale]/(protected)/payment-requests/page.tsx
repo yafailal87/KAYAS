@@ -10,8 +10,8 @@ import {
 import { PaymentRequestActions } from '@/modules/ledger/ui/payment-control/payment-request-actions';
 import { PaymentRequestForm } from '@/modules/ledger/ui/payment-control/payment-request-form';
 import { listSuppliers } from '@/modules/master-data';
-import { can, recordMoneyView } from '@/modules/platform-security';
-import { requireAnyPagePermission } from '@/modules/platform-security/next';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
+import { requirePagePermission } from '@/modules/platform-security/next';
 import {
   CreateButton,
   EmptyState,
@@ -55,11 +55,11 @@ export default async function PaymentRequestsPage({
   const { locale } = await params;
   const { record, ...q } = await searchParams;
   setRequestLocale(locale);
-  const user = await requireAnyPagePermission(locale, ['payments.prepare', 'payments.decide']);
+  const user = await requirePagePermission(locale, 'payments.read');
   const pool = getPool('app');
   await recordMoneyView(pool, user, 'screen:payment-requests');
   const today = (await getRequestClock()).today();
-  const prepares = can(user.role, 'payments.prepare');
+  const prepares = canActor(user, 'payments.prepare');
   const owner = user.role === 'owner' || user.role === 'app_admin';
   const [all, suppliers, dueTomorrow, small] = await Promise.all([
     listPaymentRequests(pool, user),
@@ -232,8 +232,8 @@ export default async function PaymentRequestsPage({
                     id={r.id}
                     state={r.state}
                     level={r.level}
-                    canDecide={can(user.role, 'payments.decide')}
-                    isOwner={owner}
+                    canDecide={canActor(user, 'payments.decide')}
+                    isOwner={owner && !user.publicEditor}
                     canIssue={prepares}
                     decide={decidePaymentAction}
                     issue={issueRequestedPaymentAction}

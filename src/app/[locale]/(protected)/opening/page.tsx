@@ -3,7 +3,7 @@ import { getPool } from '@/lib/db/pools';
 import { getOpeningState } from '@/modules/ledger';
 import { OpeningManager } from '@/modules/ledger/ui/opening/opening-manager';
 import { listSelectableClients, listSuppliers } from '@/modules/master-data';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { requirePagePermission } from '@/modules/platform-security/next';
 import { PageHeader } from '@/ui';
 import { addPartyOpeningBalanceAction, enterOpeningDateAction } from './actions';
@@ -25,7 +25,7 @@ export default async function OpeningPage({ params }: { params: Promise<{ locale
       <PageHeader title={t('title')} />
       <OpeningManager
         state={state}
-        editable={can(user.role, 'opening.write')}
+        editable={canActor(user, 'opening.write')}
         clients={clients.map((c) => ({ id: c.id, label: `${c.code} · ${c.name}` }))}
         suppliers={suppliers
           .filter((s) => s.status === 'active')

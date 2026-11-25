@@ -11,7 +11,7 @@ import { addDaysIso } from '@/modules/ledger';
 import { listDeliveryExceptions } from '@/modules/operations';
 import { DeliveryExceptions } from '@/modules/operations/ui/delivery-exceptions';
 import { OpsToday, OwnerToday } from '@/modules/owner-dashboard';
-import { can, recordMoneyView } from '@/modules/platform-security';
+import { canActor, recordMoneyView } from '@/modules/platform-security';
 import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { loadDashboard, loadTodayOps } from '@/modules/rules-engine';
 import { buttonClass, PageHeader } from '@/ui';
@@ -56,7 +56,7 @@ export default async function HomePage({
   }
   const t = await getTranslations();
   const state = await currentRenderAuthState();
-  const name = state.kind === 'authenticated' ? state.user.name : '';
+  const name = state.kind === 'authenticated' && !state.user.publicEditor ? state.user.name : '';
   const reenrol = state.kind === 'authenticated' && state.user.reenrolRequired;
   const user = state.kind === 'authenticated' ? state.user : null;
   const shortcuts = user
@@ -84,7 +84,7 @@ export default async function HomePage({
               {t('historyImport.dashboard.title')}
             </Link>
           )}
-          <CrmDashboard data={data} locale={locale} canCreate={can(user.role, 'orders.write')} />
+          <CrmDashboard data={data} locale={locale} canCreate={canActor(user, 'orders.write')} />
         </>
       );
   }
@@ -92,7 +92,7 @@ export default async function HomePage({
   const params2 = await getEngineParams(horizon);
   let money: Awaited<ReturnType<typeof loadDashboard>> | null = null;
   let ops: Awaited<ReturnType<typeof loadTodayOps>> | null = null;
-  if (user && can(user.role, 'cash.read')) {
+  if (user && canActor(user, 'cash.read')) {
     await recordMoneyView(pool, user, 'screen:dashboard');
     money = await loadDashboard(pool, user, { today, params: params2 }).catch(() => null);
   } else if (user) {
@@ -100,7 +100,7 @@ export default async function HomePage({
   }
   // T9b: the delivery exceptions of the last week, for those who track rotations (the plant manager of the plant, the owner): flagged, never corrected
   const exceptions =
-    user && can(user.role, 'trips.read')
+    user && canActor(user, 'trips.read')
       ? await listDeliveryExceptions(pool, user, { from: addDaysIso(today, -7), to: today }).catch(() => null)
       : null;
   // The owner's page has nothing to project on a brand-new database (the invitation shows instead); the others always get
