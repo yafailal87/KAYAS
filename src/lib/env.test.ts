@@ -58,6 +58,30 @@ describe('Vercel server environment', () => {
     ).toThrow(/APP_BASE_URL[\s\S]*DATABASE_URL_APP[\s\S]*DATABASE_URL_HOSTED_ADMIN/);
   });
 
+  it('only permits the public archive on Vercel production with its own database login', () => {
+    const publicArchive = {
+      ...hosted,
+      REAL_DATA: 'true',
+      KAYAS_PUBLIC_ARCHIVE: 'true',
+      DATABASE_URL_PUBLIC_ARCHIVE:
+        'postgres://belgobeton_public_archive.demoref:private-reader@demohost:6543/postgres',
+    };
+    expect(loadEnv(publicArchive).KAYAS_PUBLIC_ARCHIVE).toBe(true);
+    expect(secretValuesOf(loadEnv(publicArchive))).toContain('private-reader');
+    expect(() => loadEnv({ ...publicArchive, FIRST_BOOT: 'true' })).toThrow(/KAYAS_PUBLIC_ARCHIVE/);
+    expect(() => loadEnv({ ...publicArchive, REAL_DATA: 'false' })).toThrow(/KAYAS_PUBLIC_ARCHIVE/);
+    expect(() => loadEnv({ ...publicArchive, DATABASE_URL_PUBLIC_ARCHIVE: hosted.DATABASE_URL_APP })).toThrow(
+      /DATABASE_URL_PUBLIC_ARCHIVE/,
+    );
+    expect(() =>
+      loadEnv({
+        ...publicArchive,
+        DATABASE_URL_PUBLIC_ARCHIVE:
+          'postgres://belgobeton_public_archive.otherref:pw@demohost:6543/postgres',
+      }),
+    ).toThrow(/DATABASE_URL_PUBLIC_ARCHIVE/);
+  });
+
   it('refuses real data on a Vercel preview and requires private storage on a deployment', () => {
     expect(() => loadEnv({ ...hosted, VERCEL_ENV: 'preview', REAL_DATA: 'true' })).toThrow(/REAL_DATA/);
     expect(() => loadEnv({ ...hosted, SUPABASE_FILE_BUCKET: undefined })).toThrow(/SUPABASE_FILE_BUCKET/);

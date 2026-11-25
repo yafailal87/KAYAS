@@ -5,6 +5,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { parseKeyring } from '@/lib/crypto/keyring';
 import { getPool } from '@/lib/db/pools';
+import { readPublicArchive } from '@/lib/db/public-archive';
 import { getEnv } from '@/lib/server-env';
 import { inRequest, type SessionUser } from '@/modules/platform-security';
 import { canReadOriginalDocuments } from './archive-access';
@@ -43,15 +44,28 @@ export function listOriginalDocuments(user: SessionUser): Promise<OriginalDocume
   });
 }
 
-export async function findOriginalDocuments(
+type ArchiveReader = <T>(read: (tx: pg.PoolClient) => Promise<T>) => Promise<T | null>;
+
+export function findOriginalDocuments(
   user: SessionUser,
+  paths: readonly string[],
+): Promise<OriginalDocument[]> {
+  return findArchiveDocuments((read) => readArchive(user, read), paths);
+}
+
+export function findPublicOriginalDocuments(paths: readonly string[]): Promise<OriginalDocument[]> {
+  return findArchiveDocuments(readPublicArchive, paths);
+}
+
+async function findArchiveDocuments(
+  read: ArchiveReader,
   paths: readonly string[],
 ): Promise<OriginalDocument[]> {
   const normalized = [...new Set(paths.map((path) => path.normalize('NFC')))];
   if (normalized.length === 0) return [];
 
   return (
-    (await readArchive(user, async (tx) => {
+    (await read(async (tx) => {
       const { rows } = await tx.query<OriginalDocument>(
         `SELECT ${columns} FROM history.original_file f WHERE f.relative_path = ANY($1::text[])
          ORDER BY f.relative_path`,
@@ -62,13 +76,26 @@ export async function findOriginalDocuments(
   );
 }
 
-export async function openOriginalDocument(
+export function openOriginalDocument(
   user: SessionUser,
+  id: string,
+): Promise<(OriginalDocument & { bytes: Buffer }) | null> {
+  return openArchiveDocument((read) => readArchive(user, read), id);
+}
+
+export function openPublicOriginalDocument(
+  id: string,
+): Promise<(OriginalDocument & { bytes: Buffer }) | null> {
+  return openArchiveDocument(readPublicArchive, id);
+}
+
+async function openArchiveDocument(
+  read: ArchiveReader,
   id: string,
 ): Promise<(OriginalDocument & { bytes: Buffer }) | null> {
   if (!z.uuid().safeParse(id).success) return null;
 
-  const record = await readArchive(user, async (tx) => {
+  const record = await read(async (tx) => {
     const { rows } = await tx.query<OriginalDocument & { sha256: string; sealed: Buffer }>(
       `SELECT ${columns}, f.sha256, b.sealed
        FROM history.original_file f JOIN history.original_blob b ON b.sha256 = f.sha256

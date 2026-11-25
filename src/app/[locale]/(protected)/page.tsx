@@ -1,9 +1,12 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getEngineParams } from '@/app/engine-params';
 import { getRequestClock } from '@/app/request-clock';
 import { clientsHref } from '@/i18n/client-paths';
 import { getPool } from '@/lib/db/pools';
+import { kayasPublicArchiveEnabled } from '@/lib/kayas-archive-profile';
+import { realClock } from '@/modules/clock';
 import { addDaysIso } from '@/modules/ledger';
 import { listDeliveryExceptions } from '@/modules/operations';
 import { DeliveryExceptions } from '@/modules/operations/ui/delivery-exceptions';
@@ -18,7 +21,7 @@ import { canSeeCrmDashboard } from '../../shell/crm/dashboard-access';
 import { loadCrmDashboard } from '../../shell/crm/dashboard-data';
 import { HistoryDashboard } from '../../shell/crm/history-dashboard';
 import { buildHistoryDashboard } from '../../shell/crm/history-dashboard-data';
-import { loadKayasHistory } from '../../shell/crm/local-pilot-data';
+import { loadKayasHistory, loadPublicKayasHistory } from '../../shell/crm/local-pilot-data';
 import { homeShortcuts } from './home-tiles';
 
 // @permission authenticated — any user with password + 2FA (guarded by the (protected) layout); the money view is for cash.read
@@ -40,6 +43,17 @@ export default async function HomePage({
   const query = await searchParams;
   const { h } = query;
   setRequestLocale(locale);
+  if (kayasPublicArchiveEnabled()) {
+    const history = await loadPublicKayasHistory();
+    if (!history) notFound();
+    return (
+      <HistoryDashboard
+        data={buildHistoryDashboard(history, realClock.today(), query)}
+        locale={locale}
+        showLiveLink={false}
+      />
+    );
+  }
   const t = await getTranslations();
   const state = await currentRenderAuthState();
   const name = state.kind === 'authenticated' ? state.user.name : '';

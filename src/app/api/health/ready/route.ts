@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getPool } from '@/lib/db/pools';
+import { readPublicArchive } from '@/lib/db/public-archive';
+import { kayasPublicArchiveEnabled } from '@/lib/kayas-archive-profile';
 import { getEnv } from '@/lib/server-env';
 
 // @permission none (readiness for the reverse proxy and the monitor: the database answers and every migration of this build is
@@ -22,6 +24,12 @@ export async function GET(): Promise<Response> {
     // R18-03: the reserved-account admission has not (yet) passed: not ready. (Unset outside a running server, e.g. in a unit test.)
     const admission = (globalThis as { __kayasAdmission?: string }).__kayasAdmission;
     if (admission !== undefined && admission !== 'done') throw new Error('admission pending');
+    if (kayasPublicArchiveEnabled()) {
+      const archive = await readPublicArchive((tx) =>
+        tx.query('select 1 from history.source_archive limit 1'),
+      );
+      if (!archive?.rowCount) throw new Error('Public archive not ready');
+    }
     const { rows } = await getPool('app').query<{ n: number }>('select public.applied_migrations() as n');
     // Behind (a migration of this build not run) is not ready. Ahead is fine: migrations are additive, so an older image runs on a
     // newer schema after a rollback (RUNBOOK §6).

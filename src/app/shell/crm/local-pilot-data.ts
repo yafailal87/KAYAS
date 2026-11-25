@@ -1,5 +1,7 @@
 import 'server-only';
 
+import type pg from 'pg';
+import { readPublicArchive } from '@/lib/db/public-archive';
 import { getPool } from '@/lib/db/pools';
 import { kayasHistorySchema, type KayasHistory } from '@/lib/kayas-history';
 import { localPilotEnabled } from '@/lib/local-pilot';
@@ -12,17 +14,23 @@ export type { LocalPilotClient, LocalPilotReview } from '@/lib/local-pilot-revie
 export async function loadKayasHistory(user: SessionUser): Promise<KayasHistory | null> {
   if (!canReadKayasHistory(user)) return null;
 
-  return inRequest(getPool('app'), user, async (tx) => {
-    const { rows: relations } = await tx.query<{ archive: string | null }>(
-      "SELECT to_regclass('history.source_archive') AS archive",
-    );
-    if (!relations[0]?.archive) return null;
+  return inRequest(getPool('app'), user, readKayasHistory);
+}
 
-    const { rows } = await tx.query<{ payload: unknown }>(
-      'SELECT payload FROM history.source_archive ORDER BY imported_at DESC, id DESC LIMIT 1',
-    );
-    return rows[0] ? kayasHistorySchema.parse(rows[0].payload) : null;
-  });
+export function loadPublicKayasHistory(): Promise<KayasHistory | null> {
+  return readPublicArchive(readKayasHistory);
+}
+
+async function readKayasHistory(tx: pg.PoolClient): Promise<KayasHistory | null> {
+  const { rows: relations } = await tx.query<{ archive: string | null }>(
+    "SELECT to_regclass('history.source_archive') AS archive",
+  );
+  if (!relations[0]?.archive) return null;
+
+  const { rows } = await tx.query<{ payload: unknown }>(
+    'SELECT payload FROM history.source_archive ORDER BY imported_at DESC, id DESC LIMIT 1',
+  );
+  return rows[0] ? kayasHistorySchema.parse(rows[0].payload) : null;
 }
 
 export async function loadLocalPilot(user: SessionUser): Promise<LocalPilotReview | null> {

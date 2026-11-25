@@ -1,3 +1,4 @@
+import { kayasPublicArchiveEnabled } from './lib/kayas-archive-profile';
 import { localPilotEnabled } from './lib/local-pilot';
 
 /** Runs once at server start: refuse to serve with an invalid environment, or real data before the checklist. */
@@ -11,6 +12,8 @@ export async function register() {
   await assertReservedAccountsOrExit();
   // Keep the live-data onboarding checklist and background integrations outside the local October pilot.
   if (localPilotEnabled()) return;
+  // The approved public profile has its own read-only credentials and no operational endpoints.
+  if (kayasPublicArchiveEnabled()) return;
   await assertRealDataOrExit();
   // Vercel runs the catalogue and push outbox through the authenticated cron route.
   if (process.env.VERCEL === '1') return;

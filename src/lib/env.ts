@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { parseKeyring } from './crypto/keyring';
+import { kayasPublicArchiveEnabled } from './kayas-archive-profile';
 
 export interface AuthSecret {
   version: number;
@@ -57,6 +58,7 @@ const envObject = z.object({
   DATABASE_URL_APP: postgresUrl,
   DATABASE_URL_AUTH: postgresUrl,
   DATABASE_URL_SYSTEM: postgresUrl,
+  DATABASE_URL_PUBLIC_ARCHIVE: postgresUrl.optional(),
   AUTH_SECRET: z.string().min(32, { error: 'must be at least 32 characters' }),
   // Versioned secrets for Better Auth (current first): `<version>:<secret>[,…]`. They seal the TOTP secrets, which
   // `pnpm crypto:rotate` moves to the current version. Unset: version 1 is AUTH_SECRET. AUTH_SECRET stays as the
@@ -89,6 +91,7 @@ const envObject = z.object({
   BACKUP_AGE_RECIPIENT: z.string().startsWith('age1', { error: 'must be an age public key (age1…)' }),
   SIMULATION_ENABLED: flag,
   REAL_DATA: flag,
+  KAYAS_PUBLIC_ARCHIVE: flag,
   // T1: the hands-on training instance (fictitious data only, see docs/checkpoints/CP-TRAINING.md). It lets the training accounts sign in
   // with a password alone, shows a permanent banner, and switches off imports and every outbound integration. It is refused with
   // APP_ENV=production and with REAL_DATA=true, and a database that holds the training seed refuses to boot without it.
@@ -366,6 +369,11 @@ export function secretValuesOf(env: Env): string[] {
   }
   if (env.AUTH_SECRETS) values.push(...parseAuthSecrets(env).map((secret) => secret.value));
   if (env.ANTHROPIC_API_KEY) values.push(env.ANTHROPIC_API_KEY);
+  if (env.DATABASE_URL_PUBLIC_ARCHIVE) {
+    values.push(env.DATABASE_URL_PUBLIC_ARCHIVE);
+    const password = decodeURIComponent(new URL(env.DATABASE_URL_PUBLIC_ARCHIVE).password);
+    if (password) values.push(password);
+  }
   if (env.SUPABASE_SECRET_KEY) values.push(env.SUPABASE_SECRET_KEY);
   if (env.CRON_SECRET) values.push(env.CRON_SECRET);
   return values;
@@ -379,6 +387,7 @@ export function loadEnv(source: Record<string, string | undefined>): Env {
   const result = envSchema.safeParse(source);
   if (result.success) {
     if (source.VERCEL === '1') assertVercelEnv(result.data, source);
+    if (result.data.KAYAS_PUBLIC_ARCHIVE) assertPublicArchiveEnv(result.data, source);
     return result.data;
   }
 
@@ -423,4 +432,29 @@ function assertVercelEnv(env: Env, source: Record<string, string | undefined>): 
     );
   }
   if (problems.length) throw new Error(`Invalid Vercel environment:\n  ${problems.join('\n  ')}`);
+}
+
+function assertPublicArchiveEnv(env: Env, source: Record<string, string | undefined>): void {
+  if (!kayasPublicArchiveEnabled(source)) {
+    throw new Error(
+      'KAYAS_PUBLIC_ARCHIVE requires hosted Vercel production, REAL_DATA=true and FIRST_BOOT=false',
+    );
+  }
+  if (!env.DATABASE_URL_PUBLIC_ARCHIVE) {
+    throw new Error('DATABASE_URL_PUBLIC_ARCHIVE is required for KAYAS_PUBLIC_ARCHIVE');
+  }
+  const archiveUrl = new URL(env.DATABASE_URL_PUBLIC_ARCHIVE);
+  const appUrl = new URL(env.DATABASE_URL_APP);
+  // On Supavisor the username suffix pins the connection to the same Supabase project.
+  const [role, ...project] = decodeURIComponent(archiveUrl.username).split('.');
+  const appProject = decodeURIComponent(appUrl.username).split('.').slice(1);
+  if (
+    role !== 'belgobeton_public_archive' ||
+    !archiveUrl.password ||
+    archiveUrl.host !== appUrl.host ||
+    archiveUrl.pathname !== appUrl.pathname ||
+    project.join('.') !== appProject.join('.')
+  ) {
+    throw new Error('DATABASE_URL_PUBLIC_ARCHIVE must use the read-only archive login on the CRM database');
+  }
 }

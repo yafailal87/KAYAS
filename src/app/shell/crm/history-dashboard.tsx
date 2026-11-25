@@ -180,7 +180,15 @@ function ProductVolumes({
   );
 }
 
-export async function HistoryDashboard({ data, locale }: { data: HistoryDashboardData; locale: string }) {
+export async function HistoryDashboard({
+  data,
+  locale,
+  showLiveLink = true,
+}: {
+  data: HistoryDashboardData;
+  locale: string;
+  showLiveLink?: boolean;
+}) {
   const [t, archive, plants] = await Promise.all([
     getTranslations('historyImport.dashboard'),
     getTranslations('historyImport.archive'),
@@ -246,9 +254,11 @@ export async function HistoryDashboard({ data, locale }: { data: HistoryDashboar
           <Link href={clients} className="control" prefetch={false}>
             {t('clients')}
           </Link>
-          <Link href={{ pathname: path, query: { source: 'live' } }} className="control" prefetch={false}>
-            {t('live')}
-          </Link>
+          {showLiveLink && (
+            <Link href={{ pathname: path, query: { source: 'live' } }} className="control" prefetch={false}>
+              {t('live')}
+            </Link>
+          )}
         </div>
       </div>
       <div className="dashboard-heading" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>

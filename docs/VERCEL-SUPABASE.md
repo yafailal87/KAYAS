@@ -129,3 +129,11 @@ Lors d'une rotation des clés, garder celles de l'historique dans le trousseau t
 - Avec des comptes distincts, vérifier l'accès aux écrans métier, l'impossibilité pour un autre rôle de lire un original réservé au propriétaire et l'impossibilité de changer de rôle depuis l'interface hébergée.
 - Vérifier une commande, son BL, sa facturation, une pièce jointe supérieure à 4,5 Mo et la conservation des données après un redéploiement.
 - En production, vérifier un client représentatif avec ses chantiers, BL, factures, mentions de règlement et documents. Comparer les volumes importés, les liens et l'intégrité des pièces avec la source.
+
+## Archives publiques KAYAS
+
+La production Vercel peut servir le tableau de bord et les fiches clients de l’archive sans compte. Ce mode ouvre la consultation des chantiers, livraisons, pièces commerciales, mentions de règlement et originaux importés. Les formulaires métier et l’administration sont réservés au déploiement authentifié.
+
+Pour activer ce mode sur la cible de production, renseigner `KAYAS_PUBLIC_ARCHIVE=true`, `REAL_DATA=true`, `FIRST_BOOT=false` et `DATABASE_URL_PUBLIC_ARCHIVE`. Cette dernière variable contient la connexion du rôle `belgobeton_public_archive` au même projet Supabase, avec SELECT sur `history.source_archive`, `history.original_file` et `history.original_blob`. Les politiques RLS accordent la lecture de ces trois tables à ce rôle.
+
+Vérifier que le domaine ouvre la page principale et que `/clients` et un original fonctionnent dans une session sans cookie. Vérifier aussi que les écritures et les routes d’administration sont refusées. Retirer `KAYAS_PUBLIC_ARCHIVE` et redéployer pour retrouver le parcours authentifié et ses contrôles de démarrage.

@@ -2,15 +2,16 @@ import { Fragment, Suspense, type ReactNode } from 'react';
 import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
-import { CLIENT_PATH_HEADER, clientLoginDestination } from '@/i18n/client-paths';
+import { CLIENT_PATH_HEADER, clientLoginDestination, clientsHref } from '@/i18n/client-paths';
 import { LOCAL_PILOT_PATH_HEADER, localPilotLoginDestination } from '@/i18n/local-pilot-paths';
+import { kayasPublicArchiveEnabled } from '@/lib/kayas-archive-profile';
 import { localPilotEnabled } from '@/lib/local-pilot';
 import { getEnv } from '@/lib/server-env';
 import { offersFinanceEnrolment } from '@/lib/training';
 import { currentRenderAuthState } from '@/modules/platform-security/auth/request-state';
 import { SecurityAlertBanner } from '@/modules/platform-security/ui/alerts/security-alert-banner';
 import { AppShell } from '../../shell/app-shell';
-import { buildNav } from '../../shell/nav-model';
+import { buildNav, type NavGroup } from '../../shell/nav-model';
 import { SimBand } from '../../shell/sim-band';
 import { NotificationBell } from '../../shell/notification-bell';
 import { UserMenu } from '../../shell/user-menu';
@@ -28,8 +29,8 @@ export default async function ProtectedLayout({
   params: Promise<{ locale: string }>;
 }) {
   const { locale } = await params;
-  const state = await currentRenderAuthState();
-  if (state.kind === 'anonymous') {
+  const state = kayasPublicArchiveEnabled() ? null : await currentRenderAuthState();
+  if (state?.kind === 'anonymous') {
     let query = '';
     if (localRoleOrigin()) {
       const requestHeaders = await headers();
@@ -41,17 +42,44 @@ export default async function ProtectedLayout({
     }
     redirect(`/${locale}/login${query}`);
   }
-  if (state.kind === 'needs_enrolment') redirect(`/${locale}/enrol`);
+  if (state?.kind === 'needs_enrolment') redirect(`/${locale}/enrol`);
   const [t, demoRoles, features] = await Promise.all([
     getTranslations(),
-    localRoleMenu(state.user.email),
-    workspaceFeatures(state.user.role),
+    state && localRoleMenu(state.user.email),
+    state && workspaceFeatures(state.user.role),
   ]);
   const financeEnrolLabel =
-    getEnv().TRAINING_MODE && localRoleOrigin() && offersFinanceEnrolment(state.user)
+    state && getEnv().TRAINING_MODE && localRoleOrigin() && offersFinanceEnrolment(state.user)
       ? t('training.enrolForFinance')
       : undefined;
-  const groups = buildNav(state.user.role, locale, (key) => t(key as never), features);
+  const archiveClients = clientsHref(locale);
+  const groups: NavGroup[] =
+    state && features
+      ? buildNav(state.user.role, locale, (key) => t(key as never), features)
+      : [
+          {
+            id: 'dashboard',
+            label: t('shell.nav.dashboard'),
+            links: [{ href: '/' + locale, label: t('shell.nav.dashboard'), testId: 'dashboard-link' }],
+          },
+          {
+            id: 'sales',
+            label: t('masterData.clients.title'),
+            links: [
+              { href: archiveClients, label: t('masterData.clients.title'), testId: 'clients-link' },
+              {
+                href: archiveClients + '?view=unmatched',
+                label: t('historyImport.archive.unmatched'),
+                testId: 'archive-unmatched-link',
+              },
+              {
+                href: archiveClients + '?view=purchases',
+                label: t('historyImport.archive.purchases'),
+                testId: 'archive-purchases-link',
+              },
+            ],
+          },
+        ];
 
   return (
     <AppShell
@@ -62,8 +90,8 @@ export default async function ProtectedLayout({
         welcome: t('shell.welcome'),
         navigationSearch: t('shell.nav.search'),
         noMatch: t('shell.nav.noMatch'),
-        search: t('shell.searchLabel'),
-        searchPlaceholder: t('shell.searchPlaceholder'),
+        search: state ? t('shell.searchLabel') : t('masterData.clients.directorySearch'),
+        searchPlaceholder: state ? t('shell.searchPlaceholder') : t('masterData.clients.directorySearch'),
         skip: t('shell.nav.skip'),
         loading: t('list.loading'),
         quickAccess: t('shell.quickAccess'),
@@ -71,16 +99,19 @@ export default async function ProtectedLayout({
         close: t('shell.dismiss'),
       }}
       homeHref={`/${locale}`}
-      searchHref={`/${locale}/search`}
-      simBand={<SimBand key="simulation" locale={locale} />}
+      searchHref={state ? '/' + locale + '/search' : archiveClients}
+      searchMinLength={state ? undefined : 1}
+      simBand={state && <SimBand key="simulation" locale={locale} />}
       notifications={
-        <Suspense key="notifications" fallback={null}>
-          <NotificationBell user={state.user} locale={locale} />
-        </Suspense>
+        state && (
+          <Suspense key="notifications" fallback={null}>
+            <NotificationBell user={state.user} locale={locale} />
+          </Suspense>
+        )
       }
       // With the flag off there is no entry point at all (AC-ASSIST-01).
       assistant={
-        getEnv().ASSISTANT_ENABLED
+        state && getEnv().ASSISTANT_ENABLED
           ? {
               role: state.user.role,
               readOnly: getEnv().ASSISTANT_READ_ONLY,
@@ -90,34 +121,37 @@ export default async function ProtectedLayout({
           : undefined
       }
       userMenu={
-        <Fragment key="account-controls">
-          {demoRoles.options.length > 0 && (
-            <LocalRoleSwitch
-              key="demo-role"
+        state &&
+        demoRoles && (
+          <Fragment key="account-controls">
+            {demoRoles.options.length > 0 && (
+              <LocalRoleSwitch
+                key="demo-role"
+                locale={locale}
+                {...demoRoles}
+                searchLabels={{
+                  search: t('shell.roleSearch.search'),
+                  empty: t('shell.roleSearch.empty'),
+                  error: t('shell.roleSearch.error'),
+                }}
+              />
+            )}
+            <UserMenu
+              key="account"
+              name={state.user.name}
+              roleLabel={t(`admin.roles.${state.user.role}` as never)}
+              menuLabel={t('shell.userMenu')}
+              languageLabel={t('shell.language')}
+              financeEnrolLabel={financeEnrolLabel}
+              darija={getEnv().DARIJA_ENABLED || locale === 'ary'}
               locale={locale}
-              {...demoRoles}
-              searchLabels={{
-                search: t('shell.roleSearch.search'),
-                empty: t('shell.roleSearch.empty'),
-                error: t('shell.roleSearch.error'),
-              }}
             />
-          )}
-          <UserMenu
-            key="account"
-            name={state.user.name}
-            roleLabel={t(`admin.roles.${state.user.role}` as never)}
-            menuLabel={t('shell.userMenu')}
-            languageLabel={t('shell.language')}
-            financeEnrolLabel={financeEnrolLabel}
-            darija={getEnv().DARIJA_ENABLED || locale === 'ary'}
-            locale={locale}
-          />
-        </Fragment>
+          </Fragment>
+        )
       }
     >
       <Fragment key="page-content">
-        <SecurityAlertBanner key="security-alert" user={state.user} locale={locale} />
+        {state && <SecurityAlertBanner key="security-alert" user={state.user} locale={locale} />}
         {children}
       </Fragment>
     </AppShell>

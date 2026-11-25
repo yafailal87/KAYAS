@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+const { profileEnabled, readArchive } = vi.hoisted(() => ({
+  profileEnabled: vi.fn(() => false),
+  readArchive: vi.fn(),
+}));
+
 vi.mock('@/lib/db/pools', () => ({ getPool: () => ({ query: async () => ({ rows: [{ n: 99999 }] }) }) }));
+vi.mock('@/lib/db/public-archive', () => ({ readPublicArchive: readArchive }));
+vi.mock('@/lib/kayas-archive-profile', () => ({ kayasPublicArchiveEnabled: profileEnabled }));
 vi.mock('@/lib/server-env', () => ({ getEnv: () => ({ TRAINING_MODE: false }) }));
 
 import { GET } from './route';
@@ -8,6 +15,8 @@ import { GET } from './route';
 const g = globalThis as { __kayasAdmission?: string };
 afterEach(() => {
   delete g.__kayasAdmission;
+  profileEnabled.mockReset();
+  readArchive.mockReset();
 });
 
 describe('R18-03: the server is not ready until the reserved-account admission has passed', () => {
@@ -25,4 +34,15 @@ describe('R18-03: the server is not ready until the reserved-account admission h
     delete g.__kayasAdmission;
     expect((await GET()).status).toBe(200);
   });
+});
+
+it('reports public archive readiness only once the dedicated reader finds data', async () => {
+  profileEnabled.mockReturnValue(true);
+  readArchive
+    .mockRejectedValueOnce(new Error('Reader unavailable'))
+    .mockResolvedValueOnce({ rowCount: 0 })
+    .mockResolvedValueOnce({ rowCount: 1 });
+  expect((await GET()).status).toBe(503);
+  expect((await GET()).status).toBe(503);
+  expect((await GET()).status).toBe(200);
 });

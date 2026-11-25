@@ -2,10 +2,14 @@
 //   pnpm archive:kayas --check <pilote.env> <administration.env>
 // Transfer it to the named Supabase project after initializing the CRM and its owner:
 //   pnpm archive:kayas --copy <pilote.env> <administration.env> <project-ref>
+// Append --originals <dossier> to either command to recover originals from files with matching hashes.
+// With that directory, --allow-missing-originals can omit unavailable originals when the old key is absent.
 // This reads the named configurations locally, and .env.hosted.ops for the maintenance connection
 // and destination FIELD_ENCRYPTION_KEYS. It copies the archive and originals only.
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { constants, readFileSync } from 'node:fs';
+import { lstat, open, readdir, realpath } from 'node:fs/promises';
+import { extname, join, resolve } from 'node:path';
 import { isDeepStrictEqual, parseEnv } from 'node:util';
 import pg from 'pg';
 import { parseKeyring, type Keyring } from '../src/lib/crypto/keyring.ts';
@@ -15,6 +19,7 @@ import { localPilotEnabled } from '../src/lib/local-pilot.ts';
 import { handleHelp } from './cli-help.ts';
 
 class TransferRefused extends Error {}
+class OriginalUnavailable extends TransferRefused {}
 
 interface Snapshot {
   id: string;
@@ -37,6 +42,13 @@ interface ArchiveConnection {
   keys: Keyring;
 }
 
+interface ArchiveSource {
+  db: pg.Client;
+  keys?: Keyring;
+  originalsRoot?: string;
+  allowMissingOriginals?: boolean;
+}
+
 const digestPattern = /^[a-f0-9]{64}$/;
 const mediaTypes = new Set([
   'application/pdf',
@@ -48,10 +60,19 @@ function readConfig(file: string) {
   return parseEnv(readFileSync(file, 'utf8'));
 }
 
-function getSource(pilotPath: string, administrationPath: string): ArchiveConnection {
+function getSource(
+  pilotPath: string,
+  administrationPath: string,
+  originalsRoot?: string,
+  allowMissingOriginals = false,
+): ArchiveSource {
   const app = readConfig(pilotPath);
   const ops = readConfig(administrationPath);
-  if (!localPilotEnabled(app) || !app.FIELD_ENCRYPTION_KEYS || !ops.POSTGRES_SUPERUSER_PASSWORD) {
+  if (
+    !localPilotEnabled(app) ||
+    (!app.FIELD_ENCRYPTION_KEYS && !originalsRoot) ||
+    !ops.POSTGRES_SUPERUSER_PASSWORD
+  ) {
     throw new TransferRefused('La configuration locale de KAYAS est introuvable.');
   }
   const url = new URL(app.DATABASE_URL_APP!);
@@ -59,7 +80,9 @@ function getSource(pilotPath: string, administrationPath: string): ArchiveConnec
   url.password = ops.POSTGRES_SUPERUSER_PASSWORD;
   return {
     db: new pg.Client({ connectionString: url.href, connectionTimeoutMillis: 4_000 }),
-    keys: parseKeyring(app.FIELD_ENCRYPTION_KEYS),
+    keys: app.FIELD_ENCRYPTION_KEYS ? parseKeyring(app.FIELD_ENCRYPTION_KEYS) : undefined,
+    originalsRoot,
+    allowMissingOriginals,
   };
 }
 
@@ -134,12 +157,93 @@ function verifyBlob(keys: Keyring, sealed: Buffer | undefined, digest: string, s
   return bytes;
 }
 
-async function loadBlob({ db }: ArchiveConnection, digest: string): Promise<Buffer | undefined> {
+async function loadBlob({ db }: Pick<ArchiveConnection, 'db'>, digest: string): Promise<Buffer | undefined> {
   const { rows } = await db.query<{ sealed: Buffer }>(
     'SELECT sealed FROM history.original_blob WHERE sha256 = $1',
     [digest],
   );
   return rows[0]?.sealed;
+}
+
+function excludedOriginalName(name: string): boolean {
+  return (
+    name.startsWith('.') ||
+    name.startsWith('~$') ||
+    name.toLowerCase() === 'juridique' ||
+    /(?:^|\D)2025(?:\D|$)/.test(name) ||
+    extname(name).toLowerCase() === '.lnk'
+  );
+}
+
+async function readScopedOriginal(path: string, sizes: ReadonlySet<number>): Promise<Buffer | undefined> {
+  // O_NOFOLLOW protects the leaf. Comparing the canonical path also rejects symlinked directories.
+  if ((await realpath(path)) !== path) return;
+  const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW);
+  try {
+    const before = await handle.stat();
+    if (!before.isFile() || !sizes.has(before.size)) return;
+    const bytes = await handle.readFile();
+    const after = await handle.stat();
+    const entry = await lstat(path);
+    if (
+      bytes.length !== before.size ||
+      before.size !== after.size ||
+      before.mtimeMs !== after.mtimeMs ||
+      before.ctimeMs !== after.ctimeMs ||
+      entry.dev !== before.dev ||
+      entry.ino !== before.ino ||
+      (await realpath(path)) !== path
+    )
+      return;
+    return bytes;
+  } finally {
+    await handle.close();
+  }
+}
+
+async function locateDiskOriginals(directory: string, expected: ReadonlyMap<string, number>) {
+  const root = resolve(directory);
+  if (!(await lstat(root)).isDirectory() || (await realpath(root)) !== root) {
+    throw new TransferRefused('Le dossier des originaux doit être un répertoire local sans lien symbolique.');
+  }
+  const sizes = new Set(expected.values());
+  const matched = new Map<string, string>();
+  async function walk(parent: string) {
+    if ((await realpath(parent)) !== parent) return;
+    for (const entry of await readdir(parent, { withFileTypes: true })) {
+      if (excludedOriginalName(entry.name) || entry.isSymbolicLink()) continue;
+      const path = join(parent, entry.name);
+      if (entry.isDirectory()) await walk(path);
+      else if (entry.isFile()) {
+        const bytes = await readScopedOriginal(path, sizes);
+        if (!bytes) continue;
+        const digest = hash(bytes);
+        if (expected.get(digest) === bytes.length) matched.set(digest, path);
+      }
+      if (matched.size === expected.size) return;
+    }
+  }
+  if (expected.size) await walk(root);
+  return matched;
+}
+
+async function recoverOriginal(
+  source: ArchiveSource,
+  digest: string,
+  size: number,
+  candidate: string | undefined,
+): Promise<Buffer> {
+  if (candidate) {
+    const bytes = await readScopedOriginal(candidate, new Set([size]));
+    if (!bytes || hash(bytes) !== digest) {
+      throw new TransferRefused('Un original a changé après la vérification de son empreinte.');
+    }
+    return bytes;
+  }
+  const sealed = await loadBlob(source, digest);
+  if (!sealed) throw new TransferRefused('Un document original manque dans l’archive.');
+  if (!source.keys) throw new OriginalUnavailable('Un original vérifiable manque dans le dossier source.');
+  return verifyBlob(source.keys, sealed, digest, size);
 }
 
 async function storeSnapshot(db: pg.Client, snapshot: Snapshot) {
@@ -176,7 +280,7 @@ async function storeOriginal(db: pg.Client, file: Original) {
 }
 
 /** Caller owns the source read snapshot and destination write transaction. */
-export async function transferArchive(source: ArchiveConnection, target?: ArchiveConnection) {
+export async function transferArchive(source: ArchiveSource, target?: ArchiveConnection) {
   const { rows: snapshots } = await source.db.query<Snapshot>(
     `SELECT id, payload, imported_at::text AS "importedAt" FROM history.source_archive ORDER BY id`,
   );
@@ -193,27 +297,47 @@ export async function transferArchive(source: ArchiveConnection, target?: Archiv
   if (counted.rows[0]?.count !== files.size)
     throw new TransferRefused('Le registre des originaux est incomplet.');
 
-  const added = { snapshots: 0, originals: 0, blobs: 0 };
-  for (const [digest, size] of files) {
-    const bytes = verifyBlob(source.keys, await loadBlob(source, digest), digest, size);
-    if (!target) continue;
-    const existing = await loadBlob(target, digest);
-    if (existing) {
-      verifyBlob(target.keys, existing, digest, size);
-      continue;
-    }
-    const sealed = target.keys.encryptBytes(bytes, Buffer.from(`history.original:${digest}`, 'utf8'));
-    await target.db.query('INSERT INTO history.original_blob (sha256, sealed) VALUES ($1, $2)', [
-      digest,
-      sealed,
-    ]);
-    added.blobs += 1;
+  if (source.allowMissingOriginals && !source.originalsRoot) {
+    throw new TransferRefused(
+      'Indiquez le dossier source pour autoriser un transfert partiel des originaux.',
+    );
   }
+  const diskFiles = source.originalsRoot
+    ? await locateDiskOriginals(source.originalsRoot, files)
+    : new Map<string, string>();
+  const skipped = new Set<string>();
+  const added = { snapshots: 0, originals: 0, blobs: 0 };
+  let uniqueBytes = 0;
+  for (const [digest, size] of files) {
+    let bytes: Buffer | undefined;
+    try {
+      bytes = await recoverOriginal(source, digest, size, diskFiles.get(digest));
+    } catch (error) {
+      if (!source.allowMissingOriginals || !(error instanceof OriginalUnavailable)) throw error;
+    }
+    const existing = target ? await loadBlob(target, digest) : undefined;
+    if (target && existing) {
+      verifyBlob(target.keys, existing, digest, size);
+    } else if (!bytes) {
+      skipped.add(digest);
+      continue;
+    } else if (target) {
+      const sealed = target.keys.encryptBytes(bytes, Buffer.from(`history.original:${digest}`, 'utf8'));
+      await target.db.query('INSERT INTO history.original_blob (sha256, sealed) VALUES ($1, $2)', [
+        digest,
+        sealed,
+      ]);
+      added.blobs += 1;
+    }
+    uniqueBytes += size;
+  }
+  const availableOriginals = originals.filter((original) => !skipped.has(original.digest));
+  const availableBlobs = files.size - skipped.size;
   if (target) {
     for (const snapshot of snapshots) {
       if (await storeSnapshot(target.db, snapshot)) added.snapshots += 1;
     }
-    for (const original of originals) {
+    for (const original of availableOriginals) {
       if (await storeOriginal(target.db, original)) added.originals += 1;
     }
     const { rows } = await target.db.query<{ snapshots: number; originals: number; blobs: number }>(`
@@ -223,8 +347,8 @@ export async function transferArchive(source: ArchiveConnection, target?: Archiv
     `);
     if (
       rows[0]?.snapshots !== snapshots.length ||
-      rows[0]?.originals !== originals.length ||
-      rows[0]?.blobs !== files.size
+      rows[0]?.originals !== availableOriginals.length ||
+      rows[0]?.blobs !== availableBlobs
     ) {
       throw new TransferRefused('La base hébergée contient déjà d’autres archives.');
     }
@@ -232,15 +356,18 @@ export async function transferArchive(source: ArchiveConnection, target?: Archiv
   return {
     manifest,
     snapshots: snapshots.length,
-    originals: originals.length,
-    blobs: files.size,
-    uniqueBytes: [...files.values()].reduce((total, size) => total + size, 0),
+    originals: availableOriginals.length,
+    blobs: availableBlobs,
+    uniqueBytes,
+    ...(source.allowMissingOriginals
+      ? { skipped: { originals: originals.length - availableOriginals.length, blobs: skipped.size } }
+      : {}),
     added,
   };
 }
 
 /** Copies an open source snapshot using an idle maintenance connection. */
-export async function copyArchive(source: ArchiveConnection, target: ArchiveConnection) {
+export async function copyArchive(source: ArchiveSource, target: ArchiveConnection) {
   await target.db.query('BEGIN ISOLATION LEVEL READ COMMITTED');
   try {
     // Same lock as the migration runner, held until the full import and its audit entry commit.
@@ -278,17 +405,29 @@ export async function copyArchive(source: ArchiveConnection, target: ArchiveConn
 }
 
 async function main(args: string[]) {
-  const [mode, pilotPath, administrationPath, ref] = args;
+  const options = args.filter((arg) => arg !== '--allow-missing-originals');
+  const allowMissingOriginals = options.length !== args.length;
+  const option = options.indexOf('--originals');
+  const originalsRoot = option === -1 ? undefined : options[option + 1];
+  if (option !== -1 && (!originalsRoot || option + 2 !== options.length)) {
+    throw new TransferRefused('Indiquez le dossier source avec --originals en fin de commande.');
+  }
+  if (allowMissingOriginals && !originalsRoot) {
+    throw new TransferRefused('Utilisez --originals avec --allow-missing-originals.');
+  }
+  const positional = option === -1 ? options : options.slice(0, option);
+  const [mode, pilotPath, administrationPath, ref] = positional;
   if (
     !pilotPath ||
     !administrationPath ||
-    (!(mode === '--check' && args.length === 3) && !(mode === '--copy' && args.length === 4 && ref))
+    (!(mode === '--check' && positional.length === 3) &&
+      !(mode === '--copy' && positional.length === 4 && ref))
   ) {
     throw new TransferRefused(
       'Indiquez les configurations source et, avec --copy, la référence du projet Supabase.',
     );
   }
-  const source = getSource(pilotPath, administrationPath);
+  const source = getSource(pilotPath, administrationPath, originalsRoot, allowMissingOriginals);
   const target = ref ? getTarget(ref) : undefined;
   await source.db.connect();
   try {

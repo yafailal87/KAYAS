@@ -1,7 +1,11 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Fragment } from 'react';
-import { findOriginalDocuments, originalDocumentHref } from '@/app/shell/crm/original-documents';
+import {
+  findOriginalDocuments,
+  findPublicOriginalDocuments,
+  originalDocumentHref,
+} from '@/app/shell/crm/original-documents';
 import { clientsHref } from '@/i18n/client-paths';
 import type { KayasHistory, KayasHistoryClient, KayasHistoryDocument } from '@/lib/kayas-history';
 import { normalizeName } from '@/modules/master-data';
@@ -69,7 +73,7 @@ export async function KayasHistoryClients({
   locale: string;
   query: SearchParams;
   review: KayasHistory;
-  user: SessionUser;
+  user: SessionUser | null;
   showLiveLink?: boolean;
 }) {
   const [t, list, archive, pilot, sites] = await Promise.all([
@@ -109,7 +113,10 @@ export async function KayasHistoryClients({
       if (path) sourcePaths.add(path);
     }
   }
-  const originals = sourcePaths.size ? await findOriginalDocuments(user, [...sourcePaths]) : [];
+  const paths = [...sourcePaths];
+  const originals = user
+    ? await findOriginalDocuments(user, paths)
+    : await findPublicOriginalDocuments(paths);
   const sourceLinks = new Map(
     originals.map(({ id, relativePath }) => [
       relativePath.normalize('NFC'),

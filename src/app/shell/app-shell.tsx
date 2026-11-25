@@ -34,6 +34,7 @@ export function AppShell({
   labels,
   homeHref,
   searchHref,
+  searchMinLength = 4,
   simBand,
   userMenu,
   notifications,
@@ -45,6 +46,7 @@ export function AppShell({
   labels: ShellLabels;
   homeHref: string;
   searchHref: string;
+  searchMinLength?: number;
   simBand: ReactNode;
   userMenu: ReactNode;
   notifications?: ReactNode;
@@ -102,7 +104,7 @@ export function AppShell({
                   ref={search}
                   name="q"
                   type="search"
-                  minLength={4}
+                  minLength={searchMinLength}
                   maxLength={40}
                   required
                   placeholder={labels.searchPlaceholder}

@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { hasLocale, NextIntlClientProvider } from 'next-intl';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { directionOf, routing } from '@/i18n/routing';
+import { kayasPublicArchiveEnabled } from '@/lib/kayas-archive-profile';
 import { TrainingBanner } from '@/modules/platform-security/ui/training-banner';
 import { FakeDataBanner } from '@/modules/platform-security/ui/fake-data-banner';
 import { ToastProvider } from '@/ui';
@@ -47,7 +48,7 @@ export default async function LocaleLayout({
     <html lang={locale} dir={directionOf(locale)}>
       <body>
         <NextIntlClientProvider>
-          {!localDemo && (
+          {!localDemo && !kayasPublicArchiveEnabled() && (
             <>
               <TrainingBanner />
               <FakeDataBanner />

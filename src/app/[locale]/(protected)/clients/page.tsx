@@ -1,10 +1,11 @@
 import Link from 'next/link';
+import { notFound } from 'next/navigation';
 import { getTranslations, setRequestLocale } from 'next-intl/server';
 import { getRequestClock } from '@/app/request-clock';
-import { loadKayasHistory, loadLocalPilot } from '@/app/shell/crm/local-pilot-data';
+import { loadKayasHistory, loadLocalPilot, loadPublicKayasHistory } from '@/app/shell/crm/local-pilot-data';
 import { clientsHref } from '@/i18n/client-paths';
 import { getPool } from '@/lib/db/pools';
-import { hostedKayasArchiveEnabled } from '@/lib/kayas-archive-profile';
+import { hostedKayasArchiveEnabled, kayasPublicArchiveEnabled } from '@/lib/kayas-archive-profile';
 import { localPilotEnabled } from '@/lib/local-pilot';
 import { listClientDirectoryFinance } from '@/modules/ledger';
 import { listClients, listZones } from '@/modules/master-data';
@@ -31,6 +32,11 @@ export default async function ClientsPage({
     Object.entries(q).filter(([key]) => key !== 'tab' && !key.startsWith('clientOps')),
   );
   setRequestLocale(locale);
+  if (kayasPublicArchiveEnabled()) {
+    const review = await loadPublicKayasHistory();
+    if (!review) notFound();
+    return <KayasHistoryClients locale={locale} query={q} review={review} user={null} />;
+  }
   const user = await requirePagePermission(locale, 'parties.read');
   const pilot = localPilotEnabled();
   const hosted = hostedKayasArchiveEnabled();

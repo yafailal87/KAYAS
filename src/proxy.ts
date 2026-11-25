@@ -4,6 +4,7 @@ import { CLIENT_PATH_HEADER, clientsHref, matchClientsPath } from './i18n/client
 import { LOCAL_PILOT_PATH_HEADER } from './i18n/local-pilot-paths';
 import { routing } from './i18n/routing';
 import { firstBootAllows } from './lib/first-boot';
+import { kayasPublicArchiveEnabled, publicArchiveAllows } from './lib/kayas-archive-profile';
 import { localPilotEnabled, localPilotHost } from './lib/local-pilot';
 import { contentSecurityPolicy, newNonce, securityHeaders } from './lib/security-headers';
 
@@ -22,6 +23,23 @@ export default function proxy(request: NextRequest) {
   // TLS ends at the reverse proxy in deployment, so the public origin decides, not the request protocol.
   const https = (process.env.APP_BASE_URL ?? '').startsWith('https://');
   const fixed = securityHeaders({ https });
+  const path = request.nextUrl.pathname;
+  const asset = /\.[a-zA-Z0-9]+$/.test(path);
+
+  if (kayasPublicArchiveEnabled()) {
+    const staticAsset =
+      asset && (path === '/app.webmanifest' || /^\/(?:brand|fonts|icons)\/[a-zA-Z0-9_./-]+$/.test(path));
+    if (!publicArchiveAllows(request.method, path)) {
+      if (staticAsset && (request.method === 'GET' || request.method === 'HEAD')) {
+        return NextResponse.next();
+      }
+      const refused = new NextResponse(null, { status: 404, headers: { 'cache-control': 'no-store' } });
+      for (const [name, value] of Object.entries(fixed)) refused.headers.set(name, value);
+      return refused;
+    }
+  } else if (asset) {
+    return NextResponse.next();
+  }
 
   const pilot = localPilotEnabled();
   if (pilot) {
@@ -81,6 +99,6 @@ export default function proxy(request: NextRequest) {
 }
 
 export const config = {
-  // Pages and API routes; static files are covered by next.config.ts headers.
-  matcher: '/((?!_next/static|_next/image|favicon.ico|.*\\.[a-zA-Z0-9]+$).*)',
+  // Include dotted dynamic paths so the public profile cannot bypass its route allowlist.
+  matcher: '/((?!_next/static|_next/image|favicon.ico).*)',
 };
